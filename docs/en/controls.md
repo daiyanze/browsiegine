@@ -154,3 +154,5 @@ function frame(dt: number): void {
 - The third is what the button that goes back does.
 - When a panel opens, the focus is where the game has put it, else on the element with `data-first`, else on the first one. In that case the first press only shows where it is.
 - How the focus looks is up to you, for example `.gamepad button:focus { outline: 3px solid #fff }`.
+
+For a menu that is drawn, or a cursor on a grid, there is `new Nudges(pad)`: `read(dt)` tells once a picture which way to go, repeats while the direction is held, and gives `null` when there is nothing to do. `ahead(elements, from, way)` picks the nearest of some elements in that direction.

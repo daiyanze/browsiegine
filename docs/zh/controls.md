@@ -154,3 +154,5 @@ function frame(dt: number): void {
 - 第三个参数是按返回键做什么。
 - 打开面板时，焦点落在游戏自己放好的地方，没有就找带 `data-first` 的，再没有就是第一个。这时按的第一下只用来显示焦点在哪。
 - 焦点的样子要自己写，例如 `.gamepad button:focus { outline: 3px solid #fff }`。
+
+不用网页按钮画的菜单、格子上的光标，用 `new Nudges(pad)`：每帧 `read(dt)` 给出这一下往哪走，按住会连着走，没有就是 `null`。 `ahead(elements, from, way)` 从一组元素里挑出那个方向上最近的一个。

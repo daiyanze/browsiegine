@@ -1,12 +1,7 @@
 import type { Pad } from './pad';
+import { Nudges } from './nudges';
 
 const ABLE = 'button, a[href], summary, input, select, textarea, [tabindex="0"]';
-/** Seconds until a direction that is held repeats, and between the times after that. */
-const FIRST = 0.38;
-const NEXT = 0.11;
-
-type Way = [x: number, y: number];
-
 /**
  * Panels made of ordinary buttons and links, used with a gamepad. The cross or the left stick
  * moves the focus to the next one in that direction, one button clicks it, one goes back, and the
@@ -15,8 +10,7 @@ type Way = [x: number, y: number];
  * Show where the focus is: browsers do not always outline it when it was moved by a program.
  */
 export class Menu {
-  private held: Way | null = null;
-  private wait = 0;
+  private nudges: Nudges;
   private root: HTMLElement | null = null;
   /** Where the focus was, for panels that make their buttons anew. */
   private last: { x: number; y: number } | null = null;
@@ -25,32 +19,23 @@ export class Menu {
    * `open` gives the panel that is open now, or null. In a new panel the focus goes to where the
    * game has put it, else to the element with `data-first`, else to the first one. `back` runs for the button that goes back.
    */
-  constructor(private pad: Pad<any>, private open: () => HTMLElement | null, private back: () => void = () => {}) {}
+  constructor(private pad: Pad<any>, private open: () => HTMLElement | null, private back: () => void = () => {}) { this.nudges = new Nudges(pad); }
 
   /** Call for every picture, after `pad.read()`, with the seconds since the last one. */
   read(dt: number): void {
     const { pad } = this, root = this.open();
-    if (root !== this.root) { this.root = root; this.last = null; this.held = this.way(); this.wait = FIRST; }
+    if (root !== this.root) { this.root = root; this.last = null; this.nudges.clear(); }
     if (!root || !pad.active) return;
     const now = this.focused(root);
     // The first press only shows where one is.
-    if (!now) { this.enter(root); this.held = this.way(); this.wait = FIRST; return; }
+    if (!now) { this.enter(root); this.nudges.clear(); return; }
     if (pad.pressed(pad.no)) return this.back();
     if (pad.pressed(pad.yes)) return now.click();
     if (pad.right.y) this.scroller(now, root).scrollBy(0, pad.right.y * 900 * dt);
-    const way = this.way();
-    if (!way) { this.held = null; return; }
-    if (this.held && this.held[0] === way[0] && this.held[1] === way[1]) { if ((this.wait -= dt) > 0) return; this.wait = NEXT; } else this.wait = FIRST;
-    this.held = way;
-    this.focus(this.next(root, now, way));
+    const way = this.nudges.read(dt);
+    if (way) this.focus(ahead(this.list(root), now, way));
   }
 
-  private way(): Way | null {
-    const { pad } = this, { x, y } = pad.left;
-    for (const [b, w] of [['up', [0, -1]], ['down', [0, 1]], ['left', [-1, 0]], ['right', [1, 0]]] as ['up', Way][]) if (pad.pull(b) > 0.5) return w;
-    if (Math.max(Math.abs(x), Math.abs(y)) < 0.5) return null;
-    return Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
-  }
   private list(root: HTMLElement): HTMLElement[] {
     return Array.from(root.querySelectorAll<HTMLElement>(ABLE)).filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
   }
@@ -72,25 +57,29 @@ export class Menu {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  /** The nearest in that direction. What lies straight ahead comes before what is closer but off to the side. */
-  private next(root: HTMLElement, from: HTMLElement, [x, y]: Way): HTMLElement | undefined {
-    const a = from.getBoundingClientRect();
-    let best: HTMLElement | undefined, least = Infinity;
-    for (const el of this.list(root)) {
-      if (el === from || el.contains(from) || from.contains(el)) continue;
-      const b = el.getBoundingClientRect();
-      const mid = [b.left + b.width / 2 - a.left - a.width / 2, b.top + b.height / 2 - a.top - a.height / 2];
-      const gapX = Math.max(0, b.left - a.right, a.left - b.right), gapY = Math.max(0, b.top - a.bottom, a.top - b.bottom);
-      const [on, ahead, side, off] = x ? [mid[0] * x, gapX, gapY, Math.abs(mid[1])] : [mid[1] * y, gapY, gapX, Math.abs(mid[0])];
-      // Beside each other in the wrong direction: not ahead at all.
-      if (on < 2 || (!ahead && side > 0)) continue;
-      const far = ahead + side * 3 + off * 0.15 + on * 0.05;
-      if (far < least) { least = far; best = el; }
-    }
-    return best;
-  }
   private scroller(from: HTMLElement, root: HTMLElement): HTMLElement {
     for (let el: HTMLElement | null = from; el && el !== root; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
     return root;
   }
+}
+
+/**
+ * The nearest of them from one place in that direction, for screens that are not made of buttons.
+ * What lies straight ahead comes before what is closer but off to the side.
+ */
+export function ahead(all: HTMLElement[], from: HTMLElement, [x, y]: [number, number]): HTMLElement | undefined {
+  const a = from.getBoundingClientRect();
+  let best: HTMLElement | undefined, least = Infinity;
+  for (const el of all) {
+    if (el === from || el.contains(from) || from.contains(el)) continue;
+    const b = el.getBoundingClientRect();
+    const mid = [b.left + b.width / 2 - a.left - a.width / 2, b.top + b.height / 2 - a.top - a.height / 2];
+    const gapX = Math.max(0, b.left - a.right, a.left - b.right), gapY = Math.max(0, b.top - a.bottom, a.top - b.bottom);
+    const [on, far, side, off] = x ? [mid[0] * x, gapX, gapY, Math.abs(mid[1])] : [mid[1] * y, gapY, gapX, Math.abs(mid[0])];
+    // Beside each other in the wrong direction: not ahead at all.
+    if (on < 2 || (!far && side > 0)) continue;
+    const cost = far + side * 3 + off * 0.15 + on * 0.05;
+    if (cost < least) { least = cost; best = el; }
+  }
+  return best;
 }
