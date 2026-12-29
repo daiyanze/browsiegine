@@ -8,14 +8,16 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const files = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join('src', f));
 {
-  const odd = [], solid = [];
+  const odd = [], solid = [], lan = [];
   for (const f of files) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']*)'/g)) {
     const inner = f.startsWith('src/solid/');
     if (m === 'three' ? !inner : !m.startsWith('.') || relative('src', join(dirname(f), m)).startsWith('..')) odd.push(`${f}: ${m}`);
     if (!inner && /solid/.test(m)) solid.push(`${f}: ${m}`);
+    if (!f.startsWith('src/lan/') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
   }
   check('nothing comes from outside, and only the solid part knows three.js', files.length > 20 && !odd.length, odd.join(' | '));
   check('the flat part does not bring the solid one along', !solid.length, solid.join(' | '));
+  check('nothing brings playing together along unasked', !lan.length, lan.join(' | '));
 }
 
 // Just enough of a page for the parts that ask for one.

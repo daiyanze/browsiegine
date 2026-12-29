@@ -4,7 +4,7 @@ Lets players use an AI of their own to make levels, weapons, things or stories f
 
 ::demo workshop The AI in here is made up, stays offline and gets it wrong at first on purpose. See how the engine hands back what is wrong until it is right
 
-It is imported on its own from `browsiegine/workshop`, so a game without it does not carry it. It is for playing alone: nobody else has what was made, so do not let a game that uses it be played together.
+It is imported on its own from `browsiegine/workshop`, so a game without it does not carry it. It is for playing alone: nobody else has what was made, so do not let a game that uses it be played together. In a game with [playing together](https://github.com/daiyanze/browsiegine#readme), give the reason as `solo` to `Room.open` and `Room.join`, and there will be no room. If it is first used during a game, call `room.leave()` before.
 
 ## Saying what you want
 

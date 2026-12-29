@@ -1,0 +1,9 @@
+// Playing together on one local network. Only for games that ask for it: nothing else in the engine
+// may import from here, so that all other games stay as small as they are. See README.md.
+export type { About, Ended, Seat } from './room';
+export { Room } from './room';
+export type { Rules } from './match';
+export { Match } from './match';
+export type { GuestSide, HostSide, Meet, Why } from './meet';
+export { LanError, meet, meetTabs, tidy } from './meet';
+export { qr } from './qr';

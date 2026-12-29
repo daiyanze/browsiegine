@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "browsiegine-meet",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Pages that may use it, separated by spaces, such as "https://example.com". Empty: all.
+  "vars": { "ORIGINS": "" },
+  // The sample for two, to try it out on real devices. `npm run duo` in the folder above builds it.
+  "assets": { "directory": "../../examples/duo/out" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "MeetRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetRoom"] }],
+  "observability": { "enabled": false }
+}
