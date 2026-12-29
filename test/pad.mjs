@@ -47,6 +47,24 @@ check('a key brings the other hints back', (await hints()).startsWith('keys'));
 await press(0); await frames(2);
 await page.evaluate(() => { window.gamepad = null; }); await frames(2);
 check('a gamepad that is gone pauses the game', (await open()) && (await hints()).startsWith('keys'));
+// A gamepad the browser has no name for: on a computer its buttons may be anywhere, on Android they are in order.
+const strange = async (userAgent, buttons = 17) => {
+  const p = await browser.newPage({ userAgent, viewport: { width: 640, height: 360 } });
+  p.on('pageerror', (e) => wrong.push(String(e)));
+  await p.addInitScript((n) => {
+    window.gamepad = { id: 'Handheld (Vendor: 7777 Product: 0001)', index: 0, connected: true, mapping: '', axes: [0, 0, 0, 0], buttons: Array.from({ length: n }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.gamepad];
+  }, buttons);
+  await p.goto(`http://localhost:${server.address().port}/demos/pad.en.html`);
+  await p.evaluate(() => new Promise((f) => { window.gamepad.buttons[12] = { pressed: true, value: 1 }; let n = 4; const go = () => (n-- ? requestAnimationFrame(go) : f()); go(); }));
+  const seen = await p.evaluate(() => [...document.querySelectorAll('#help > *')].some((e) => e.offsetWidth && e.className.startsWith('pad')));
+  await p.close();
+  return seen;
+};
+const phone = 'Mozilla/5.0 (Linux; Android 15; Handheld) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+check('Android: a gamepad without a mapping counts', await strange(phone));
+check('but not one with too few buttons', !(await strange(phone, 8)));
+check('and none on a computer', !(await strange('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36')));
 check('nothing went wrong', !wrong.length, wrong.join(' | '));
 await browser.close();
 server.close();

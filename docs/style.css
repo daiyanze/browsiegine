@@ -1,8 +1,8 @@
 :root {
   color-scheme: light dark;
   --ground: light-dark(#f7f9ff, #12172b); --ink: light-dark(#131a33, #e9edfb); --soft: light-dark(#515b7d, #a5b0d3);
-  --coat: #4c5f9e; --line: light-dark(#cfd7ee, #333d63); --code: light-dark(#e9eefb, #1c2340);
-  --link: light-dark(#2148c0, #a9bdff); --star: #ffd23d;
+  --coat: #1f6b45; --line: light-dark(#cfd7ee, #333d63); --code: light-dark(#e9eefb, #1c2340);
+  --link: light-dark(#1b6640, #8fd06a); --star: #ffd23d;
   --font: system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -15,7 +15,7 @@ a { color: var(--link); text-underline-offset: 3px; }
 header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 24px; height: 60px; padding: 0 24px; background: var(--coat); }
 header a { color: #fff; text-decoration: none; font-weight: 600; padding: 10px 0; }
 header a:hover { text-decoration: underline; }
-header .name { margin-right: auto; }
+header .name { margin-right: auto; display: flex; align-items: center; gap: 10px; } .name img { background: #fff1cc; border-radius: 8px; padding: 3px; box-sizing: border-box; }
 .logo { display: block; height: 26px; fill: #fff; }
 
 .cols { display: grid; grid-template-columns: 264px minmax(0, 1fr); max-width: 1180px; }
@@ -59,6 +59,7 @@ footer { margin-top: 80px; padding-top: 24px; border-top: 1px solid var(--line);
 /* Somebody already stands on the headline. */
 .hopper { display: block; width: 72px; height: 72px; margin: 0 0 -2px clamp(150px, 34vw, 470px); }
 .home main { padding-top: 24px; }
+.tree { float: right; width: 96px; height: 96px; margin: -14px 0 -10px 12px; }
 .home main > h1 + p { font-size: 20px; }
 .try { display: flex; flex-wrap: wrap; gap: 14px; margin: 30px 0; }
 .try button { font: 700 19px var(--font); min-height: 56px; padding: 0 26px; border: 0; border-radius: 8px; cursor: pointer; background: var(--star); color: #131a33; }
