@@ -1,6 +1,6 @@
 # A small engine for games on the web
 
-browsiegine is written in TypeScript and runs in the browser only. It takes care of the main loop, input, sound, saves, the camera, effects and 3D, and it can turn any web page into a map to play on. The rules, the numbers and the drawing are yours.
+Syndroo is written in TypeScript and runs in the browser only. It takes care of the main loop, input, sound, saves, the camera, effects and 3D, and it can turn any web page into a map to play on. The rules, the numbers and the drawing are yours.
 
 <p class="try"><button id="play">Play on this page</button> <button id="eye" aria-pressed="false">See this page as the engine does</button></p>
 

@@ -10,7 +10,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 
 {
-  // Inside the package, so that 'browsiegine' means this very engine.
+  // Inside the package, so that '@syndroo/engine' means this very engine.
   const dir = 'test/out/snippets';
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

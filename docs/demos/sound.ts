@@ -1,4 +1,4 @@
-import { Synth } from 'browsiegine';
+import { Synth } from '@syndroo/engine';
 
 const sound = new Synth({
   // wave, from Hz, to Hz, seconds, loudness

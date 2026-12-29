@@ -1,6 +1,6 @@
 // The home page is its own example: it shows itself as the engine sees it, and it can be played on.
-import { PageMap, fillWindow } from 'browsiegine';
-import type { PageBlock, Role } from 'browsiegine';
+import { PageMap, fillWindow } from '@syndroo/engine';
+import type { PageBlock, Role } from '@syndroo/engine';
 
 const NAME = 'eye';
 const COLORS: Record<Role, string> = { picture: '#d6457a', button: '#c98a00', field: '#c98a00', heading: '#2456d6', ad: '#d6457a', link: '#2a7d5f', panel: '#7a5bd0' };
