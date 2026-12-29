@@ -38,18 +38,18 @@ npm test        # 类型检查、各部分的单独检查、样例能玩能复�
 
 ## 文档
 
-https://daiyanze.github.io/syndroo/ ，中文和英文，每个部分都有能直接运行的例子和源码。
+https://syndroo.com ，中文和英文，每个部分都有能直接运行的例子和源码。
 
 - 正文在 `docs/zh` 和 `docs/en`，两种语言要一起改，加新页要在 `docs/build.mjs` 开头登记。
 - 例子在 `docs/demos`，每个都是完整的小程序，页面上运行的和显示的源码是同一个文件。
 - 接口一览由源码里的注释自动生成，不用手写。
 - `npm run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `npx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
-- 合并到 `main` 后由 `.github/workflows/docs.yml` 自动发布。
+- 合并到 `main` 后由 Cloudflare Pages 自动发布：构建命令 `npm run docs`，输出目录 `docs/out`，Node 版本写在 `.nvmrc`。
 
 ## 局域网联机
 
-用法见文档的[局域网联机](https://daiyanze.github.io/syndroo/zh/lan.html)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
+用法见文档的[局域网联机](https://syndroo.com/zh/lan)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
 
 ## 许可
 
