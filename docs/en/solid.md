@@ -3,7 +3,7 @@
 The 3D part is imported by itself, so a flat game does not carry it:
 
 ```ts
-import { Blocks, Shapes, Stage } from 'browsiegine/solid';
+import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
 ```
 
 ::demo solid The button at the lower left switches between a raised view and a pair of eyes
@@ -17,7 +17,7 @@ x goes right, z towards the camera and y up, the same as in [Grid](grid.md), so 
 The scene, its light, its haze and its camera. A game has one.
 
 ```ts
-import { Stage } from 'browsiegine/solid';
+import { Stage } from '@syndroo/engine/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -58,7 +58,7 @@ stage.render();
 
 To put things anew, call `begin`, then `put` for each, then `end`:
 
-<!-- given: import { Atlas, Cards } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true for pixel art, 8 is the gap between pictures
 const spot = atlas.add(picture);
@@ -72,7 +72,7 @@ crowd.end();
 
 Balls that roll go like this. The picture is twice as wide as it is high and wraps around once. `roll` takes the spin around the same three axes, x, y and z:
 
-<!-- given: import { Balls } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+<!-- given: import { Balls } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
 ```ts
 const balls = new Balls(stage, 0.5, [skin]);   // a radius of 0.5, one ball for each picture
 

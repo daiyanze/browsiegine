@@ -7,7 +7,7 @@ Sounds are made on the spot, so there is nothing to download. Each one is a line
 ## Synth
 
 ```ts
-import { Synth } from 'browsiegine';
+import { Synth } from '@syndroo/engine';
 
 const sound = new Synth({
   //     wave      from Hz  to Hz  seconds  loudness
@@ -34,7 +34,7 @@ sound.play('coin', 0.4);   // less loud, for what others do
 Real sounds such as balls that meet, steps or a door are better recorded than made. `Clips` plays short recordings, and is used like `Synth`.
 
 ```ts
-import { Clips } from 'browsiegine';
+import { Clips } from '@syndroo/engine';
 
 const real = new Clips({ hit: 'data:audio/wav;base64,…', rail: ['rail-1.wav', 'rail-2.wav'] });
 addEventListener('pointerdown', () => real.wake());
@@ -53,7 +53,7 @@ This is for games in which the player listens for others. Its table looks the sa
 
 ::demo stereo Put on headphones, click the picture and drag the yellow dot. Behind the wall on the right it sounds duller
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
 ```ts
 // name, loudness, side from -1 to 1, behind a wall, pitch
 stereo.play('step', 0.7, -0.5, false, 1.1);

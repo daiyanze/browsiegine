@@ -1,15 +1,15 @@
 # 局域网联机
 
-一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。从 `browsiegine/lan` 单独引入，单机游戏不会带上它。
+一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。从 `@syndroo/engine/lan` 单独引入，单机游戏不会带上它。
 
 ::demo lan 左边是房主，右边是朋友，在任意一边点一下或拖动，那一边的玩家就会走过去
 
-例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/browsiegine/tree/main/examples/duo)，它有房间码、二维码、等人的界面和手机操作。
+例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo)，它有房间码、二维码、等人的界面和手机操作。
 
 ## 开房间和加入
 
 ```ts
-import { LanError, meet, Room } from 'browsiegine/lan';
+import { LanError, meet, Room } from '@syndroo/engine/lan';
 
 const about = {
   game: 'mygame', version: 1,           // 不一样的进不来
@@ -43,9 +43,9 @@ async function play(code: string) {
 
 规则只在房主上跑。朋友每一步送出自己的操作，每秒收到 20 次状态，晚约 0.1 秒照着画。
 
-<!-- given: import type { Room } from 'browsiegine/lan'; import { Loop } from 'browsiegine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+<!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
-import { Match } from 'browsiegine/lan';
+import { Match } from '@syndroo/engine/lan';
 
 const match = new Match<State, Act>(room, {
   read: () => readKeys(),                    // 每台设备：自己这一步的操作
@@ -76,7 +76,7 @@ const frame = (dt: number) => {
 
 ## 怎么找到彼此
 
-浏览器不能自己发现旁边的设备，所以开局前要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/browsiegine/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
+浏览器不能自己发现旁边的设备，所以开局前要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
 
 开发时用 `meetTabs()` 代替 `meet(…)`，不用服务，就能在同一个浏览器的几个标签页之间试。想用别的办法，自己写一个 `Meet` 即可。
 
