@@ -37,7 +37,7 @@ To do this, remember the old position at the beginning of each step and draw at 
 
 ## One convention
 
-The engine does not force this on you, but saves, replays and playing over a network get much easier if you keep to it:
+The engine does not force this on you, but saves, replays and [playing together](lan.md) get much easier if you keep to it:
 
 - The rules read the input and the state, never the clock, the picture or the size of the window.
 - The rules do not use `Math.random` but [an Rng with a seed](save.md).
