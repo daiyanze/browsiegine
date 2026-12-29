@@ -1,0 +1,77 @@
+# 3D worlds
+
+The 3D part is imported by itself, so a flat game does not carry it:
+
+```ts
+import { Blocks, Shapes, Stage } from 'browsiegine/solid';
+```
+
+::demo solid The button at the lower left switches between a raised view and a pair of eyes
+
+Underneath is three.js 0.188, and nothing of it shows in the API. So you need not learn it, and it can be replaced one day. The price is that you cannot reach its objects, and there are no shaders or model files. It suits worlds made of boxes, pixel pictures and standing cards.
+
+x goes right, z towards the camera and y up, the same as in [Grid](grid.md), so a map of cells can be drawn in 3D as it is.
+
+## Stage
+
+The scene, its light, its haze and its camera. A game has one.
+
+```ts
+import { Stage } from 'browsiegine/solid';
+
+const canvas = document.querySelector('canvas')!;
+let stage: Stage;
+try {
+  stage = new Stage(canvas);
+} catch (e) {
+  document.body.textContent = 'This browser cannot show 3D.';   // there is no WebGL
+  throw e;
+}
+stage.resize(innerWidth, innerHeight);
+stage.light({ sky: '#dfe7ff', ground: '#4c5f9e', soft: 1.6, sun: '#fff', hard: 2.4, from: [-8, 16, 6], over: [0, 0], reach: 20 });
+stage.air('#8fa3d9', ['#8fa3d9', 20, 60]);   // the sky, and haze from 20 to 60
+
+// for each picture, one of the two cameras (haze is for the second)
+stage.lookDown({ x: 0, z: 0, tall: 10 });                          // from above at a slant, without perspective
+stage.look({ x: 0, y: 1.6, z: 5, yaw: 0, pitch: 0, fov: 70 });     // somebody's eyes
+stage.render();
+```
+
+- A `yaw` of 0 looks along -z, up the map, and more turns right. More `pitch` looks up.
+- The raised camera is 60 units away from what it looks at, so haze would cover everything. With `lookDown`, leave the haze out or let it begin beyond 60.
+- `under(px, py)` finds the ground under a point of the screen, for `lookDown` only. `spot(x, y, z)` goes the other way, for names and health bars.
+- Call `ease(milliseconds)` for every picture, and it is drawn less sharp when it gets slow.
+- `cost` tells how many calls and triangles the last picture took.
+- Names, crosshairs and scores go on a 2D canvas on top.
+
+## Putting things in
+
+| Part | What it is for | How |
+|---|---|---|
+| `Shapes` | Boxes and faces that stand still, such as the whole map, or one thing that moves as a whole | Add them, then `weld` them into one |
+| `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke | Put anew for every picture |
+| `Cards` | A crowd of flat pictures: people who stand, rings on the ground, marks that face the camera | Put anew for every picture |
+| `Reliefs` | Pixel pictures grown thick, such as weapons | Put anew, and `hold` shows one in the player's hands |
+| `Sheet` | One large picture on the ground | `changed` after you paint on its canvas |
+| `Atlas` | Many small pictures on a large one, for `Shapes` and `Cards` | Filled at the start |
+
+To put things anew, call `begin`, then `put` for each, then `end`:
+
+<!-- given: import { Atlas, Cards } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+```ts
+const atlas = new Atlas(1024, 1024, true, 8);        // true for pixel art, 8 is the gap between pictures
+const spot = atlas.add(picture);
+const crowd = new Cards(stage, atlas, 64, 'stand');  // up to 64 that stand
+
+// for each picture
+crowd.begin();
+for (const p of people) crowd.put({ x: p.x, y: 0, z: p.z, w: 1, h: 1.6, spot, flash: p.hurt ? 1 : 0 });
+crowd.end();
+```
+
+## Keeping it fast
+
+- All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
+- Only `Shapes` throw shadows, and these are worked out only when they change. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
+- Put your pictures on the same `Atlas` where you can.
+- When a level ends, call `dispose` on what you no longer need.

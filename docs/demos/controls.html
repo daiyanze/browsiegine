@@ -1,0 +1,13 @@
+<canvas></canvas>
+<div id="pad">
+  <div id="stick"><i></i></div>
+  <button data-b="jump">↑</button>
+</div>
+<style>
+  #pad { position: fixed; inset: 0; touch-action: none; }
+  #stick { position: absolute; left: 24px; bottom: 20px; width: 92px; height: 92px; border-radius: 50%; background: #fff3; }
+  #stick i { position: absolute; inset: 24px; border-radius: 50%; background: #fff; }
+  #pad button { position: absolute; right: 24px; bottom: 28px; width: 76px; height: 76px; border: 0; border-radius: 50%; font-size: 30px; background: #ffd23d; color: #131a33; }
+  #pad button.on { background: #fff; }
+  @media (hover: hover) { #pad { display: none; } }
+</style>
