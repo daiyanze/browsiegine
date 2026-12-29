@@ -7,7 +7,7 @@
 ## Synth
 
 ```ts
-import { Synth } from 'browsiegine';
+import { Synth } from '@syndroo/engine';
 
 const sound = new Synth({
   //     波形      从多少赫兹  到多少  几秒   多响
@@ -29,13 +29,31 @@ sound.play('coin', 0.4);   // 小声一点，给别人发出的声音用
 - 游戏结束而网页还开着时调用 `close`。
 - 波形有 `sine`（圆润）、`triangle`（柔和）、`square`（游戏机味）、`sawtooth`（刺耳）。频率不能写 0。
 
+## Clips
+
+台球相碰、脚步、关门这类真实的声音，用录音比用合成的像。`Clips` 播放短录音，用法和 `Synth` 一样。
+
+```ts
+import { Clips } from '@syndroo/engine';
+
+const real = new Clips({ hit: 'data:audio/wav;base64,…', rail: ['rail-1.wav', 'rail-2.wav'] });
+addEventListener('pointerdown', () => real.wake());
+real.play('hit', 0.3);        // 轻轻一碰
+real.play('rail', 1, 0.9);    // 慢一点、低一点
+```
+
+- 第一次 `wake` 才去读录音，读完之前 `play` 什么都不做。
+- 一个声音给几段录音时，每次随机挑一段。每次的高低也略有不同，听起来不像复读。
+- 声音越轻，高音越少，和真东西一样。
+- 用 WAV。MP3 开头带一小段空白，会晚半拍。
+
 ## Stereo
 
 要靠耳朵找人的游戏用它。声音表的写法一样，只是每个声音都要写成列表。
 
 ::demo stereo 戴上耳机，点一下画面再拖动黄点；右边的墙后面声音会变闷
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
 ```ts
 // 名字，多响，左右（-1 到 1），隔着墙吗，音高
 stereo.play('step', 0.7, -0.5, false, 1.1);

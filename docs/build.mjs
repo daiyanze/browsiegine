@@ -10,15 +10,15 @@ import { Marked } from 'marked';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..'), out = join(here, 'out');
-const REPO = 'https://github.com/daiyanze/browsiegine';
+const REPO = 'https://github.com/daiyanze/syndroo';
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const PAGES = ['index', 'start', 'rules', 'controls', 'sound', 'save', 'draw', 'workshop', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
 const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 12], ['一起玩', 12, 13], ['查阅', 13, 15]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 12], ['Together', 12, 13], ['Look up', 13, 15]] };
 const UI = {
-  zh: { lang: 'zh-CN', other: 'en', switch: 'English', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'browsiegine 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
-  en: { lang: 'en', other: 'zh', switch: '中文', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'browsiegine docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
+  zh: { lang: 'zh-CN', other: 'en', switch: 'English', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
+  en: { lang: 'en', other: 'zh', switch: '中文', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
 };
 
 const WORDS = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->)|('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\b(import|from|export|const|let|function|return|if|else|for|of|in|new|type|interface|class|extends|async|await|try|catch|throw|as|void|number|string|boolean|true|false|null|declare|readonly|get|set|static|constructor|while|continue|break)\b|\b(\d[\d_.e]*)\b/g;
@@ -43,7 +43,7 @@ function api(lang) {
     return from;
   };
   let html = '';
-  for (const [title, index, sub] of [['browsiegine', 'index.ts', ''], ['browsiegine/solid', 'solid/index.ts', 'solid/'], ['browsiegine/workshop', 'workshop/index.ts', 'workshop/'], ['browsiegine/lan', 'lan/index.ts', 'lan/']]) {
+  for (const [title, index, sub] of [['@syndroo/engine', 'index.ts', ''], ['@syndroo/engine/solid', 'solid/index.ts', 'solid/'], ['@syndroo/engine/workshop', 'workshop/index.ts', 'workshop/'], ['@syndroo/engine/lan', 'lan/index.ts', 'lan/']]) {
     html += `<h2 id="${slug(title)}">${title}</h2>`;
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');
@@ -90,10 +90,10 @@ function render(lang, name) {
 }
 
 /** The name in blocks, as the engine would see it. */
-const LETTERS = { b: ['100', '110', '101', '101', '110'], r: ['00', '11', '10', '10', '10'], o: ['000', '111', '101', '101', '111'], w: ['00000', '10101', '10101', '10101', '11111'], s: ['00', '11', '10', '01', '11'], i: ['1', '0', '1', '1', '1'], e: ['000', '111', '101', '110', '111'], g: ['000', '111', '101', '111', '001', '111'], n: ['000', '111', '101', '101', '101'] };
+const LETTERS = { s: ['00', '11', '10', '01', '11'], y: ['000', '101', '101', '011', '001', '110'], n: ['000', '111', '101', '101', '101'], d: ['001', '011', '101', '101', '011'], r: ['00', '11', '10', '10', '10'], o: ['000', '111', '101', '101', '111'] };
 function logo() {
   let x = 0, d = '';
-  for (const c of 'browsiegine') { const l = LETTERS[c]; l.forEach((row, y) => [...row].forEach((k, i) => { if (k === '1') d += `M${x + i} ${y}h1v1h-1z`; })); x += l[0].length + 1; }
+  for (const c of 'syndroo') { const l = LETTERS[c]; l.forEach((row, y) => [...row].forEach((k, i) => { if (k === '1') d += `M${x + i} ${y}h1v1h-1z`; })); x += l[0].length + 1; }
   return `<svg class="logo" viewBox="0 0 ${x - 1} 6" aria-hidden="true" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
 }
 
@@ -117,7 +117,7 @@ function shell(lang, name, page, titles) {
 </head>
 <body class="${name === 'index' ? 'home' : ''}">
 <a class="skip" href="#main">${t.skip}</a>
-<header><a class="name" href="index.html" aria-label="browsiegine">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a></header>
+<header><a class="name" href="index.html" aria-label="Syndroo">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a></header>
 <div class="cols">
 <nav aria-label="${t.menu}"><details open><summary>${t.menu}</summary>${nav}</details></nav>
 <main id="main">
@@ -165,7 +165,7 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>browsiegine</title>
+<title>Syndroo</title>
 <script>location.replace(/^zh/i.test(navigator.language) ? 'zh/index.html' : 'en/index.html')</script>
 <p><a href="zh/index.html" lang="zh-CN">中文文档</a></p>
 <p><a href="en/index.html">English docs</a></p>

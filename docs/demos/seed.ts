@@ -1,4 +1,4 @@
-import { Rng, fillWindow, hashStr, keep, kept } from 'browsiegine';
+import { Rng, fillWindow, hashStr, keep, kept } from '@syndroo/engine';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;
@@ -8,7 +8,7 @@ button.setAttribute('aria-label', 'New seed');
 
 // What was kept may be old or broken, so it is checked before it is used.
 const old = kept('docs.seed').seed;
-let seed = typeof old === 'number' ? old : hashStr('browsiegine');
+let seed = typeof old === 'number' ? old : hashStr('syndroo');
 
 function draw(): void {
   const k = fillWindow(canvas);

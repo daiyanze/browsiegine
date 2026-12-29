@@ -1,5 +1,5 @@
-import { Input, Loop, PageFx, PageMap, fillWindow } from 'browsiegine';
-import type { PageBlock } from 'browsiegine';
+import { Input, Loop, PageFx, PageMap, fillWindow } from '@syndroo/engine';
+import type { PageBlock } from '@syndroo/engine';
 
 const NAME = 'demo';
 

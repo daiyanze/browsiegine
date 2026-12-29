@@ -1,5 +1,5 @@
-import { fillWindow } from 'browsiegine';
-import { group, make, rows, type Ask, type Kind, type Of } from 'browsiegine/workshop';
+import { fillWindow } from '@syndroo/engine';
+import { group, make, rows, type Ask, type Kind, type Of } from '@syndroo/engine/workshop';
 
 declare const words: { write: string; wrong: string; done: string };
 const WIDE = 16, HIGH = 7;

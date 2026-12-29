@@ -1,4 +1,4 @@
-import { Loop, Stereo, fillWindow } from 'browsiegine';
+import { Loop, Stereo, fillWindow } from '@syndroo/engine';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

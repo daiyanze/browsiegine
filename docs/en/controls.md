@@ -9,7 +9,7 @@ On a page of your own, `Keys` reads the keyboard `Thumbs` reads touch and [`Pad`
 It turns keys into actions, and the rules only know the actions. Keys go by their [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), which is a place on the keyboard, so WASD stays in the same place on every layout.
 
 ```ts
-import { Keys } from 'browsiegine';
+import { Keys } from '@syndroo/engine';
 
 let playing = true;
 const keys = new Keys({ KeyA: 'left', KeyD: 'right', Space: 'jump' }, () => playing);
@@ -31,7 +31,7 @@ Commands such as pause and mute are not part of the rules. Use `onPress` for the
 
 <!-- given: declare function pause(): void; -->
 ```ts
-import { onPress } from 'browsiegine';
+import { onPress } from '@syndroo/engine';
 
 onPress((e) => { if (e.code === 'KeyP') pause(); });
 ```
@@ -50,7 +50,7 @@ The stick begins wherever the left thumb lands. The right one has buttons and ma
 
 <!-- given: declare const sound: { wake(): void }; -->
 ```ts
-import { Thumbs } from 'browsiegine';
+import { Thumbs } from '@syndroo/engine';
 
 const thumbs = new Thumbs<'jump' | 'fire'>(
   document.querySelector('#pad')!, document.querySelector('#stick')!,
@@ -85,7 +85,7 @@ Gamepads. It works like `Keys`, turning buttons into actions, and adds the two s
 ::demo pad Connect a gamepad and press any button, and the hints change to it; without one the keyboard works too
 
 ```ts
-import { Pad } from 'browsiegine';
+import { Pad } from '@syndroo/engine';
 
 let playing = true;
 const pad = new Pad({ south: 'jump', r2: 'fire' }, () => playing, (lost) => {
@@ -138,9 +138,9 @@ Where the buttons are and what they are called:
 
 Menus made of ordinary buttons, used with a gamepad. The cross or the left stick moves the focus, one button clicks, and the right stick scrolls. The buttons stay as they are, and their `click` runs as before.
 
-<!-- given: import { Pad } from 'browsiegine'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
+<!-- given: import { Pad } from '@syndroo/engine'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
 ```ts
-import { Menu } from 'browsiegine';
+import { Menu } from '@syndroo/engine';
 
 const menu = new Menu(pad, () => (panel.hidden ? null : panel), resume);
 

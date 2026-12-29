@@ -1,4 +1,4 @@
-import { Bits, Camera, Figures, Keys, Loop, clamp, fillWindow, words } from 'browsiegine';
+import { Bits, Camera, Figures, Keys, Loop, clamp, fillWindow, words } from '@syndroo/engine';
 
 const W = 1600, H = 420, FLOOR = 340;
 const canvas = document.querySelector('canvas')!;

@@ -4,14 +4,14 @@ Lets players use an AI of their own to make levels, weapons, things or stories f
 
 ::demo workshop The AI in here is made up, stays offline and gets it wrong at first on purpose. See how the engine hands back what is wrong until it is right
 
-It is imported on its own from `browsiegine/workshop`, so a game without it does not carry it. It is for playing alone: nobody else has what was made, so do not let a game that uses it be played together. In a game with [playing together](lan.md), give the reason as `solo` to `Room.open` and `Room.join`, and there will be no room. If it is first used during a game, call `room.leave()` before.
+It is imported on its own from `@syndroo/engine/workshop`, so a game without it does not carry it. It is for playing alone: nobody else has what was made, so do not let a game that uses it be played together. In a game with [playing together](lan.md), give the reason as `solo` to `Room.open` and `Room.join`, and there will be no room. If it is first used during a game, call `room.leave()` before.
 
 ## Saying what you want
 
 A `Kind` describes one kind of work: what the AI has to know, the fields, a good example, and a check of your own.
 
 ```ts
-import { group, num, text, type Kind, type Of } from 'browsiegine/workshop';
+import { group, num, text, type Kind, type Of } from '@syndroo/engine/workshop';
 
 const fields = group({
   name: text('its name', 24),
@@ -43,7 +43,7 @@ Whatever you did not ask for is dropped. `check` sees what fields cannot, such a
 
 <!-- given: const typed = { url: '', key: '' }; declare function ask_player<T>(from: T[]): Promise<T>; -->
 ```ts
-import { connect, findModels } from 'browsiegine/workshop';
+import { connect, findModels } from '@syndroo/engine/workshop';
 
 const { url, models } = await findModels(typed);         // { url, key } from the player
 const model = await ask_player(models);                  // their choice, not yours
@@ -58,9 +58,9 @@ const ask = connect({ url, key: typed.key }, model);
 
 ## Making one and keeping it
 
-<!-- given: import { group, text, type Ask } from 'browsiegine/workshop'; declare const ask: Ask; const WEAPON = { about: '', fields: group({ name: text('', 9) }), sample: { name: '' } }; -->
+<!-- given: import { group, text, type Ask } from '@syndroo/engine/workshop'; declare const ask: Ask; const WEAPON = { about: '', fields: group({ name: text('', 9) }), sample: { name: '' } }; -->
 ```ts
-import { Shelf, make } from 'browsiegine/workshop';
+import { Shelf, make } from '@syndroo/engine/workshop';
 
 const shelf = new Shelf('my-game.weapons', WEAPON);      // what was made, kept in the browser
 const wish = 'a slipper that flies back';
@@ -78,7 +78,7 @@ If it fails a check, the faults go back to the AI, three tries at most, and the 
 
 <!-- given: declare const work: Promise<unknown>; declare function say(text: string): void; -->
 ```ts
-import { LinkError, MakeError } from 'browsiegine/workshop';
+import { LinkError, MakeError } from '@syndroo/engine/workshop';
 
 try { await work; } catch (e) {
   if (e instanceof MakeError) say('Three tries and still not right. Try other words.');
@@ -98,4 +98,4 @@ The others are listed at [`Trouble`](api.md#Trouble). Some addresses do not let 
 - Suggest a separate key with a spending limit.
 - Show what the AI wrote as text. Never insert it as markup.
 
-A complete example, in which an AI makes a level, is in [examples/level](https://github.com/daiyanze/browsiegine/tree/main/examples/level).
+A complete example, in which an AI makes a level, is in [examples/level](https://github.com/daiyanze/syndroo/tree/main/examples/level).

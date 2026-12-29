@@ -69,7 +69,7 @@ export function meet(url: string): Meet {
 }
 
 /** For trying a game out: rooms between tabs of one browser on one site, without any service. */
-export function meetTabs(name = 'browsiegine-lan'): Meet {
+export function meetTabs(name = 'syndroo-lan'): Meet {
   const random = () => 1 + Math.floor(Math.random() * 1e9);
   const letters = 'BCDFGHJKMNPQRSTVWXZ23456789';
   return {

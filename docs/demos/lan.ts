@@ -1,5 +1,5 @@
-import { Loop } from 'browsiegine';
-import { LanError, Match, meetTabs, Room } from 'browsiegine/lan';
+import { Loop } from '@syndroo/engine';
+import { LanError, Match, meetTabs, Room } from '@syndroo/engine/lan';
 
 interface State { players: { id: number; x: number; y: number }[] }
 type Goal = { x: number; y: number } | null;

@@ -8,7 +8,7 @@ Flat games are drawn with an ordinary Canvas 2D. The engine only adds what most 
 
 <!-- given: declare const canvas: HTMLCanvasElement; -->
 ```ts
-import { fillWindow } from 'browsiegine';
+import { fillWindow } from '@syndroo/engine';
 
 const k = fillWindow(canvas);   // canvas pixels for each CSS pixel, 2 at most
 canvas.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
@@ -18,7 +18,7 @@ It clears the canvas, so call it at the start and on `resize`, and not when you 
 
 ## Camera
 
-<!-- given: import { Camera } from 'browsiegine'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
+<!-- given: import { Camera } from '@syndroo/engine'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
 ```ts
 const cam = new Camera(1600, 900);        // how big the world is
 cam.scale = canvas.height / 450;          // show 450 units from top to bottom
@@ -44,7 +44,7 @@ Dust, sparks, rings and numbers that float up: all that is gone in a moment and 
 
 <!-- given: declare const x: number, y: number, dt: number; declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { Bits } from 'browsiegine';
+import { Bits } from '@syndroo/engine';
 
 const bits = new Bits('#131a33');          // the colour of edges
 bits.puff(x, y, 10);                       // a little dust
@@ -75,7 +75,7 @@ A small pixel picture, drawn with an edge, that can be squashed and stretched.
 
 <!-- given: declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { Figures } from 'browsiegine';
+import { Figures } from '@syndroo/engine';
 
 // each picture is 16 by 16 and stands on column 8, row 15
 const art = new Figures<'cat' | 'dog'>(16, 16, 8, 15);
@@ -91,7 +91,7 @@ All pictures of one `Figures` have to be the same size. `wide`, `tall`, `lean` a
 
 <!-- given: declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { words } from 'browsiegine';
+import { words } from '@syndroo/engine';
 
 words(g, 'Wave one', 320, 80, 40, '#ffffff', '#131a33');   // size 40, white with a dark edge
 ```

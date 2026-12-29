@@ -4,14 +4,14 @@
 
 ::demo workshop 这里的 AI 是假的，不联网，第一次故意画错。看引擎怎样把问题发回去，让它改对
 
-它从 `browsiegine/workshop` 单独引入，不用它的游戏不会带上它。只给单机用：别人没有这些内容，一局里用了它，就不要让这一局联机。用了[局域网联机](lan.md)的游戏，把原因写进 `Room.open` 和 `Room.join` 的 `solo`，房间就不会开；开局以后才用上的，先调用 `room.leave()`。
+它从 `@syndroo/engine/workshop` 单独引入，不用它的游戏不会带上它。只给单机用：别人没有这些内容，一局里用了它，就不要让这一局联机。用了[局域网联机](lan.md)的游戏，把原因写进 `Room.open` 和 `Room.join` 的 `solo`，房间就不会开；开局以后才用上的，先调用 `room.leave()`。
 
 ## 说清楚要什么
 
 `Kind` 说明一种内容：给 AI 看的介绍、有哪些字段、一个好例子，还有游戏自己的检查。
 
 ```ts
-import { group, num, text, type Kind, type Of } from 'browsiegine/workshop';
+import { group, num, text, type Kind, type Of } from '@syndroo/engine/workshop';
 
 const fields = group({
   name: text('名字', 12),
@@ -43,7 +43,7 @@ const WEAPON: Kind<Weapon> = {
 
 <!-- given: const typed = { url: '', key: '' }; declare function ask_player<T>(from: T[]): Promise<T>; -->
 ```ts
-import { connect, findModels } from 'browsiegine/workshop';
+import { connect, findModels } from '@syndroo/engine/workshop';
 
 const { url, models } = await findModels(typed);         // 玩家填的 { url, key }
 const model = await ask_player(models);                  // 让玩家选，不要替他选
@@ -58,9 +58,9 @@ const ask = connect({ url, key: typed.key }, model);
 
 ## 做一件，留下来
 
-<!-- given: import { group, text, type Ask } from 'browsiegine/workshop'; declare const ask: Ask; const WEAPON = { about: '', fields: group({ name: text('', 9) }), sample: { name: '' } }; -->
+<!-- given: import { group, text, type Ask } from '@syndroo/engine/workshop'; declare const ask: Ask; const WEAPON = { about: '', fields: group({ name: text('', 9) }), sample: { name: '' } }; -->
 ```ts
-import { Shelf, make } from 'browsiegine/workshop';
+import { Shelf, make } from '@syndroo/engine/workshop';
 
 const shelf = new Shelf('my-game.weapons', WEAPON);      // 做过的，存在浏览器里
 const wish = '会飞回来的拖鞋';
@@ -78,7 +78,7 @@ shelf.add(wish, made);
 
 <!-- given: declare const work: Promise<unknown>; declare function say(text: string): void; -->
 ```ts
-import { LinkError, MakeError } from 'browsiegine/workshop';
+import { LinkError, MakeError } from '@syndroo/engine/workshop';
 
 try { await work; } catch (e) {
   if (e instanceof MakeError) say('试了三次都没做好，换个说法试试。');
@@ -98,4 +98,4 @@ try { await work; } catch (e) {
 - 建议玩家单独建一把密钥，并设花费上限。
 - AI 写的字只能当文字显示，不要当网页代码插进去。
 
-完整的样例“让 AI 做一关”在 [examples/level](https://github.com/daiyanze/browsiegine/tree/main/examples/level)。
+完整的样例“让 AI 做一关”在 [examples/level](https://github.com/daiyanze/syndroo/tree/main/examples/level)。

@@ -1,6 +1,6 @@
 # 用网页做游戏的小引擎
 
-browsiegine 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、声音、存档、镜头、特效、3D 画面，还能把任意网页变成游戏地图。规则、数值和画法由你来写。
+Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、声音、存档、镜头、特效、3D 画面，还能把任意网页变成游戏地图。规则、数值和画法由你来写。
 
 <p class="try"><button id="play">在这一页上玩</button> <button id="eye" aria-pressed="false">看引擎眼里的这一页</button></p>
 

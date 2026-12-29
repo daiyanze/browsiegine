@@ -1,4 +1,4 @@
-import { Bits, Loop, fillWindow } from 'browsiegine';
+import { Bits, Loop, fillWindow } from '@syndroo/engine';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

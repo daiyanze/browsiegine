@@ -10,7 +10,7 @@ x runs to the right, y towards the camera and z up.
 
 <!-- given: declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, players: { x: number; y: number }[]; declare function drawPlayer(x: number, y: number, k: number): void; -->
 ```ts
-import { GroundView } from 'browsiegine';
+import { GroundView } from '@syndroo/engine';
 
 const view = new GroundView();
 view.size(canvas.width, canvas.height);
@@ -30,8 +30,8 @@ const spot = view.back(200, 300);                           // the ground under 
 Its state is plain data and nothing about it is random, so the same ball always takes the same path.
 
 ```ts
-import { newBall, stepBall } from 'browsiegine';
-import type { BallRules, Solid } from 'browsiegine';
+import { newBall, stepBall } from '@syndroo/engine';
+import type { BallRules, Solid } from '@syndroo/engine';
 
 const RULES: BallRules = {
   r: 0.11, gravity: 9.8,
