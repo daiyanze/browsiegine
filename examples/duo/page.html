@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>抢星星 · browsiegine/lan</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#1d2433;color:#f3f5fa;font:18px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+section{display:none;height:100%;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 20px 90px}
+body[data-at=start] .start,body[data-at=lobby] .lobby{display:grid;place-content:safe center;gap:20px;width:min(100%,420px);margin:0 auto}
+body[data-at=play] .play{display:block;padding:0}
+h1{font-size:36px;line-height:1.2;margin:0}p{margin:0;color:#b9c2d6}
+button,input{font:inherit;font-weight:600;min-height:52px;border-radius:10px;border:0;padding:0 22px}
+button{background:#ffc531;color:#1d2433;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.plain{background:#36415a;color:#f3f5fa}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+form{display:flex;gap:10px}input{flex:1;min-width:0;background:#fff;color:#1d2433;text-transform:uppercase;letter-spacing:.14em}
+.busy button{pointer-events:none;opacity:.45}
+#code{font-size:64px;font-weight:700;line-height:1.1;letter-spacing:.12em;color:#fff}
+#qr svg{display:block;width:200px;height:200px;border-radius:10px;shape-rendering:crispEdges}
+#invite{display:grid;gap:14px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:"";display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--c);margin-right:10px;vertical-align:-2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#note{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));padding:0 20px;text-align:center;color:#ffd97a;pointer-events:none}
+#field{position:fixed;inset:0;width:100%;height:100%}
+#pad{position:fixed;inset:0;touch-action:none}
+#stick{position:absolute;left:40px;bottom:50px;width:112px;height:112px;border-radius:50%;background:#ffffff1c;pointer-events:none}
+#stick i{position:absolute;inset:32px;border-radius:50%;background:#ffffff70}
+#pad [data-b]{position:absolute;right:36px;bottom:60px;width:92px;height:92px;border-radius:50%;padding:0;background:#ffc53199}
+@media(hover:hover) and (pointer:fine){#stick,#pad [data-b]{display:none}}
+#score{position:fixed;top:max(10px,env(safe-area-inset-top));left:0;right:0;display:flex;gap:18px;justify-content:center;pointer-events:none}
+#score b::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:6px}
+#over,#hold{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1d2433f2;border-radius:14px;padding:22px 26px;text-align:center;width:max-content;max-width:calc(100% - 40px)}
+#over{display:grid;gap:14px}#won{font-size:30px;font-weight:700}
+</style>
+</head>
+<body data-at="start">
+<section class="start">
+<h1 data-en="Star Grab">抢星星</h1>
+<p data-en="For two to four on the same Wi-Fi. Ten stars win.">同一个 Wi-Fi 下 2 到 4 个人玩，先拿到 10 颗星的赢。</p>
+<button id="open" data-en="Open a room">开房间</button>
+<form id="join"><input id="typed" maxlength="8" placeholder="K7QM" aria-label="房间码 / Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="plain" data-en="Join">加入</button></form>
+</section>
+<section class="lobby">
+<div id="invite"><p data-en="Others scan this, or type the code:">朋友扫码，或输入房间码：</p><div id="qr"></div></div>
+<div id="code"></div>
+<ul id="seats"></ul>
+<p id="wait" data-en="The host begins the round.">等房主开始。</p>
+<div class="row"><button id="begin" data-en="Begin">开始</button><button class="plain" id="leave" data-en="Leave">离开</button></div>
+</section>
+<section class="play">
+<canvas id="field"></canvas>
+<div id="pad"><div id="stick"><i></i></div><button data-b="dash" data-en="Dash">冲刺</button></div>
+<div id="score"></div>
+<div id="hold" hidden></div>
+<div id="over" hidden><div id="won"></div><button id="again" data-en="Once more">再来一局</button><button class="plain" id="out" data-en="Leave">离开</button></div>
+</section>
+<div id="note" role="status"></div>
+<script>{{script}}</script>
+</body>
+</html>
