@@ -30,10 +30,11 @@ Object.assign(globalThis, {
 });
 const page = new EventTarget();
 globalThis.addEventListener = page.addEventListener.bind(page);
+globalThis.removeEventListener = page.removeEventListener.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -101,6 +102,39 @@ const { Synth, Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText
   check('and then the other again', keys.axis('left', 'right') === -1);
   keys.clear(); on = false; press('keydown', 'KeyD');
   check('no keys while the game is off', !keys.down('right'));
+}
+{
+  // A gamepad made of numbers, the way a browser shows one.
+  const real = { id: '045e-028e Xbox 360 Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  const other = { ...real, index: 1, mapping: '', buttons: [{ pressed: true, value: 1 }] };
+  let pads = [null, real, other], on = true, said = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
+  globalThis.document = { hidden: false };
+  const pad = new Pad({ south: 'jump', r2: 'fire', l1: 'fire' }, () => on, (lost) => said.push(lost));
+  const set = (i, v) => { real.buttons[i] = { pressed: v > 0.5, value: v }; };
+  pad.read();
+  check('a gamepad at rest, or one with unknown buttons, does nothing', !pad.active && !said.length);
+  set(0, 1); pad.read(); set(0, 0); pad.read(); pad.read();
+  check('a press waits for the next step, however many pictures come first', pad.active && pad.hit('jump') && pad.down('jump') && (pad.flush(), !pad.hit('jump') && !pad.down('jump')));
+  set(7, 0.4); pad.read(); pad.flush(); set(7, 0.25); pad.read();
+  const still = pad.down('fire'); set(7, 0.1); pad.read();
+  check('a trigger does not flutter', still && !pad.hit('fire') && !pad.down('fire'));
+  on = false; set(0, 1); pad.read(); const command = pad.pressed('south'); on = true; pad.read();
+  check('what was down before the game listened does not count', command && !pad.pressed('south') && !pad.down('jump'));
+  set(0, 0); pad.read(); set(0, 1); pad.read(); pad.flush(); const before = pad.down('jump'); pad.clear(); pad.read();
+  check('nor what was down before a clear', before && !pad.down('jump'));
+  set(0, 0); real.axes = [0.1, 0.1, 0.7, 0.7]; pad.read();
+  check('sticks have a middle and an edge', pad.left.x === 0 && pad.left.y === 0 && Math.abs(Math.hypot(pad.right.x, pad.right.y) - 1) < 1e-9);
+  page.dispatchEvent(new Event('keydown')); const gone = !pad.active; real.axes = [0, 0, 0, 0]; pad.read();
+  const quiet = !pad.active; set(3, 1); pad.read(); set(3, 0);
+  check('the keyboard takes over, until the gamepad is used again', gone && quiet && pad.active && said.join() === 'false,false,false', said.join());
+  const caps = (id) => { real.id = id; pad.read(); return pad.fill('{south} {yes} {no} {l2} {lstick} {n}'); };
+  check('each maker has its own names', caps('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)') === 'A A B LT Ⓛ {n}' && caps('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)') === '✕ ✕ ○ L2 Ⓛ {n}' && caps('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)') === 'B A B ZL Ⓛ {n}');
+  said = []; pads = [null, null]; pad.read(); pad.read();
+  check('one that is gone says so once', said.join() === 'true' && !pad.active && pad.right.x === 0);
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => { throw new Error('no'); } } });
+  pad.read(); pad.close();
+  check('a page that forbids gamepads does no harm', !pad.active);
 }
 {
   let n = 0;

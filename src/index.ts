@@ -4,6 +4,9 @@
 export { Loop } from './loop';
 export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
+export type { PadButton, PadCap, PadKind } from './pad';
+export { Pad } from './pad';
+export { Menu } from './menu';
 export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
 export { Stereo } from './stereo';
