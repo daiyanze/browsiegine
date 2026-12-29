@@ -1,14 +1,26 @@
 /** Wave, from Hz, to Hz, seconds, loudness, and how many seconds later it begins. */
 export type Note = [wave: OscillatorType, from: number, to: number, secs: number, loud: number, wait?: number];
 
+/** Like a `Note`, but rushing air instead of a tone, with everything above that many Hz taken away. */
+export type Hiss = ['hiss', from: number, to: number, secs: number, loud: number, wait?: number];
+
+/** Half a second of rushing air. */
+export function air(c: AudioContext): AudioBuffer {
+  const b = c.createBuffer(1, c.sampleRate / 2, c.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+
 /** Short sounds made on the spot, nothing to load. */
 export class Synth<N extends string> {
   private c: AudioContext | null = null;
+  private air: AudioBuffer | null = null;
   private last: Partial<Record<N, number>> = {};
   muted = false;
 
   /** A sound is one note or several. The same sound is not played again within `gap` seconds. `end` is how quiet it has become when it stops. */
-  constructor(private notes: Record<N, Note | Note[]>, private gap = 0.045, private end = 0.0001) {}
+  constructor(private notes: Record<N, Note | Hiss | (Note | Hiss)[]>, private gap = 0.045, private end = 0.0001) {}
 
   /** Browsers only let sound begin from a press: call it in there. */
   wake(): void {
@@ -20,20 +32,40 @@ export class Synth<N extends string> {
     if (!c || this.muted || c.state !== 'running' || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
     this.last[name] = c.currentTime;
     const notes = this.notes[name];
-    if (Array.isArray(notes[0])) for (const n of notes as Note[]) this.note(c, n, loud);
-    else this.note(c, notes as Note, loud);
+    if (Array.isArray(notes[0])) for (const n of notes as (Note | Hiss)[]) this.note(c, n, loud);
+    else this.note(c, notes as Note | Hiss, loud);
   }
-  private note(c: AudioContext, [wave, from, to, secs, loudness, wait = 0]: Note, loud: number): void {
+  /** Gives the sound card back. For a game that ends while its page stays open; the next `wake` begins anew. */
+  close(): void {
+    this.c?.close().catch(() => {});
+    this.c = this.air = null;
+    this.last = {};
+  }
+  private note(c: AudioContext, [wave, from, to, secs, loudness, wait = 0]: Note | Hiss, loud: number): void {
     const t = c.currentTime + wait;
-    const o = c.createOscillator();
     const g = c.createGain();
-    o.type = wave;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + secs);
+    let s: AudioScheduledSourceNode;
+    if (wave === 'hiss') {
+      const b = c.createBufferSource();
+      const f = c.createBiquadFilter();
+      b.buffer = this.air ??= air(c);
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(from, t);
+      f.frequency.exponentialRampToValueAtTime(to, t + secs);
+      b.connect(f).connect(g);
+      s = b;
+    } else {
+      const o = c.createOscillator();
+      o.type = wave;
+      o.frequency.setValueAtTime(from, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + secs);
+      o.connect(g);
+      s = o;
+    }
     g.gain.setValueAtTime(loudness * loud, t);
     g.gain.exponentialRampToValueAtTime(this.end, t + secs);
-    o.connect(g).connect(c.destination);
-    o.start(t);
-    o.stop(t + secs);
+    g.connect(c.destination);
+    s.start(t);
+    s.stop(t + secs);
   }
 }

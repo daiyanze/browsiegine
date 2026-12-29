@@ -1,7 +1,5 @@
-import type { Note } from './synth';
-
-/** Like a `Note`, but rushing air instead of a tone, with everything above that many Hz taken away. */
-export type Hiss = ['hiss', from: number, to: number, secs: number, loud: number, wait?: number];
+import type { Hiss, Note } from './synth';
+import { air } from './synth';
 
 /**
  * Short sounds that come from somewhere: from the left or the right, near or far, and duller
@@ -26,9 +24,7 @@ export class Stereo<N extends string> {
         this.out.gain.value = this.muted ? 0 : this.volume;
         // Many at once are pressed together rather than torn.
         this.out.connect(c.createDynamicsCompressor()).connect(c.destination);
-        this.air = c.createBuffer(1, c.sampleRate / 2, c.sampleRate);
-        const d = this.air.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        this.air = air(c);
       } catch { return; }
     }
     if (this.c.state !== 'running') this.c.resume().catch(() => {});

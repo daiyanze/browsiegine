@@ -31,7 +31,7 @@ globalThis.addEventListener = page.addEventListener.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -112,7 +112,27 @@ const { Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid,
   const seen = [];
   bits.act(0.2, (g, k) => seen.push(+k.toFixed(2)), 0.08);
   for (let i = 0; i < 8; i++) bits.draw({ save() {}, restore() {} }, 0.05);
+  bits.clear();
+  bits.add({ kind: 'dot', x: 0, y: 0, vx: 100, drag: 3, spin: 2, t: 9 });
+  let last; const more = new Bits('#000', { me: (g, b) => { last = { ...b }; } });
+  more.add({ kind: 'me', x: 0, y: 0, vx: 100, drag: 3, spin: 2, t: 9 });
+  for (let i = 0; i < 3; i++) more.draw({}, 0.1);
+  check('a bit slows down and turns', Math.abs(last.x - (10 + 7 + 4.9)) < 1e-9 && Math.abs(last.turn - 0.6) < 1e-9 && bits.count === 1);
+  more.draw({}, 0);
+  check('and stands still while the game waits', Math.abs(last.x - 21.9) < 1e-9);
   check('a drawing begins after its wait and ends in time', seen.join() === '0.1,0.35,0.6,0.85', seen.join());
+}
+{
+  const log = [];
+  let made = 0;
+  const node = (what) => ({ what, frequency: { setValueAtTime: (v) => log.push(v), exponentialRampToValueAtTime() {} }, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (to) => to, start: () => log.push(what), stop() {} });
+  globalThis.AudioContext = class { state = 'running'; currentTime = 5; sampleRate = 8; destination = {}; constructor() { made++; } createOscillator() { return node('tone'); } createGain() { return node('gain'); } createBiquadFilter() { return node('filter'); } createBufferSource() { return node('air'); } createBuffer(_, n) { return { getChannelData: () => new Float32Array(n) }; } close() { return Promise.resolve(); } };
+  const s = new Synth({ boom: [['hiss', 900, 80, 0.5, 0.2], ['sine', 110, 30, 0.5, 0.1]] });
+  s.play('boom'); const quiet = !log.length;
+  s.wake(); s.play('boom'); s.play('boom');
+  check('air and a tone sound together, once', quiet && log.join() === '900,air,110,tone', log.join());
+  s.close(); s.play('boom'); s.wake(); s.play('boom');
+  check('sound can end and begin anew', made === 2 && log.length === 8);
 }
 {
   store.set('bad', '{'); store.set('odd', '7'); keep('full', { b: 2 }); keep('fine', { a: 1 });

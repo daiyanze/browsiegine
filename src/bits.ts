@@ -17,7 +17,15 @@ export interface Bit<K extends string> {
   a?: number;
   /** How much faster it falls each second. */
   fall?: number;
+  /** How much slower it gets each second, 1 being all of its speed. */
+  drag?: number;
+  /** How far it is turned, and how much more each second. */
+  turn?: number;
+  spin?: number;
   word?: string;
+  /** For words that a game draws itself. */
+  font?: string;
+  edge?: string;
   /** What an `act` draws, with `k` going from 0 to 1. */
   act?: Act;
 }
@@ -67,7 +75,9 @@ export class Bits<K extends string = never> {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU; this.add({ kind: 'dot', x, y, vx: Math.cos(a) * v * Math.random(), vy: Math.sin(a) * v * 0.5 * Math.random() - 30, t: 0.25 + Math.random() * 0.2, r: 5 + Math.random() * 6, color }); }
   }
   clear(): void { this.list = []; }
-  /** Moves them on and draws them. Call once a frame. */
+  /** How many there are just now. */
+  get count(): number { return this.list.length; }
+  /** Moves them on and draws them. Call once a frame, with 0 while the game waits. */
   draw(g: CanvasRenderingContext2D, dt: number): void {
     this.list = this.list.filter((b) => (b.t -= dt) > 0);
     for (const b of this.list) {
@@ -76,6 +86,8 @@ export class Bits<K extends string = never> {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.fall) b.vy += b.fall * dt;
+      if (b.drag) { const k = Math.max(0, 1 - b.drag * dt); b.vx *= k; b.vy *= k; }
+      if (b.spin) b.turn = (b.turn ?? 0) + b.spin * dt;
       g.globalAlpha = Math.min(1, u * 1.6);
       this.art[b.kind](g, b, u);
     }
