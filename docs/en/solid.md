@@ -90,7 +90,7 @@ A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` 
 
 The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:
 
-<!-- given: import { Copies, Sea } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
 ```ts
 stage.reach(1, 3000);                      // from 1 to 3000 units
 const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });

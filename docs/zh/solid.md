@@ -90,7 +90,7 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 第一人称的镜头默认只能看到 200 个单位远。做海面或大片陆地时，要告诉它看多远，并让影子跟着走：
 
-<!-- given: import { Copies, Sea } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
 ```ts
 stage.reach(1, 3000);                      // 从 1 到 3000 个单位
 const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });

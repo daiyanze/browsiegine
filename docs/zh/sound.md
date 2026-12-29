@@ -63,7 +63,7 @@ stereo.play('step', 0.7, -0.5, false, 1.1);
 
 声音也可以是录音，或者好几段录音，每次随机放一段：把音符列表换成地址就行，`data:audio/mpeg;base64,…` 也可以。世界很大时，用 `hear` 说明声音是怎么传过来的：
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'cannon'>, metres: number; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'cannon'>, metres: number; -->
 ```ts
 // 从远处来：更轻、更闷，还会晚到，因为声音一秒走 340 米
 stereo.hear('cannon', { loud: 1 / (1 + metres / 300), side: 0.4, dull: 12000 * Math.exp(-metres / 900) + 300, wait: metres / 340 });

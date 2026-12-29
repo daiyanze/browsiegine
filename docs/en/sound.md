@@ -63,7 +63,7 @@ The game works out how loud something is at a distance and whether a wall is in 
 
 A sound can also be a recording, or several of which one is taken each time: write addresses in place of the list of notes, `data:audio/mpeg;base64,…` too. For a wide world, `hear` says how it gets to the player:
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'cannon'>, metres: number; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'cannon'>, metres: number; -->
 ```ts
 // from far away: quieter, duller, and late, as sound does 340 metres in a second
 stereo.hear('cannon', { loud: 1 / (1 + metres / 300), side: 0.4, dull: 12000 * Math.exp(-metres / 900) + 300, wait: metres / 340 });
