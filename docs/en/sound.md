@@ -29,6 +29,24 @@ sound.play('coin', 0.4);   // less loud, for what others do
 - Call `close` when the game ends but its page stays open.
 - The waves are `sine` (round), `triangle` (soft), `square` (like an old console) and `sawtooth` (harsh). A frequency must not be 0.
 
+## Clips
+
+Real sounds such as balls that meet, steps or a door are better recorded than made. `Clips` plays short recordings, and is used like `Synth`.
+
+```ts
+import { Clips } from '@syndroo/engine';
+
+const real = new Clips({ hit: 'data:audio/wav;base64,…', rail: ['rail-1.wav', 'rail-2.wav'] });
+addEventListener('pointerdown', () => real.wake());
+real.play('hit', 0.3);        // a gentle touch
+real.play('rail', 1, 0.9);    // a little slower and lower
+```
+
+- The recordings are read at the first `wake`. Until they are there, `play` does nothing.
+- With several recordings of a sound, one is picked each time. The pitch also differs a little, so that it does not sound repeated.
+- The quieter it is, the less of its upper end is left, as with real things.
+- Use WAV. MP3 begins with a short silence and comes late.
+
 ## Stereo
 
 This is for games in which the player listens for others. Its table looks the same, except that every sound is a list.

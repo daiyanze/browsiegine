@@ -50,6 +50,7 @@ stage.render();
 |---|---|---|
 | `Shapes` | 不动的方块和面，例如整张地图；或一个整体会动的东西 | 加完后 `weld` 焊成一块 |
 | `Blocks` | 一群会动的纯色方块或球：碎屑、弹道、烟；`frame` 之后放的方块属于同一件东西，能一起转向和倾斜，比如一辆车 | 每帧重放 |
+| `Balls` | 会滚的光滑球，每个包一张自己的图：号码、条纹、球皮 | 开头给图，每帧 `at` 放位置、`roll` 转动 |
 | `Cards` | 一群平面图：站着的人、躺在地上的圈、永远朝镜头的标志 | 每帧重放 |
 | `Reliefs` | 像素图加厚成立体，例如武器 | 每帧重放，`hold` 是第一人称手里的 |
 | `Sheet` | 铺在地上的一张大图，`drape` 让它随山坡起伏 | 画完画布后 `changed` |
@@ -68,6 +69,20 @@ crowd.begin();
 for (const p of people) crowd.put({ x: p.x, y: 0, z: p.z, w: 1, h: 1.6, spot, flash: p.hurt ? 1 : 0 });
 crowd.end();
 ```
+
+会滚的球这样用。图的宽是高的两倍，绕球一圈；`roll` 收三个轴上的转速，和 x、y、z 同一套方向：
+
+<!-- given: import { Balls } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+```ts
+const balls = new Balls(stage, 0.5, [skin]);   // 半径 0.5，一张图一个球
+
+// 每一帧：以每秒 2 的速度向右滚
+x += 2 * dt;
+balls.at(0, x, 0.5, 0);
+balls.roll(0, 0, 0, -2 / 0.5, dt);
+```
+
+一个整体会动的 `Shapes`，例如球杆、炮管，用 `at` 移动，用 `aim` 指方向：造的时候让它朝 -z。
 
 ## 画得快
 
