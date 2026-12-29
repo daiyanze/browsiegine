@@ -1,0 +1,27 @@
+{
+  "name": "browsiegine",
+  "version": "0.1.0",
+  "description": "自研网页游戏引擎",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./solid": "./src/solid/index.ts"
+  },
+  "files": ["src"],
+  "scripts": {
+    "check": "tsc",
+    "hop": "node examples/hop/build.mjs",
+    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs"
+  },
+  "dependencies": {
+    "@types/three": "0.188.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

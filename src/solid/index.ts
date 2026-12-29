@@ -1,0 +1,13 @@
+// Worlds with depth, drawn by the graphics card. Only the files of this folder may import three.js,
+// and nothing of it may show here, so that it can be replaced one day. See README.md.
+export type { Eye, Light, Raised } from './stage';
+export { Stage } from './stage';
+export type { Spot } from './atlas';
+export { Atlas } from './atlas';
+export type { Side } from './shapes';
+export { Shapes } from './shapes';
+export { Blocks } from './blocks';
+export type { Card } from './cards';
+export { Cards } from './cards';
+export { Reliefs } from './reliefs';
+export { Sheet } from './sheet';

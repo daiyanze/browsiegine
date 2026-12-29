@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在网页上跳平台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbfaf7;color:#26303f;font:17px/1.8 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:90px 20px}
+h1{font-size:40px;line-height:1.25;margin:0 0 12px}h2{font-size:27px;margin:64px 0 14px}
+a{color:#1f62c9}img{display:block;border-radius:10px;max-width:100%}
+.go{font:inherit;font-size:18px;font-weight:600;padding:12px 26px;border:0;border-radius:10px;background:#1f62c9;color:#fff;cursor:pointer}
+.go:focus-visible{outline:3px solid #ffb300;outline-offset:3px}
+.row{display:flex;gap:22px;flex-wrap:wrap;margin:26px 0}.row.low{align-items:flex-end}
+.card{flex:1 1 200px;background:#fff;border:1px solid #d9dde5;border-radius:12px;padding:18px}
+.card b{display:block;font-size:19px}
+.right{margin-left:auto}.tags{display:flex;gap:46px;flex-wrap:wrap;margin:44px 0}
+.tags button,.ask button{font:inherit;padding:6px 18px;border:1px solid #aab4c6;border-radius:8px;background:#fff;color:inherit}
+.ask{display:flex;gap:16px;margin:26px 0}.ask input{font:inherit;padding:6px 12px;border:1px solid #aab4c6;border-radius:8px;flex:0 1 320px;min-width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>云朵观察日记</h1>
+<p>这是一张普通的网页。按下按钮，页面上的图片、标题、链接和按钮都会变成落脚的平台。</p>
+<p><button class="go" id="go">在这张网页上开始玩</button></p>
+
+<h2>星期一，积云</h2>
+<div class="row low"><img src="{{pic:200,70,300,190}}" width="300" height="190" alt="积云"><img src="{{pic:215,60,190,120}}" width="190" height="120" alt="小积云"><img class="right" src="{{pic:190,65,240,150}}" width="240" height="150" alt="远处的积云"></div>
+<p>早上八点，东边飘来三朵。最大的一朵像<a href="https://example.com/bread">刚出炉的面包</a>，边缘很清楚，底部平得像用尺子画过。中午以后它们开始往上长，到<a href="https://example.com/three">下午三点</a>已经有楼那么高。</p>
+<p>邻居说这种云叫“晴天积云”，看到它就可以放心<a href="https://example.com/laundry">晾衣服</a>。</p>
+
+<h2>星期二，卷云</h2>
+<p>今天的云很薄，像有人拿<a href="https://example.com/brush">干刷子</a>在天上扫了一下。它们在很高的地方，全是冰做的。</p>
+<div class="tags"><button>很高</button><button>很薄</button><button>会预告天气</button><button>有羽毛的样子</button></div>
+<div class="row"><img class="right" src="{{pic:225,45,420,170}}" width="420" height="170" alt="卷云"></div>
+
+<h2>三种最常见的云</h2>
+<div class="row"><div class="card"><b>积云</b>一团一团，底是平的。</div><div class="card"><b>层云</b>像一床被子，盖住整个天空。</div><div class="card"><b>卷云</b>一丝一丝，在最高处。</div></div>
+
+<h2>星期三，下雨</h2>
+<div class="row low"><img src="{{pic:230,25,260,210}}" width="260" height="210" alt="雨层云"><img src="{{pic:240,30,160,110}}" width="160" height="110" alt="窗户上的雨"></div>
+<p>雨层云来了，灰色的，没有形状。我在<a href="https://example.com/window">窗边</a>坐了一下午，数到第四十七滴的时候，<a href="https://example.com/cat">隔壁的狗</a>开始叫，就数乱了。</p>
+
+<h2>你那里今天是什么云？</h2>
+<div class="ask"><input aria-label="你看到的云" placeholder="写下你看到的云"><button>寄出</button></div>
+<div class="row low"><img src="{{pic:28,75,220,130}}" width="220" height="130" alt="傍晚的云"><img class="right" src="{{pic:14,70,300,160}}" width="300" height="160" alt="日落"></div>
+</main>
+<script>
+const hop = () => { {{script}} };
+document.getElementById('go').addEventListener('click', hop);
+</script>
+</body>
+</html>

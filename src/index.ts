@@ -1,0 +1,42 @@
+// What all our games are built on. Nothing in this folder may import from outside of it. See README.md.
+
+// The clock, what the player does, what is heard and what is kept.
+export { Loop } from './loop';
+export { Keys, onPress } from './keys';
+export { Thumbs } from './thumbs';
+export type { Note } from './synth';
+export { Synth } from './synth';
+export type { Hiss } from './stereo';
+export { Stereo } from './stereo';
+export { keep, keepText, kept, keptText } from './kept';
+export { Rng, hashStr } from './rng';
+export { angDiff, clamp, dist, rectDist } from './math';
+
+// Drawing a flat world.
+export { Camera, fillWindow } from './camera';
+export type { Act, BasicBit, Bit, BitArt } from './bits';
+export { Bits, star } from './bits';
+export type { Pose } from './figures';
+export { Figures } from './figures';
+export { FONT, words } from './words';
+
+// Flat ground seen from a raised camera, and a ball that flies over it.
+export type { Lens, Spot } from './ground';
+export { GroundView } from './ground';
+export type { Ball, BallRules, Knock, Solid } from './ball';
+export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
+
+// Ground made of cells: standing on it, seeing and shooting over it, finding the way.
+export type { Way } from './grid';
+export { Grid, NO_WAY } from './grid';
+
+// Turning any web page into a map that can be walked on, broken and put back.
+export type { PageBlock, PageRules, Role } from './block';
+export { footDist } from './block';
+export { PageMap } from './map';
+export type { WordHit } from './fx';
+export { PageFx } from './fx';
+export type { Rgb, WallArt, WallStyle } from './walls';
+export { Walls } from './walls';
+export type { Stick } from './input';
+export { Input, STICK_R } from './input';
