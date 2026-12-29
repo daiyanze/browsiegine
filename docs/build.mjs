@@ -14,8 +14,8 @@ const REPO = 'https://github.com/daiyanze/browsiegine';
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const PAGES = ['index', 'start', 'rules', 'controls', 'sound', 'save', 'draw', 'workshop', 'ball', 'grid', 'solid', 'page', 'api', 'help'];
-const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 12], ['查阅', 12, 14]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 12], ['Look up', 12, 14]] };
+const PAGES = ['index', 'start', 'rules', 'controls', 'sound', 'save', 'draw', 'workshop', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
+const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 12], ['一起玩', 12, 13], ['查阅', 13, 15]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 12], ['Together', 12, 13], ['Look up', 13, 15]] };
 const UI = {
   zh: { lang: 'zh-CN', other: 'en', switch: 'English', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'browsiegine 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
   en: { lang: 'en', other: 'zh', switch: '中文', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'browsiegine docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
@@ -43,7 +43,7 @@ function api(lang) {
     return from;
   };
   let html = '';
-  for (const [title, index, sub] of [['browsiegine', 'index.ts', ''], ['browsiegine/solid', 'solid/index.ts', 'solid/'], ['browsiegine/workshop', 'workshop/index.ts', 'workshop/']]) {
+  for (const [title, index, sub] of [['browsiegine', 'index.ts', ''], ['browsiegine/solid', 'solid/index.ts', 'solid/'], ['browsiegine/workshop', 'workshop/index.ts', 'workshop/'], ['browsiegine/lan', 'lan/index.ts', 'lan/']]) {
     html += `<h2 id="${slug(title)}">${title}</h2>`;
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');

@@ -49,39 +49,7 @@ https://daiyanze.github.io/browsiegine/ ，中文和英文，每个部分都有�
 
 ## 局域网联机
 
-从 `browsiegine/lan` 单独引入。一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。任何用引擎做的游戏都能用。
-
-| 部分 | 做什么 |
-|---|---|
-| `Room` | `open` 开房间得到房间码，`join` 用房间码加入。`seats` 是谁在、谁暂时离开、来回多少毫秒；`say` 给所有人或某一个人发消息，`fast` 可以丢但不排队；`lock` 关门，`remove` 请人离开，`leave` 离开 |
-| `Match` | 大家玩同一局。规则只在房主上跑，朋友送操作、收状态、晚约 0.1 秒照着画。每一步调用 `step`，画 `state()`；声音和火花这类一次性的事用 `tell`，朋友的画面走到那一刻才触发 |
-| `meet`、`meetTabs` | 怎么找到彼此。`meet(网址)` 用 `services/meet` 那个小服务；`meetTabs()` 不用服务，只能在同一个浏览器的几个标签页之间试玩。也能自己写一个 `Meet` |
-| `LanError` | 连不上的原因在 `why`：没有这个房间、满了、版本不同、浏览器不允许、不在同一个网络等，由游戏写成文字 |
-| `qr` | 把加入链接变成二维码的格子，朋友扫一下就进 |
-
-```ts
-const about = { game: 'mygame', version: 1, seats: 4, meet: meet('https://…'), solo: '' };
-const room = await Room.open(about);          // 或 Room.join('K7QM', about)
-const match = new Match(room, {
-  read: () => readKeys(),                     // 每台设备：自己这一步的操作
-  step: (inputs) => sim.step(inputs),         // 只在房主上：按座位号给出每个人的操作
-  save: () => sim.s,                          // 只在房主上：画面要用的全部状态
-  told: (e) => sound.play(e.kind),
-  check: (a) => (valid(a) ? a : null),        // 别人发来的操作先检查再用
-  hold: (a) => ({ ...a, jump: false }),       // 操作迟到时先沿用上一个，只算一次的动作要去掉
-  glide: ['x', 'y'], turn: ['aim'],           // 朋友的画面上，这些数在两次状态之间补间
-});
-loop.steps(dt, () => match.step());
-draw(match.state(loop.between));
-```
-
-- 完整的例子见 `examples/duo/`（2 到 4 人抢星星）。`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。
-- 只在局域网里能用：不接任何中转或打洞服务器，公网地址一律丢掉。
-- `solo` 写了原因，开房间和加入都会被拒绝。开局以后才变成不能联机的，游戏要先调用 `leave`。
-- 状态是纯数据，不能有 `NaN` 和无穷大；数字保留三位小数。列表里的东西带上 `id`，补间才对得上。
-- 同一个房间再来一局：先对旧的调用 `end`，每台设备给新的 `Match` 传同一个新的局号（最后一个参数）。
-- 一局开始就关门，想让人中途加入写 `late: true`。房主切走或锁屏，浏览器会停掉游戏，朋友那边 `waiting` 变成真；房主离开，这一局就结束。
-- 酒店、学校、商场的 Wi-Fi 常常不让设备互相连接，开了 VPN 也可能连不上。Chrome 以后可能会先问玩家是否允许访问本地网络，不允许就是 `blocked`。
+用法见文档的[局域网联机](https://daiyanze.github.io/browsiegine/zh/lan.html)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
 
 ## 许可
 

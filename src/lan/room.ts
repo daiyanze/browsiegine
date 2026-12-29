@@ -54,8 +54,7 @@ export class Room {
   private timer = 0;
   private heardUp = 0;
   private listeners: { [K in keyof Events]: Set<Events[K]> } = { seats: new Set(), said: new Set(), ended: new Set(), door: new Set(), missed: new Set() };
-  /** For `Match`. */
-  notes: ((from: number, note: Note | ArrayBuffer) => void) | null = null;
+  private notes: ((from: number, note: Note | ArrayBuffer) => void) | null = null;
   private early: [number, Note | ArrayBuffer][] = [];
 
   private constructor(private about: About, host: boolean) {
@@ -239,7 +238,7 @@ export class Room {
   }
 
   // ---- both ----
-  /** For `Match`: straight to one seat. A guest can only reach 0. */
+  /** For `Match`: straight to one seat. A guest can only reach 0. @internal */
   send(to: number, note: Note | ArrayBuffer, fast = false): void {
     const peer = this.host ? this.guests.get(to)?.peer : this.up;
     peer?.send(note instanceof ArrayBuffer ? note : JSON.stringify(note), fast);
@@ -249,7 +248,7 @@ export class Room {
     // The host may begin before the guest has got around to it.
     else if (this.early.push([from, note]) > 200) this.early.shift();
   }
-  /** `Match` begins to listen, or stops with null. */
+  /** `Match` begins to listen, or stops with null. @internal */
   attend(fn: ((from: number, note: Note | ArrayBuffer) => void) | null): void {
     this.notes = fn;
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);

@@ -1,0 +1,8 @@
+<div class="two"><canvas id="host" aria-label="{{The host|房主}}"></canvas><canvas id="guest" aria-label="{{The guest|朋友}}"></canvas></div>
+<p id="note"></p>
+<style>
+  body { background: #131a33; }
+  .two { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .two canvas { position: static; min-width: 0; background: #4c5f9e; cursor: crosshair; }
+  #note { position: fixed; left: 0; right: 0; top: 10px; margin: 0; text-align: center; font: 600 15px system-ui; color: #fff; pointer-events: none; }
+</style>

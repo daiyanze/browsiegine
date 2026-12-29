@@ -4,7 +4,7 @@
 
 ::demo workshop 这里的 AI 是假的，不联网，第一次故意画错。看引擎怎样把问题发回去，让它改对
 
-它从 `browsiegine/workshop` 单独引入，不用它的游戏不会带上它。只给单机用：别人没有这些内容，一局里用了它，就不要让这一局联机。用了[局域网联机](https://github.com/daiyanze/browsiegine#readme)的游戏，把原因写进 `Room.open` 和 `Room.join` 的 `solo`，房间就不会开；开局以后才用上的，先调用 `room.leave()`。
+它从 `browsiegine/workshop` 单独引入，不用它的游戏不会带上它。只给单机用：别人没有这些内容，一局里用了它，就不要让这一局联机。用了[局域网联机](lan.md)的游戏，把原因写进 `Room.open` 和 `Room.join` 的 `solo`，房间就不会开；开局以后才用上的，先调用 `room.leave()`。
 
 ## 说清楚要什么
 

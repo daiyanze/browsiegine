@@ -1,0 +1,105 @@
+# 局域网联机
+
+一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。从 `browsiegine/lan` 单独引入，单机游戏不会带上它。
+
+::demo lan 左边是房主，右边是朋友，在任意一边点一下或拖动，那一边的玩家就会走过去
+
+例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/browsiegine/tree/main/examples/duo)，它有房间码、二维码、等人的界面和手机操作。
+
+## 开房间和加入
+
+```ts
+import { LanError, meet, Room } from 'browsiegine/lan';
+
+const about = {
+  game: 'mygame', version: 1,           // 不一样的进不来
+  seats: 4,                             // 最多几个人，算上房主
+  meet: meet('https://meet.example.com'),
+};
+
+async function play(code: string) {
+  try {
+    const room = code ? await Room.join(code, about) : await Room.open(about);
+    room.on('seats', (all) => console.log(room.code, all.length));
+    room.on('ended', (how) => console.log(how));
+  } catch (e) {
+    if (e instanceof LanError) console.log(e.why);
+  }
+}
+```
+
+房主把 `room.code` 念给朋友，或者用 `qr(链接)` 画成二维码。`qr` 返回一格一格的真假值，四周要留四格白边。
+
+| 房间的方法 | 做什么 |
+|---|---|
+| `seats`、`me` | 谁在、谁暂时离开、来回多少毫秒；自己的座位号，房主是 0 |
+| `say(data, { to, fast })` | 给所有人或某个座位发消息。`fast` 的可能丢，但不排队 |
+| `on('said', (from, data) => …)` | 收到消息 |
+| `lock`、`remove`、`leave` | 关门、请人离开、离开。前两个只有房主能用 |
+
+只想传消息、自己决定怎么同步的游戏，用到这里就够了。
+
+## 大家玩同一局
+
+规则只在房主上跑。朋友每一步送出自己的操作，每秒收到 20 次状态，晚约 0.1 秒照着画。
+
+<!-- given: import type { Room } from 'browsiegine/lan'; import { Loop } from 'browsiegine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+```ts
+import { Match } from 'browsiegine/lan';
+
+const match = new Match<State, Act>(room, {
+  read: () => readKeys(),                    // 每台设备：自己这一步的操作
+  step: (inputs) => sim.step(inputs),        // 只在房主上：按座位号给出每个人的操作
+  save: () => sim.s,                         // 只在房主上：画面要用的全部状态
+  told: (e) => playSound(e),                 // 每台设备：发生了一件事
+  check: (a) => (Math.abs(a?.x) <= 1 ? { x: a.x, jump: a.jump === true } : null),
+  hold: (a) => ({ ...a, jump: false }),
+  glide: ['x', 'y'],
+  turn: ['aim'],
+});
+
+const frame = (dt: number) => {
+  loop.steps(dt, () => match.step());
+  draw(match.state(loop.between));
+};
+```
+
+- **`check` 要写。** 朋友那边可以发来任何东西，只放行规则能接受的，其余返回 `null`。
+- 操作迟到时先沿用上一个。`hold` 去掉其中只该算一次的动作，比如跳。
+- `glide` 里的数在两次状态之间补间，`turn` 里的是角度，会走近的那一边。一次变化超过 `leap` 的直接跳过去。
+- 状态是[纯数据](rules.md#一条约定)，不能有 `NaN` 和无穷大，数字保留三位小数。列表里的东西带上 `id`，补间才对得上。
+- 声音和火花不在状态里，房主用 `match.tell(e)` 说出来，朋友的画面走到那一刻才触发 `told`。
+- 一局开始就关门。想让人中途加入，写 `late: true`。
+- 再来一局：先 `match.end()`，再在每台设备上新建一个 `Match`，最后一个参数传同一个新的局号。
+
+房主切走或锁屏时，浏览器会停掉游戏，朋友那边 `match.waiting` 变成真。房主离开，这一局就结束。
+
+## 怎么找到彼此
+
+浏览器不能自己发现旁边的设备，所以开局前要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/browsiegine/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
+
+开发时用 `meetTabs()` 代替 `meet(…)`，不用服务，就能在同一个浏览器的几个标签页之间试。想用别的办法，自己写一个 `Meet` 即可。
+
+## 只在局域网里
+
+引擎不接任何中转或打洞服务器，公网地址一律丢掉，所以不在同一个网络就连不上。
+
+有的一局不该联机，比如用了只属于这台设备的内容。把原因写进 `about.solo`，开房间和加入都会被拒绝。开局以后才变成这样的，先调用 `leave`。
+
+## 连不上时
+
+`LanError` 的 `why` 说明原因，怎么对玩家说由游戏决定。
+
+| `why` | 意思 |
+|---|---|
+| `solo` | 游戏说了这一局不能联机，原因在 `message` 里 |
+| `unknown`、`full`、`closed` | 没有这个房间、满了、已经开始了 |
+| `game`、`version` | 房间里是别的游戏，或者版本不同 |
+| `offline` | 配对服务没有回应 |
+| `blocked`、`hostblocked` | 自己或房主的浏览器不允许访问本地网络 |
+| `unreachable` | 连不到对方，最多等 20 秒左右 |
+| `unsupported` | 浏览器不支持 |
+
+最常见的是 `unreachable`：不在同一个 Wi-Fi，开了 VPN，或者用的是酒店、学校、商场那种不让设备互相连接的 Wi-Fi。
+
+自动检查只在 Chrome 里跑。Safari、真手机和真 Wi-Fi 还没有试过。

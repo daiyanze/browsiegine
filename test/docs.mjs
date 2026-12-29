@@ -41,7 +41,7 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) =
     if (!existsSync(`docs/out/${at}`) || (id && !html.get(at)?.includes(`id="${id}"`))) odd.push(`${p}: ${to}`);
   }
   check('every link inside the docs leads somewhere', !odd.length, odd.join(' | '));
-  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
   check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
 }
 
