@@ -41,6 +41,6 @@ To try a change in your game, run `npm link ../browsiegine` in the folder of the
 Before you send a change:
 
 - `src/` imports nothing from outside and mentions no particular game. Only `src/solid/` may import three.js.
-- Something goes in when at least two games really need it. Each file does one thing.
+- Something goes in when at least two games really need it. Each file does one thing. `src/lan/` is the exception: it is there for everybody who wants to play together.
 - If something behaves differently than before, say so in your description.
 - The docs are in `docs/zh` and `docs/en`, their examples in `docs/demos`. `npm test` checks that the code in the docs passes the type check and that the examples run.

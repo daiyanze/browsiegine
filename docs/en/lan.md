@@ -1,0 +1,105 @@
+# Playing on one network
+
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `browsiegine/lan`, so that games for one player stay as small as they are.
+
+::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
+
+The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/browsiegine/tree/main/examples/duo), with a room code, a QR code, a lobby and touch.
+
+## Opening and joining a room
+
+```ts
+import { LanError, meet, Room } from 'browsiegine/lan';
+
+const about = {
+  game: 'mygame', version: 1,           // others cannot come in
+  seats: 4,                             // how many can play, with the host
+  meet: meet('https://meet.example.com'),
+};
+
+async function play(code: string) {
+  try {
+    const room = code ? await Room.join(code, about) : await Room.open(about);
+    room.on('seats', (all) => console.log(room.code, all.length));
+    room.on('ended', (how) => console.log(how));
+  } catch (e) {
+    if (e instanceof LanError) console.log(e.why);
+  }
+}
+```
+
+The host reads out `room.code`, or shows a link as a QR code with `qr(link)`. That gives rows of true and false, and needs a light edge of four cells around it.
+
+| Of a room | What it does |
+|---|---|
+| `seats`, `me` | Who is there, who is away and how many milliseconds there and back; the own seat, 0 for the host |
+| `say(data, { to, fast })` | A message to everybody or to one seat. With `fast` it may get lost but never waits |
+| `on('said', (from, data) => …)` | A message has come |
+| `lock`, `remove`, `leave` | Close the door, send somebody away, leave. The first two are for the host |
+
+A game that only wants to pass messages and keeps itself in step needs no more than this.
+
+## Playing the same round
+
+The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it about a tenth of a second late.
+
+<!-- given: import type { Room } from 'browsiegine/lan'; import { Loop } from 'browsiegine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+```ts
+import { Match } from 'browsiegine/lan';
+
+const match = new Match<State, Act>(room, {
+  read: () => readKeys(),                    // every device: what its player does in this step
+  step: (inputs) => sim.step(inputs),        // the host only: what everybody does, by seat
+  save: () => sim.s,                         // the host only: all that is needed to draw
+  told: (e) => playSound(e),                 // every device: something happened
+  check: (a) => (Math.abs(a?.x) <= 1 ? { x: a.x, jump: a.jump === true } : null),
+  hold: (a) => ({ ...a, jump: false }),
+  glide: ['x', 'y'],
+  turn: ['aim'],
+});
+
+const frame = (dt: number) => {
+  loop.steps(dt, () => match.step());
+  draw(match.state(loop.between));
+};
+```
+
+- **Do write `check`.** Guests can send anything. Let through what the rules can take and return `null` for the rest.
+- When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
+- Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
+- The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
+- Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
+- The door closes when a round begins. With `late: true` others may still come in.
+- For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
+
+When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over.
+
+## Finding each other
+
+A browser cannot look for devices nearby, so a small service passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/browsiegine/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
+
+While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
+
+## Only on one network
+
+The engine uses no servers that relay or find a way between networks, and it throws public addresses away. Devices on different networks cannot connect.
+
+Some rounds should not be shared, for instance because of content that belongs to one device. Put the reason into `about.solo`, and no room can be opened or joined. If that happens during a round, call `leave` first.
+
+## When it does not connect
+
+`why` of a `LanError` tells the reason. How to put it to the player is up to the game.
+
+| `why` | Meaning |
+|---|---|
+| `solo` | The game said that this round cannot be shared; the reason is in `message` |
+| `unknown`, `full`, `closed` | No such room, no seat left, or the round has begun |
+| `game`, `version` | The room plays another game or another version |
+| `offline` | The service does not answer |
+| `blocked`, `hostblocked` | The own browser, or that of the host, may not reach the local network |
+| `unreachable` | The other device cannot be reached, after about 20 seconds at most |
+| `unsupported` | The browser cannot do it |
+
+The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
+
+The automatic tests only run in Chrome. Safari, real phones and real Wi-Fi have not been tried yet.
