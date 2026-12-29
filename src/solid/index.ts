@@ -11,6 +11,7 @@ export { Shapes } from './shapes';
 export { Copies } from './copies';
 export { Sea } from './sea';
 export { Blocks } from './blocks';
+export { Balls } from './balls';
 export type { Card } from './cards';
 export { Cards } from './cards';
 export { Reliefs } from './reliefs';

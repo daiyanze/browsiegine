@@ -51,6 +51,7 @@ stage.render();
 | `Shapes` | Boxes and faces that stand still, such as the whole map, or one thing that moves as a whole | Add them, then `weld` them into one |
 | `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke. After `frame` they belong to one thing that turns and tilts as a whole, such as a car | Put anew for every picture |
 | `Copies` | A crowd of one built thing: trees, wheels, ships | Add boxes and faces and `weld` them once, then put anew for every picture |
+| `Balls` | Smooth balls that roll, each wrapped in a picture: numbers, stripes, patches | Pictures at the start, then `at` and `roll` for every picture |
 | `Cards` | A crowd of flat pictures: people who stand, rings on the ground, marks that face the camera | Put anew for every picture |
 | `Reliefs` | Pixel pictures grown thick, such as weapons | Put anew, and `hold` shows one in the player's hands |
 | `Sheet` | One large picture on the ground, which `drape` lays over hills | `changed` after you paint on its canvas |
@@ -70,6 +71,20 @@ crowd.begin();
 for (const p of people) crowd.put({ x: p.x, y: 0, z: p.z, w: 1, h: 1.6, spot, flash: p.hurt ? 1 : 0 });
 crowd.end();
 ```
+
+Balls that roll go like this. The picture is twice as wide as it is high and wraps around once. `roll` takes the spin around the same three axes, x, y and z:
+
+<!-- given: import { Balls } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+```ts
+const balls = new Balls(stage, 0.5, [skin]);   // a radius of 0.5, one ball for each picture
+
+// for each picture: rolling to the right at 2 units a second
+x += 2 * dt;
+balls.at(0, x, 0.5, 0);
+balls.roll(0, 0, 0, -2 / 0.5, dt);
+```
+
+A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` and pointed with `aim`. Build it so that it lies towards -z.
 
 ## Wide worlds
 
