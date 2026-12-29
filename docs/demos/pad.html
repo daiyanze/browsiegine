@@ -1,0 +1,18 @@
+<canvas></canvas>
+<p id="help"><span class="keys"><kbd>A</kbd> <kbd>D</kbd> {{move|走}} <kbd>Space</kbd> {{jump|跳}} <kbd>P</kbd> {{pause|暂停}}</span><span class="pad"><kbd data-cap="lstick"></kbd> {{move|走}} <kbd data-cap="south"></kbd> {{jump|跳}} <kbd data-cap="menu"></kbd> {{pause|暂停}}</span></p>
+<div id="panel">
+  <div id="colours"><button style="background:#ffd23d">{{Yellow|黄}}</button><button style="background:#7ce0b8">{{Green|绿}}</button><button style="background:#ff8fb0">{{Pink|粉}}</button></div>
+  <button id="go" data-first>{{Play|开始}}</button>
+  <p class="pad"><kbd data-cap="cross"></kbd> {{choose|选}} <kbd data-cap="yes"></kbd> {{agree|确定}}</p>
+</div>
+<style>
+  body { font: 600 16px system-ui; color: #fff; }
+  #help { position: fixed; left: 0; right: 0; bottom: 10px; z-index: 1; margin: 0; text-align: center; }
+  #panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #131a33d9; }
+  #panel[hidden] { display: none; }
+  #panel button { border: 0; border-radius: 10px; padding: 10px 20px; margin: 0 5px; font: inherit; color: #131a33; }
+  /* The engine moves the focus. How it looks is up to the game. */
+  .gamepad #panel button:focus { outline: 4px solid #fff; outline-offset: 3px; }
+  kbd { font: inherit; padding: 1px 8px; border-radius: 6px; background: #fff; color: #131a33; }
+  body:not(.gamepad) .pad, .gamepad .keys { display: none; }
+</style>
