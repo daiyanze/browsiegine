@@ -8,13 +8,17 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./solid": "./src/solid/index.ts"
+    "./solid": "./src/solid/index.ts",
+    "./lan": "./src/lan/index.ts"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "check": "tsc",
     "hop": "node examples/hop/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs"
+    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node examples/duo/build.mjs && node test/lan.mjs",
+    "duo": "node examples/duo/build.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",
@@ -22,6 +26,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
     "typescript": "^7.1.2"
   }
 }
