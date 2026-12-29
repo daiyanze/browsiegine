@@ -10,7 +10,7 @@ export { Menu, ahead } from './menu';
 export { Nudges } from './nudges';
 export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
-export { Stereo } from './stereo';
+export { Stereo, type Heard } from './stereo';
 export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
