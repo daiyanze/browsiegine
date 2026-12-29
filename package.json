@@ -19,7 +19,7 @@
     "hop": "node examples/hop/build.mjs",
     "duo": "node examples/duo/build.mjs",
     "docs": "node docs/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node docs/build.mjs && node test/docs.mjs && node examples/duo/build.mjs && node test/lan.mjs"
+    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node docs/build.mjs && node test/docs.mjs && node test/pad.mjs && node examples/duo/build.mjs && node test/lan.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",
