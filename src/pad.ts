@@ -13,6 +13,12 @@ const CAPS: Record<PadKind, string[]> = {
 };
 const REST: Record<string, string> = { up: '↑', down: '↓', left: '←', right: '→', lstick: 'Ⓛ', rstick: 'Ⓡ', cross: '✚' };
 
+/**
+ * Whether the buttons are where they should be. Chrome on Android puts those of every gamepad in the standard order, but
+ * says so of a few models only and leaves the mapping of the others empty, like those built into handhelds.
+ */
+const known = (p: Gamepad): boolean => p.mapping === 'standard' || (!p.mapping && /Android/.test(navigator.userAgent) && p.buttons.length >= 16 && p.axes.length >= 4);
+
 /** A stick that nobody touches is seldom quite in the middle, and one pushed all the way seldom quite at the edge. */
 const DEAD = 0.18;
 const FULL = 0.94;
@@ -96,10 +102,10 @@ export class Pad<A extends string = never> {
     if (!this.active && (this.fresh.size || Math.hypot(this.left.x, this.left.y) > 0.5 || Math.hypot(this.right.x, this.right.y) > 0.5)) this.use(true);
     else if (other && this.active) this.change(false);
   }
-  /** Pages may forbid it, and one that is out of sight is not being played. Others than those the browser knows have their buttons anywhere. */
+  /** Pages may forbid it, and one that is out of sight is not being played. Others than those the browser knows have their buttons anywhere, see `known`. */
   private all(): Gamepad[] {
     if (document.hidden || !navigator.getGamepads) return [];
-    try { return Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p && p.connected && p.mapping === 'standard'); } catch { return []; }
+    try { return Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p && p.connected && known(p)); } catch { return []; }
   }
   private rest(): void {
     this.left = { x: 0, y: 0 };

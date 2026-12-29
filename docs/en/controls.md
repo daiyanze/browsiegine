@@ -131,7 +131,7 @@ Where the buttons are and what they are called:
 ### What browsers do not allow
 
 - A page only learns of a gamepad after a button on it has been pressed.
-- Only gamepads that the browser knows count, those whose `mapping` is `standard`. On others the buttons may be anywhere, so they are ignored.
+- Only gamepads that the browser knows count, those whose `mapping` is `standard`. On others the buttons may be anywhere, so they are ignored. On Android those with an empty `mapping` count too, if they have at least 16 buttons and 4 axes: Chrome puts their buttons in the standard order without saying so.
 - Only pages on https or on your own computer can rely on it. In a frame on another site, give the frame `allow="gamepad"`.
 
 ## Menu
