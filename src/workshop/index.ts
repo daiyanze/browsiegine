@@ -5,7 +5,7 @@ export type { Answer, Ask, AskOptions, Choice, Found, Model, Place, Trouble, Tur
 export { LinkError, PLACES, choice, choose, connect, findModels } from './link';
 export type { Field, Of } from './fields';
 export { color, group, list, num, pick, rows, text } from './fields';
-export type { Kind, MakeOptions, Stage } from './make';
+export type { Kind, MakeOptions, Progress } from './make';
 export { MakeError, look, make } from './make';
 export type { Work } from './shelf';
 export { Shelf } from './shelf';

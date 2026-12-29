@@ -16,7 +16,7 @@ export interface Kind<T> {
   check?: (made: T) => string[];
 }
 
-export type Stage =
+export type Progress =
   | { at: 'write'; go: number; text: string }
   | { at: 'wrong'; go: number; wrong: string[] };
 
@@ -27,7 +27,7 @@ export interface MakeOptions<T> {
   /** One to change, instead of a new one. */
   from?: T;
   signal?: AbortSignal;
-  onStage?: (s: Stage) => void;
+  onProgress?: (s: Progress) => void;
   tries?: number;
 }
 
@@ -74,8 +74,8 @@ ${task}` }];
   const most = o.tries ?? 3;
   let wrong: string[] = [];
   for (let go = 1; go <= most; go++) {
-    o.onStage?.({ at: 'write', go, text: '' });
-    const { text, cut } = await ask(turns, { signal: o.signal, onText: (t) => o.onStage?.({ at: 'write', go, text: t }) });
+    o.onProgress?.({ at: 'write', go, text: '' });
+    const { text, cut } = await ask(turns, { signal: o.signal, onText: (t) => o.onProgress?.({ at: 'write', go, text: t }) });
     o.signal?.throwIfAborted();
     const data = dataIn(text);
     if (data !== undefined) {
@@ -85,7 +85,7 @@ ${task}` }];
     } else if (cut) wrong = ['the answer ended before the object did: write less'];
     else if (text.trim() && !text.includes('{')) throw new LinkError('declined', text.trim());
     else wrong = ['there is no valid JSON object in the answer'];
-    o.onStage?.({ at: 'wrong', go, wrong });
+    o.onProgress?.({ at: 'wrong', go, wrong });
     turns.push(
       { role: 'assistant', content: text.trim() || '(nothing)' },
       { role: 'user', content: `That cannot be used yet:\n${wrong.slice(0, 12).map((w) => '- ' + w).join('\n')}\nMend this and give the whole object again, in the same way.` },

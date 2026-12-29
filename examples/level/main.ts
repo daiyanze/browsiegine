@@ -179,7 +179,7 @@ $('ask').addEventListener('submit', async (e) => {
   try {
     const { made } = await make(ask, LEVEL, {
       wish, language: '简体中文', from: from ?? undefined, signal: work.signal,
-      onStage: (s) => said('made', s.at === 'wrong' ? '有地方跳不到或者格式不对，让 AI 重写…' : `${s.go > 1 ? `第 ${s.go} 次，` : ''}${s.text ? `AI 正在写，已经 ${s.text.length} 个字` : '等 AI 开始写…'}`),
+      onProgress: (s) => said('made', s.at === 'wrong' ? '有地方跳不到或者格式不对，让 AI 重写…' : `${s.go > 1 ? `第 ${s.go} 次，` : ''}${s.text ? `AI 正在写，已经 ${s.text.length} 个字` : '等 AI 开始写…'}`),
     });
     shelf.add(wish, made);
     drawShelf();
