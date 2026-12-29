@@ -7,6 +7,7 @@ export { Atlas } from './atlas';
 export type { Side } from './shapes';
 export { Shapes } from './shapes';
 export { Blocks } from './blocks';
+export { Balls } from './balls';
 export type { Card } from './cards';
 export { Cards } from './cards';
 export { Reliefs } from './reliefs';
