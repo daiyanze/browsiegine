@@ -1,0 +1,33 @@
+# A small engine for games on the web
+
+browsiegine is written in TypeScript and runs in the browser only. It takes care of the main loop, input, sound, saves, the camera, effects and 3D, and it can turn any web page into a map to play on. The rules, the numbers and the drawing are yours.
+
+<p class="try"><button id="play">Play on this page</button> <button id="eye" aria-pressed="false">See this page as the engine does</button></p>
+
+The first button starts a platformer on this very page: headings, buttons and pictures become ledges, S in the air smashes what is below you, and Esc puts everything back as it was. The second one frames each thing the engine has recognised. Both use nothing but what these docs describe.
+
+## Where to begin
+
+- New here: [Getting started](start.md) takes you to a small game you can play.
+- Wondering how to put a game together: read [Rules and pictures](rules.md).
+- Looking for a name: the [API](api.md) page is made from the source.
+
+## What is in it
+
+| What you want | What to use |
+|---|---|
+| Rules in fixed steps under a smooth picture | [Loop](rules.md) |
+| Keyboard, and touch for two thumbs | [Keys, Thumbs](controls.md) |
+| Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
+| Saves, and random numbers you can repeat | [kept, Rng](save.md) |
+| Camera, effects, pixel figures | [Camera, Bits, Figures](draw.md) |
+| A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
+| Ground with walls, finding the way, line of sight | [Grid](grid.md) |
+| A 3D world | [Stage and its companions](solid.md) |
+| A web page as the map | [PageMap, PageFx](page.md) |
+
+## What is not in it
+
+There is no editor, no scene format, no ready-made physics world, animation system or set of interface parts. Each part is a small class that does not need the others, so you may use just one. What you do not use does not end up in your game.
+
+The engine is at 0.1 and its API will still change. So [name the commit you use](start.md#install) in your game, and move on when you want to.

@@ -16,7 +16,8 @@
     "check": "tsc",
     "hop": "node examples/hop/build.mjs",
     "level": "node examples/level/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node examples/level/build.mjs && node test/workshop.mjs"
+    "docs": "node docs/build.mjs",
+    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node examples/level/build.mjs && node test/workshop.mjs && node docs/build.mjs && node test/docs.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "marked": "^18.4.4",
     "typescript": "^7.1.2"
   }
 }
