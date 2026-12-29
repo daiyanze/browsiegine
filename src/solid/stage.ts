@@ -83,6 +83,14 @@ export class Stage {
     if (haze && f instanceof THREE.Fog) { f.color.set(haze[0]); f.near = haze[1]; f.far = haze[2]; }
     else this.scene.fog = haze ? new THREE.Fog(...haze) : null;
   }
+  /** How near and how far somebody's eyes see. For a sea or a wide land; what is nearer than `near` is cut off, and the farther apart both are, the sooner flat things on the ground flicker. */
+  reach(near: number, far: number): void { this.eyes.near = near; this.eyes.far = far; this.eyes.updateProjectionMatrix(); }
+  /** Moves the area that has shadows, for a world too wide to have them everywhere. */
+  follow(x: number, z: number): void {
+    const { target, position } = this.sun, dx = x - target.position.x, dz = z - target.position.z;
+    target.position.x = x; target.position.z = z; position.x += dx; position.z += dz;
+    this.shadowsChanged();
+  }
   shadowsChanged(): void { this.gl.shadowMap.needsUpdate = true; }
 
   /** The size of the window in its own units. */

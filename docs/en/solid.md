@@ -50,9 +50,11 @@ stage.render();
 |---|---|---|
 | `Shapes` | Boxes and faces that stand still, such as the whole map, or one thing that moves as a whole | Add them, then `weld` them into one |
 | `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke. After `frame` they belong to one thing that turns and tilts as a whole, such as a car | Put anew for every picture |
+| `Copies` | A crowd of one built thing: trees, wheels, ships | Add boxes and faces and `weld` them once, then put anew for every picture |
 | `Cards` | A crowd of flat pictures: people who stand, rings on the ground, marks that face the camera | Put anew for every picture |
 | `Reliefs` | Pixel pictures grown thick, such as weapons | Put anew, and `hold` shows one in the player's hands |
 | `Sheet` | One large picture on the ground, which `drape` lays over hills | `changed` after you paint on its canvas |
+| `Sea` | Water out to the horizon, and a sky with clouds | `flow` for every picture |
 | `Atlas` | Many small pictures on a large one, for `Shapes` and `Cards` | Filled at the start |
 
 To put things anew, call `begin`, then `put` for each, then `end`:
@@ -69,9 +71,36 @@ for (const p of people) crowd.put({ x: p.x, y: 0, z: p.z, w: 1, h: 1.6, spot, fl
 crowd.end();
 ```
 
+## Wide worlds
+
+The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:
+
+<!-- given: import { Copies, Sea } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+```ts
+stage.reach(1, 3000);                      // from 1 to 3000 units
+const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });
+
+const tree = new Copies(stage, null, 500); // up to 500, plain colours without an atlas
+const wood = '#7a5230', leaf = '#2f8f4e';
+tree.box(-0.2, 0, -0.2, 0.4, 2, 0.4, wood, wood, wood, wood, null);
+tree.box(-1, 2, -1, 2, 2.4, 2, leaf, leaf, leaf, leaf, leaf);
+tree.weld();
+
+// for each picture
+stage.look({ x: boat.x, y: 3, z: boat.z, yaw: boat.yaw, pitch: 0, fov: 60 });
+stage.follow(boat.x, boat.z);              // the area with shadows goes along
+sea.flow(dt);                              // after the camera has been placed
+tree.begin();
+for (const t of trees) tree.put(t.x, t.y, t.z);
+tree.end();
+stage.render();
+```
+
+The water is at a height of 0 and only a picture of waves, so what floats has to rock by itself.
+
 ## Keeping it fast
 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
-- Only `Shapes` throw shadows, and these are worked out only when they change. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
+- Only `Shapes` and `Copies` throw shadows. Those of `Shapes` are worked out only when they change. With `Copies` it is off unless you ask for it, and then it happens for every picture. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
 - Put your pictures on the same `Atlas` where you can.
 - When a level ends, call `dispose` on what you no longer need.
