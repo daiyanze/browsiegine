@@ -1,4 +1,4 @@
-import { Keys, Loop, Menu, Pad, fillWindow, onPress } from 'browsiegine';
+import { Keys, Loop, Menu, Pad, fillWindow, onPress } from '@syndroo/engine';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

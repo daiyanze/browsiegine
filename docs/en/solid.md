@@ -3,7 +3,7 @@
 The 3D part is imported by itself, so a flat game does not carry it:
 
 ```ts
-import { Blocks, Shapes, Stage } from 'browsiegine/solid';
+import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
 ```
 
 ::demo solid The button at the lower left switches between a raised view and a pair of eyes
@@ -17,7 +17,7 @@ x goes right, z towards the camera and y up, the same as in [Grid](grid.md), so 
 The scene, its light, its haze and its camera. A game has one.
 
 ```ts
-import { Stage } from 'browsiegine/solid';
+import { Stage } from '@syndroo/engine/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -57,7 +57,7 @@ stage.render();
 
 To put things anew, call `begin`, then `put` for each, then `end`:
 
-<!-- given: import { Atlas, Cards } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true for pixel art, 8 is the gap between pictures
 const spot = atlas.add(picture);

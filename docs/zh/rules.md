@@ -6,7 +6,7 @@
 
 <!-- given: declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; -->
 ```ts
-import { Loop } from 'browsiegine';
+import { Loop } from '@syndroo/engine';
 
 const loop = new Loop((dt) => {
   loop.steps(dt, () => { sim.step(read()); });   // 规则，每秒 60 步

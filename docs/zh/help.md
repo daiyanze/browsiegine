@@ -20,7 +20,7 @@
 
 ## 能在哪些浏览器里用
 
-引擎的例子按 Chrome 111 和 Safari 16.4 打包，自动检查只在 Chrome 里跑。手机操作用模拟的触屏检查过。碰到别的浏览器或真手机上的问题，请[告诉我们](https://github.com/daiyanze/browsiegine/issues)。
+引擎的例子按 Chrome 111 和 Safari 16.4 打包，自动检查只在 Chrome 里跑。手机操作用模拟的触屏检查过。碰到别的浏览器或真手机上的问题，请[告诉我们](https://github.com/Syndroo/engine/issues)。
 
 ## 能商用吗
 
@@ -29,14 +29,14 @@
 ## 改引擎
 
 ```bash
-git clone https://github.com/daiyanze/browsiegine.git
-cd browsiegine
+git clone https://github.com/Syndroo/engine.git
+cd engine
 npm install
 npm test
 npm run docs     # 生成这份文档，在 docs/out
 ```
 
-想边改引擎边试游戏，在游戏的目录里运行 `npm link ../browsiegine`，试完运行 `npm install` 换回去。
+想边改引擎边试游戏，在游戏的目录里运行 `npm link ../engine`，试完运行 `npm install` 换回去。
 
 提交改动前请知道这几条：
 

@@ -7,7 +7,7 @@ You need Node.js and a tool that bundles TypeScript. This page uses esbuild, whi
 ```bash
 mkdir my-game && cd my-game
 npm init -y
-npm install git+https://github.com/daiyanze/browsiegine.git
+npm install git+https://github.com/Syndroo/engine.git
 npm install -D esbuild
 ```
 
@@ -15,11 +15,11 @@ The engine is not on npm, so it comes straight from GitHub. Then name the commit
 
 ```json
 "dependencies": {
-  "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#commit"
+  "@syndroo/engine": "git+https://github.com/Syndroo/engine.git#commit"
 }
 ```
 
-You find the commit in the [history](https://github.com/daiyanze/browsiegine/commits/main). To move to another one, change what follows the `#` and run `npm install` again.
+You find the commit in the [history](https://github.com/Syndroo/engine/commits/main). To move to another one, change what follows the `#` and run `npm install` again.
 
 ## A page
 

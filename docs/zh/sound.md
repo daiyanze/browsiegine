@@ -7,7 +7,7 @@
 ## Synth
 
 ```ts
-import { Synth } from 'browsiegine';
+import { Synth } from '@syndroo/engine';
 
 const sound = new Synth({
   //     波形      从多少赫兹  到多少  几秒   多响
@@ -35,7 +35,7 @@ sound.play('coin', 0.4);   // 小声一点，给别人发出的声音用
 
 ::demo stereo 戴上耳机，点一下画面再拖动黄点；右边的墙后面声音会变闷
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
 ```ts
 // 名字，多响，左右（-1 到 1），隔着墙吗，音高
 stereo.play('step', 0.7, -0.5, false, 1.1);

@@ -3,7 +3,7 @@
 3D 部分单独引入，2D 游戏不会带上它：
 
 ```ts
-import { Blocks, Shapes, Stage } from 'browsiegine/solid';
+import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
 ```
 
 ::demo solid 点左下角的按钮，在高处斜看和第一人称之间切换
@@ -17,7 +17,7 @@ x 向右，z 向镜头，y 向上，和 [Grid](grid.md) 一样，所以格子地
 场景、光、雾和镜头。每个游戏一个。
 
 ```ts
-import { Stage } from 'browsiegine/solid';
+import { Stage } from '@syndroo/engine/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -57,7 +57,7 @@ stage.render();
 
 “每帧重放”的意思是先 `begin`，每个东西 `put` 一次，最后 `end`：
 
-<!-- given: import { Atlas, Cards } from 'browsiegine/solid'; declare const stage: import('browsiegine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true 是像素画，8 是图之间的空隙
 const spot = atlas.add(picture);

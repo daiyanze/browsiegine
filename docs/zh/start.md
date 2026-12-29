@@ -7,7 +7,7 @@
 ```bash
 mkdir my-game && cd my-game
 npm init -y
-npm install git+https://github.com/daiyanze/browsiegine.git
+npm install git+https://github.com/Syndroo/engine.git
 npm install -D esbuild
 ```
 
@@ -15,11 +15,11 @@ npm install -D esbuild
 
 ```json
 "dependencies": {
-  "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#提交号"
+  "@syndroo/engine": "git+https://github.com/Syndroo/engine.git#提交号"
 }
 ```
 
-提交号在[提交记录](https://github.com/daiyanze/browsiegine/commits/main)里找。想换版本，就改掉 `#` 后面的部分，再运行一次 `npm install`。
+提交号在[提交记录](https://github.com/Syndroo/engine/commits/main)里找。想换版本，就改掉 `#` 后面的部分，再运行一次 `npm install`。
 
 ## 一张网页
 

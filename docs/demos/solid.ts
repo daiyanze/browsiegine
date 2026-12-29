@@ -1,5 +1,5 @@
-import { Loop, Rng } from 'browsiegine';
-import { Blocks, Shapes, Stage } from 'browsiegine/solid';
+import { Loop, Rng } from '@syndroo/engine';
+import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
 
 const canvas = document.querySelector('canvas')!;
 const button = document.querySelector('button')!;

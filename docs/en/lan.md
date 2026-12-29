@@ -1,15 +1,15 @@
 # Playing on one network
 
-One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `browsiegine/lan`, so that games for one player stay as small as they are.
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `@syndroo/engine/lan`, so that games for one player stay as small as they are.
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
-The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/browsiegine/tree/main/examples/duo), with a room code, a QR code, a lobby and touch.
+The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/Syndroo/engine/tree/main/examples/duo), with a room code, a QR code, a lobby and touch.
 
 ## Opening and joining a room
 
 ```ts
-import { LanError, meet, Room } from 'browsiegine/lan';
+import { LanError, meet, Room } from '@syndroo/engine/lan';
 
 const about = {
   game: 'mygame', version: 1,           // others cannot come in
@@ -43,9 +43,9 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it about a tenth of a second late.
 
-<!-- given: import type { Room } from 'browsiegine/lan'; import { Loop } from 'browsiegine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+<!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
-import { Match } from 'browsiegine/lan';
+import { Match } from '@syndroo/engine/lan';
 
 const match = new Match<State, Act>(room, {
   read: () => readKeys(),                    // every device: what its player does in this step
@@ -76,7 +76,7 @@ When the host looks at another tab or locks the phone, the browser stops the gam
 
 ## Finding each other
 
-A browser cannot look for devices nearby, so a small service passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/browsiegine/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
+A browser cannot look for devices nearby, so a small service passes on what they need to connect. Its source is in [services/meet](https://github.com/Syndroo/engine/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
 

@@ -1,4 +1,4 @@
-import { Grid, Loop, Rng, fillWindow } from 'browsiegine';
+import { Grid, Loop, Rng, fillWindow } from '@syndroo/engine';
 
 const W = 24, H = 13;
 const canvas = document.querySelector('canvas')!;

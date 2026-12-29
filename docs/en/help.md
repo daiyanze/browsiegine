@@ -20,7 +20,7 @@ The canvas needs more pixels than CSS pixels. Scale by what [`fillWindow`](draw.
 
 ## Which browsers does it run in
 
-The examples are built for Chrome 111 and Safari 16.4, and the automatic tests run in Chrome only. Touch was tested with simulated fingers. If something is wrong in another browser or on a real phone, please [tell us](https://github.com/daiyanze/browsiegine/issues).
+The examples are built for Chrome 111 and Safari 16.4, and the automatic tests run in Chrome only. Touch was tested with simulated fingers. If something is wrong in another browser or on a real phone, please [tell us](https://github.com/Syndroo/engine/issues).
 
 ## May I use it commercially
 
@@ -29,14 +29,14 @@ Yes. The engine has the MIT licence, so keep the notice in `LICENSE`. The 3D par
 ## Changing the engine
 
 ```bash
-git clone https://github.com/daiyanze/browsiegine.git
-cd browsiegine
+git clone https://github.com/Syndroo/engine.git
+cd engine
 npm install
 npm test
 npm run docs     # makes these docs, in docs/out
 ```
 
-To try a change in your game, run `npm link ../browsiegine` in the folder of the game, and `npm install` to go back afterwards.
+To try a change in your game, run `npm link ../engine` in the folder of the game, and `npm install` to go back afterwards.
 
 Before you send a change:
 

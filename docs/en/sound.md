@@ -7,7 +7,7 @@ Sounds are made on the spot, so there is nothing to download. Each one is a line
 ## Synth
 
 ```ts
-import { Synth } from 'browsiegine';
+import { Synth } from '@syndroo/engine';
 
 const sound = new Synth({
   //     wave      from Hz  to Hz  seconds  loudness
@@ -35,7 +35,7 @@ This is for games in which the player listens for others. Its table looks the sa
 
 ::demo stereo Put on headphones, click the picture and drag the yellow dot. Behind the wall on the right it sounds duller
 
-<!-- given: declare const stereo: import('browsiegine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
 ```ts
 // name, loudness, side from -1 to 1, behind a wall, pitch
 stereo.play('step', 0.7, -0.5, false, 1.1);
