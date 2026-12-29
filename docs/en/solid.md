@@ -49,7 +49,7 @@ stage.render();
 | Part | What it is for | How |
 |---|---|---|
 | `Shapes` | Boxes and faces that stand still, such as the whole map, or one thing that moves as a whole | Add them, then `weld` them into one |
-| `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke | Put anew for every picture |
+| `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke. After `frame` they belong to one thing that turns and tilts as a whole, such as a car | Put anew for every picture |
 | `Cards` | A crowd of flat pictures: people who stand, rings on the ground, marks that face the camera | Put anew for every picture |
 | `Reliefs` | Pixel pictures grown thick, such as weapons | Put anew, and `hold` shows one in the player's hands |
 | `Sheet` | One large picture on the ground | `changed` after you paint on its canvas |

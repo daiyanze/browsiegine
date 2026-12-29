@@ -16,6 +16,9 @@ export class Blocks {
   private e = new THREE.Euler();
   private known = new Map<string, THREE.Color>();
   private up = new THREE.Vector3(0, 0, 1);
+  /** Where the next ones belong to, if they belong to something. */
+  private base: THREE.Matrix4 | null = null;
+  private held = new THREE.Matrix4();
 
   /** How solid each one is, where they fade one by one. */
   private fades: THREE.InstancedBufferAttribute | null = null;
@@ -43,14 +46,23 @@ export class Blocks {
     if (fading) this.mesh.renderOrder = 3;
     stage.scene.add(this.mesh);
   }
-  begin(): void { this.n = 0; }
-  /** A box by its middle and size, turned around the upright axis. More than there is room for are left out. */
+  begin(): void { this.n = 0; this.base = null; }
+  /**
+   * What is put from now on belongs to one thing that stands there, such as the parts of a car: x to
+   * its right, y up and -z ahead of it. `yaw` 0 looks up the map and a quarter turn right, `pitch`
+   * lifts its front, `roll` tips it to its right. Without anything, places are those of the world again.
+   */
+  frame(x?: number, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0): void {
+    this.base = x === undefined ? null : this.held.compose(this.a.set(x, y, z), this.q.setFromEuler(this.e.set(pitch, -yaw, -roll, 'YXZ')), this.s.set(1, 1, 1));
+    this.e.order = 'XYZ';
+  }
+  /** A box by its middle and size, turned around the upright axis: `turn` goes to the left, unlike the `yaw` of a `frame`. More than there is room for are left out. */
   put(x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn = 0, fade = 1): void {
     if (this.n >= this.most) return;
     this.m.compose(this.a.set(x, y, z), this.q.setFromEuler(this.e.set(0, turn, 0)), this.s.set(w, h, d));
     this.keep(color, fade);
   }
-  /** A beam from one place to another. */
+  /** A beam from one place to another. It follows a `frame` too. */
   beam(x: number, y: number, z: number, x2: number, y2: number, z2: number, thick: number, color: string, fade = 1): void {
     if (this.n >= this.most) return;
     this.b.set(x2 - x, y2 - y, z2 - z);
@@ -60,6 +72,7 @@ export class Blocks {
     this.keep(color, fade);
   }
   private keep(color: string, fade: number): void {
+    if (this.base) this.m.premultiply(this.base);
     this.mesh.setMatrixAt(this.n, this.m);
     let c = this.known.get(color);
     if (!c) this.known.set(color, (c = new THREE.Color(color)));
