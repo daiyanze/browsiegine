@@ -112,16 +112,18 @@ function shell(lang, name, page, titles) {
 <title>${name === 'index' ? t.site : `${page.title} | ${t.site}`}</title>
 <meta name="description" content="${page.about.replace(/"/g, '&quot;')}">
 <link rel="alternate" hreflang="${UI[t.other].lang}" href="../${t.other}/${name}.html">
-<link rel="icon" href="../icon.svg">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body class="${name === 'index' ? 'home' : ''}">
 <a class="skip" href="#main">${t.skip}</a>
-<header><a class="name" href="index.html" aria-label="Syndroo">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a></header>
+<header><a class="name" href="index.html" aria-label="Syndroo"><img src="../favicon.svg" width="34" height="34" alt="">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a></header>
 <div class="cols">
 <nav aria-label="${t.menu}"><details open><summary>${t.menu}</summary>${nav}</details></nav>
 <main id="main">
-${name === 'index' ? hopper() : ''}${page.html}
+${name === 'index' ? `<img class="tree" src="../icon.svg" width="96" height="96" alt="">${hopper()}` : ''}${page.html}
 <footer>${next ? `<a class="next" href="${next}.html">${t.next}${lang === 'zh' ? '：' : ': '}${titles[next]}</a>` : ''}<p><a href="${REPO}/edit/main/docs/${lang}/${name}.md">${t.edit}</a> <a href="${REPO}/blob/main/LICENSE">${t.licence}</a></p></footer>
 </main>
 </div>
@@ -160,12 +162,15 @@ ${body.trim()}
 await build({ ...bundle, entryPoints: [join(here, 'site.ts'), join(here, 'eye.ts')], outdir: out });
 await build({ ...bundle, entryPoints: [join(root, 'examples/hop/main.ts')], outfile: join(out, 'hop.js') });
 cpSync(join(here, 'style.css'), join(out, 'style.css'));
-writeFileSync(join(out, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><path fill="#4c5f9e" d="M0 0h8v8H0z"/><path fill="#fff" d="M2 1h1v2h2v1h1v2h-1v1h-3zM3 4v2h2v-2z" fill-rule="evenodd"/></svg>');
+cpSync(join(here, 'icon'), out, { recursive: true });
 writeFileSync(join(out, 'index.html'), `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Syndroo</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>location.replace(/^zh/i.test(navigator.language) ? 'zh/index.html' : 'en/index.html')</script>
 <p><a href="zh/index.html" lang="zh-CN">中文文档</a></p>
 <p><a href="en/index.html">English docs</a></p>
