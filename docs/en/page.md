@@ -4,7 +4,7 @@ The engine can turn any web page into a map with things to bump into and to brea
 
 ::demo page Press Start, walk with the arrow keys, click to break things, and press Esc to put them back. On a phone, drag on the left to walk and tap on the right to shoot
 
-The two buttons on the [home page](index.md) are fuller examples. The platformer is in [examples/hop](https://github.com/Syndroo/engine/tree/main/examples/hop), and it can also be built as a browser extension that starts on any page.
+The two buttons on the [home page](index.md) are fuller examples. The platformer is in [examples/hop](https://github.com/daiyanze/syndroo/tree/main/examples/hop), and it can also be built as a browser extension that starts on any page.
 
 ## Four parts
 

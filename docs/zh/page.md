@@ -4,7 +4,7 @@
 
 ::demo page 点“开始”，用方向键走，点击打坏东西，按 Esc 复原；手机上左边拖动走路，右边点一下打
 
-[首页](index.md)的两个按钮是更完整的例子。跳平台的源码在 [examples/hop](https://github.com/Syndroo/engine/tree/main/examples/hop)，它还能打包成浏览器插件，在任何网页上开始。
+[首页](index.md)的两个按钮是更完整的例子。跳平台的源码在 [examples/hop](https://github.com/daiyanze/syndroo/tree/main/examples/hop)，它还能打包成浏览器插件，在任何网页上开始。
 
 ## 四个部分
 

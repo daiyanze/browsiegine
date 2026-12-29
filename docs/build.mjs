@@ -10,7 +10,7 @@ import { Marked } from 'marked';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..'), out = join(here, 'out');
-const REPO = 'https://github.com/Syndroo/engine';
+const REPO = 'https://github.com/daiyanze/syndroo';
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

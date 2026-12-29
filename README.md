@@ -7,7 +7,7 @@
 `package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号：
 
 ```json
-"dependencies": { "@syndroo/engine": "git+https://github.com/Syndroo/engine.git#<提交号>" }
+"dependencies": { "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }
 ```
 
 ```ts
@@ -18,7 +18,7 @@ import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单�
 
 拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。
 
-想边改引擎边试游戏：在游戏的目录里运行 `npm link ../engine`，改完引擎重新构建游戏就生效；试完运行 `npm install` 换回写明的版本。
+想边改引擎边试游戏：在游戏的目录里运行 `npm link ../syndroo`，改完引擎重新构建游戏就生效；试完运行 `npm install` 换回写明的版本。
 
 ## 改引擎
 
@@ -36,7 +36,7 @@ npm test        # 类型检查、各部分的单独检查、样例能玩能复�
 
 ## 文档
 
-https://syndroo.github.io/engine/ ，中文和英文，每个部分都有能直接运行的例子和源码。
+https://daiyanze.github.io/syndroo/ ，中文和英文，每个部分都有能直接运行的例子和源码。
 
 - 正文在 `docs/zh` 和 `docs/en`，两种语言要一起改，加新页要在 `docs/build.mjs` 开头登记。
 - 例子在 `docs/demos`，每个都是完整的小程序，页面上运行的和显示的源码是同一个文件。
@@ -47,7 +47,7 @@ https://syndroo.github.io/engine/ ，中文和英文，每个部分都有能直�
 
 ## 局域网联机
 
-用法见文档的[局域网联机](https://syndroo.github.io/engine/zh/lan.html)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
+用法见文档的[局域网联机](https://daiyanze.github.io/syndroo/zh/lan.html)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
 
 ## 许可
 
