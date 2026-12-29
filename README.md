@@ -1,3 +1,5 @@
+<img src="docs/icon/icon.svg" width="96" height="96" alt="">
+
 # Syndroo
 
 自研的网页游戏引擎，用 TypeScript 写。引擎管主循环、操作、声音、存档、镜头、粒子、角色图、3D 画面和网页地图；规则、数值、电脑玩家和每款游戏自己的画法由游戏写。
