@@ -4,10 +4,10 @@
 
 ## 在游戏里用
 
-`package.json` 里写明用哪一个版本，换版本就是改这一行：
+`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号：
 
 ```json
-"dependencies": { "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#v0.1.0" }
+"dependencies": { "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#<提交号>" }
 ```
 
 ```ts
@@ -28,7 +28,7 @@ npm test        # 类型检查、各部分的单独检查、样例在三种网�
 
 - `src/` 不能引用外面的任何文件，也不能提到某一款游戏；只有 `src/solid/` 能引用 three.js。`test/engine.mjs` 和 `test/hop.mjs` 会检查。
 - 至少两款游戏真的要用的东西才放进来。每个文件只做一件事。
-- 改完推送后打一个版本号标签，游戏再换到这个标签。已经打过的标签不再改动，游戏随时能退回去。
+- 改完推送后，游戏再换到新的提交号，换之前不受影响，随时能退回去。
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`npm run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/hop.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
