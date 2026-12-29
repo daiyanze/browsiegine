@@ -16,6 +16,9 @@ const TALL = 33;
 const REACH_UP = 165;
 const REACH_ACROSS = 130;
 const STARS = 12;
+/** The language of the page if it asks for one of the two, or that of the browser. */
+const ZH = /^zh/i.test(document.documentElement.dataset.hop ?? navigator.language);
+const say = (zh: string, en: string): string => (ZH ? zh : en);
 const FONT = '"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif';
 
 interface Ledge extends PageBlock {
@@ -366,10 +369,12 @@ class Hop {
   private hud(W: number, H: number): void {
     const got = this.stars.filter((s) => s.got).length;
     const all = this.stars.length;
-    const count = !this.ready ? '正在读取网页…' : all ? `星星 ${got} / ${all}` : '这个网页太空了，没地方放星星';
-    this.plate(W / 2, 14, this.coarse ? count + '　点这里退出' : count, 18);
-    if (all && got === all) this.plate(W / 2, H * 0.3, '全部收齐！', 34);
-    const keys = this.coarse ? '左侧拖动走路，右侧点一下跳' : 'A D 走　空格 跳，可连跳两次　空中按 S 砸碎落脚处　R 复原　Esc 退出';
+    const count = !this.ready ? say('正在读取网页…', 'Reading the page…') : all ? `${say('星星', 'Stars')} ${got} / ${all}` : say('这个网页太空了，没地方放星星', 'This page is too empty for stars');
+    this.plate(W / 2, 14, this.coarse ? count + say('　点这里退出', '   Tap here to leave') : count, 18);
+    if (all && got === all) this.plate(W / 2, H * 0.3, say('全部收齐！', 'Got them all!'), 34);
+    const keys = this.coarse
+      ? say('左侧拖动走路，右侧点一下跳', 'Drag on the left to walk, tap on the right to jump')
+      : say('A D 走　空格 跳，可连跳两次　空中按 S 砸碎落脚处　R 复原　Esc 退出', 'A D walk   Space jump, twice if you like   S in the air smash   R repair   Esc leave');
     this.plate(W / 2, H - 44, keys, 14);
   }
 

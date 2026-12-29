@@ -17,8 +17,9 @@
   "scripts": {
     "check": "tsc",
     "hop": "node examples/hop/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node examples/duo/build.mjs && node test/lan.mjs",
-    "duo": "node examples/duo/build.mjs"
+    "duo": "node examples/duo/build.mjs",
+    "docs": "node docs/build.mjs",
+    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node docs/build.mjs && node test/docs.mjs && node examples/duo/build.mjs && node test/lan.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
+    "marked": "^18.4.4",
     "typescript": "^7.1.2"
   }
 }

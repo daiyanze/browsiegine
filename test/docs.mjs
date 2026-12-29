@@ -1,0 +1,95 @@
+// The docs tell the truth: their code passes the type check, their links lead somewhere, both
+// languages have the same parts, and every example runs.
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
+
+let failures = 0;
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
+
+{
+  // Inside the package, so that 'browsiegine' means this very engine.
+  const dir = 'test/out/snippets';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  let n = 0;
+  for (const lang of ['zh', 'en']) for (const f of readdirSync(`docs/${lang}`)) {
+    let i = 0;
+    for (const [, given, code] of readFileSync(`docs/${lang}/${f}`, 'utf8').matchAll(/(?:<!-- given: (.*?) -->\n)?```ts\n([\s\S]*?)```/g)) { n++; writeFileSync(`${dir}/${lang}-${f.slice(0, -3)}-${++i}.ts`, `${given ?? ''}\n${code}\nexport {};\n`); }
+  }
+  writeFileSync(`${dir}/tsconfig.json`, JSON.stringify({ extends: '../../../tsconfig.json', include: ['*.ts'] }));
+  let said = '';
+  try { execFileSync('node_modules/.bin/tsc', ['-p', dir]); } catch (e) { said = String(e.stdout); }
+  check(`the ${n} pieces of code in the docs pass the type check`, n > 30 && !said, said);
+}
+{
+  const odd = [];
+  for (const f of readdirSync('docs/zh')) {
+    const [a, b] = ['zh', 'en'].map((l) => (existsSync(`docs/${l}/${f}`) ? readFileSync(`docs/${l}/${f}`, 'utf8') : ''));
+    for (const part of [/^#+ /gm, /^```\w*/gm, /^::\w+ ?\w*/gm, /^\|/gm, /^- /gm]) { const [x, y] = [a, b].map((t) => (t.match(part) ?? []).join()); if (x !== y) odd.push(`${f} ${part}`); }
+  }
+  check('both languages have the same parts', !odd.length, odd.join(' | '));
+}
+const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) => `${l}/${f}`));
+{
+  const html = new Map(pages.map((p) => [p, readFileSync(`docs/out/${p}`, 'utf8')])), odd = [];
+  for (const [p, text] of html) for (const [, to] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^https?:/.test(to)) continue;
+    const [file, id] = decodeURI(to).split('#'), at = file ? posix.join(posix.dirname(p), file) : p;
+    if (!existsSync(`docs/out/${at}`) || (id && !html.get(at)?.includes(`id="${id}"`))) odd.push(`${p}: ${to}`);
+  }
+  check('every link inside the docs leads somewhere', !odd.length, odd.join(' | '));
+  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
+}
+
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const server = createServer((q, a) => {
+  const f = join('docs/out', new URL(q.url, 'http://x').pathname);
+  if (!existsSync(f)) { a.writeHead(404); a.end(); return; }
+  a.writeHead(200, { 'content-type': types[f.split('.').pop()] ?? 'text/plain' }); a.end(readFileSync(f));
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+let wrong = [];
+page.on('pageerror', (e) => wrong.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+for (const d of readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3))) {
+  wrong = [];
+  await page.goto(`${base}/demos/${d}.en.html`);
+  await page.waitForTimeout(250);
+  const seen = await page.screenshot({ clip: { x: 90, y: 40, width: 500, height: 240 } });
+  await page.mouse.click(380, 150);
+  for (const k of ['KeyD', 'Space']) await page.keyboard.press(k, { delay: 60 });
+  // A picture of one colour is a very small file.
+  check(`the example ${d} runs`, !wrong.length && seen.length > 1100, `${wrong.join(' | ')} ${seen.length}`);
+}
+await page.setViewportSize({ width: 390, height: 800 });
+{
+  const wide = [];
+  wrong = [];
+  for (const p of pages) { await page.goto(`${base}/${p}`); if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(p); }
+  check('no page is wider than a phone', !wide.length && !wrong.length, [...wide, ...wrong].join(' | '));
+}
+await page.setViewportSize({ width: 1200, height: 800 });
+{
+  await page.goto(`${base}/en/index.html`);
+  const before = await page.evaluate(() => document.body.innerHTML);
+  await page.click('#eye');
+  await page.waitForTimeout(300);
+  check('the home page shows itself as the engine sees it', await page.locator('canvas[data-eye]').count() === 1);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__hop?.state().ready);
+  const s = await page.evaluate(() => window.__hop.state());
+  check('and one can play on it', s.stars > 3 && await page.locator('canvas[data-eye]').count() === 0, JSON.stringify(s));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !window.__hop);
+  check('after which it is as it was', (await page.evaluate(() => document.body.innerHTML)) === before);
+}
+await browser.close();
+server.close();
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);

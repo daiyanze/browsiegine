@@ -100,13 +100,13 @@ if (process.argv[2] !== 'parts') {
       await late.click('#join button');
       await late.waitForFunction(() => /no room|begun/.test(document.getElementById('note').textContent), null, { timeout: 15000 });
       check(`${how}: nobody comes in after the beginning`, true);
-      // Each goes for the nearest star until it has one.
-      const hunt = async (p) => {
+      // Each goes for the nearest star until it has one. What it sees is `late`, so it looks ahead by as much.
+      const hunt = async (p, late) => {
         let held = [];
         for (let i = 0; i < 200; i++) {
           const q = await own(p);
           if (q.score) break;
-          const t = q.stars.map((t) => [t.x - q.x, t.y - q.y]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+          const t = q.stars.map((t) => [t.x - q.x - q.vx * late, t.y - q.y - q.vy * late]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
           const now = [Math.abs(t[0]) > 12 && (t[0] > 0 ? 'KeyD' : 'KeyA'), Math.abs(t[1]) > 12 && (t[1] > 0 ? 'KeyS' : 'KeyW')].filter(Boolean);
           for (const k of held) if (!now.includes(k)) await p.keyboard.up(k);
           for (const k of now) if (!held.includes(k)) await p.keyboard.down(k);
@@ -115,7 +115,7 @@ if (process.argv[2] !== 'parts') {
         }
         for (const k of held) await p.keyboard.up(k);
       };
-      await Promise.all([hunt(host), hunt(guest)]);
+      await Promise.all([hunt(host, 0.08), hunt(guest, 0.25)]);
       await host.waitForTimeout(400);
       check(`${how}: both have a star, and see the same score`, /^[1-9]\d*,[1-9]/.test(await read(host)) && (await read(host)) === (await read(guest)), `${await read(host)} and ${await read(guest)}`);
       await host.click('#out', { force: true }).catch(() => {});
