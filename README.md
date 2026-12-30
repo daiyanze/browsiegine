@@ -15,7 +15,7 @@
 ```ts
 import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
 import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
-import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单独引入，单机游戏不会带上它
+import { Room, Match, Voice } from '@syndroo/engine/lan'; // 局域网联机和语音，单独引入，单机游戏不会带上它
 ```
 
 拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。

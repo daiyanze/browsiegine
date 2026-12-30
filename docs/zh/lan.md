@@ -4,7 +4,7 @@
 
 ::demo lan 左边是房主，右边是朋友，在任意一边点一下或拖动，那一边的玩家就会走过去
 
-例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo)，它有房间码、二维码、等人的界面和手机操作。
+例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo)，它有房间码、二维码、等人的界面、语音和手机操作。
 
 ## 开房间和加入
 
@@ -74,6 +74,51 @@ const frame = (dt: number) => {
 
 房主切走或锁屏时，浏览器会停掉游戏，朋友那边 `match.waiting` 变成真。房主离开，这一局就结束。
 
+## 语音
+
+同一个房间里的人可以说话。每台设备各建一个 `Voice`，声音在设备之间直接传，不经过服务器。不建它的游戏不会带上这些代码。
+
+<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
+```ts
+import { MicError, Voice } from '@syndroo/engine/lan';
+
+const voice = new Voice(room, 'all');        // 进频道 all，马上能听到别人
+
+button.onclick = async () => {
+  try { await voice.open(); }                // 浏览器会问玩家，要在点击里调用
+  catch (e) { if (e instanceof MicError) show(e.why); }
+};
+voice.on('change', () => {                   // 有人说话、静音、换频道、进出
+  show(voice.speakers.filter((s) => s.talking).map((s) => s.id).join());
+});
+```
+
+| 语音的属性和方法 | 做什么 |
+|---|---|
+| `channel` | 自己在哪个频道，写一个新名字就换过去，`''` 是哪都不在。只和同一频道的人互相听见 |
+| `muted`、`gain` | 麦克风静音；自己发出去的音量，0 到 2，1 是原样 |
+| `deaf`、`volume` | 谁都不听；所有人的总音量，0 到 2 |
+| `adjust(id, { volume, muted })` | 只调某一个人，只在自己这边生效，对方不会知道 |
+| `speakers`、`talking` | 别人的频道、麦克风是否开着、是不是正在说话；自己是不是正在说话 |
+| `mics()`、`open(id)` | 列出麦克风；换成其中一个 |
+| `shut`、`close` | 关掉麦克风但继续听；退出语音。离开房间时会自动退出 |
+
+- **按住说话**：先 `muted = true`，按下时改成 `false`，松开再改回来。
+- **频道是真的隔开的**：声音只发给同一频道的设备，连房主也收不到别的频道。但频道名是各人自己报的，改过的游戏可以报别队的名字。
+- 回声消除、降噪和自动增益默认打开，用的是浏览器自带的。
+- 每个人都直接连着同频道的其他人，人越多，手机越累。
+- 网页要用 https 打开才能用麦克风，`localhost` 例外。放在 `iframe` 里的游戏，外层要写 `allow="microphone"`。
+- iPhone 打开麦克风后，系统可能会把游戏的其他声音调小。
+
+`MicError` 的 `why` 说明麦克风为什么没打开。打不开的人照样能听、能玩。
+
+| `why` | 意思 |
+|---|---|
+| `denied` | 玩家、浏览器或系统不允许 |
+| `none` | 没有麦克风 |
+| `busy` | 有，但现在用不了，可能被别的程序占着 |
+| `unsupported` | 浏览器不支持，或者网页不是用 https 打开的 |
+
 ## 怎么找到彼此
 
 浏览器不能自己发现旁边的设备，所以开局前要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
@@ -102,4 +147,4 @@ const frame = (dt: number) => {
 
 最常见的是 `unreachable`：不在同一个 Wi-Fi，开了 VPN，或者用的是酒店、学校、商场那种不让设备互相连接的 Wi-Fi。
 
-自动检查只在 Chrome 里跑。Safari、真手机和真 Wi-Fi 还没有试过。
+自动检查只在 Chrome 里跑。Safari、真手机、真 Wi-Fi 和真麦克风还没有试过。

@@ -51,6 +51,101 @@ const { copy, diff, patch, blend } = await load('src/lan/patch.ts');
   let threw = false; try { qr('x'.repeat(214)); } catch { threw = true; }
   check('and longer ones are refused', threw);
 }
+/** Three who talk. The microphone is a made up one that beeps, and what counts is what comes out of the loudspeaker. */
+async function talk(browser, at) {
+  const context = await browser.newContext({ locale: 'en-US' });
+  const errors = [];
+  await context.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) { const ear = (window.ear = new AnalyserNode(this.context, { fftSize: 32768 })); connect.call(this, ear); }
+      return connect.call(this, to, ...rest);
+    };
+    /** The loudest moment of the next second and a half. */
+    window.loudest = async () => { const d = new Float32Array(32768); let top = 0; await new Promise((r) => setTimeout(r, 800)); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); window.ear.getFloatTimeDomainData(d); for (const v of d) top = Math.max(top, Math.abs(v)); } return top; };
+  });
+  const open = async (hash = '') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${at}?meet=tabs${hash}`); return p; };
+  const linked = (p, n) => p.waitForFunction((n) => duo().voice()?.speakers.filter((s) => s.linked).length === n, n, { timeout: 15000 });
+  const hears = (p) => p.evaluate(() => loudest());
+  const set = (p, to) => p.evaluate((to) => { Object.assign(duo().voice(), to); }, to);
+  const host = await open();
+  await host.click('#open');
+  await host.waitForSelector('body[data-at=lobby]');
+  const all = [host];
+  for (let i = 0; i < 2; i++) { const p = await open('#' + (await host.locator('#code').textContent())); await p.click('#join button'); await p.waitForSelector('body[data-at=lobby]', { timeout: 15000 }); all.push(p); }
+  const [, a, b] = all;
+  await Promise.all(all.map((p) => linked(p, 2)));
+  check('voice: everybody is connected to everybody, without a microphone', await a.evaluate(() => !duo().voice().live));
+  check('voice: and it is silent', (await hears(b)) < 0.001);
+
+  // A player who says no still gets to hear the others.
+  await b.evaluate(() => { const real = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = () => { navigator.mediaDevices.getUserMedia = real; return Promise.reject(new DOMException('', 'NotAllowedError')); }; });
+  await b.click('#talk'); await b.click('#mic');
+  await b.waitForFunction(() => /still hear/.test(document.getElementById('note').textContent));
+  await b.click('#talk');
+  check('voice: without leave to use the microphone one is told so', await b.evaluate(() => !duo().voice().live));
+
+  await a.click('#talk'); await a.click('#mic');
+  await b.waitForFunction(() => duo().voice().speakers.some((s) => s.id === 1 && s.talking), null, { timeout: 8000 });
+  check('voice: one opens the microphone, and the others see who talks', await a.waitForFunction(() => duo().voice().talking).then(() => true));
+  const [full, atHost, own] = await Promise.all([hears(b), hears(host), hears(a)]);
+  check('voice: both others hear it, and the own voice does not come back', full > 0.02 && atHost > 0.02 && own < 0.001, [full, atHost, own].map((v) => v.toFixed(3)).join());
+
+  await set(b, { volume: 0.25 }); await host.evaluate(() => duo().voice().adjust(1, { volume: 0.25 }));
+  const [low, one] = await Promise.all([hears(b), hears(host)]);
+  check('voice: everybody, or one player, can be turned down', low < full * 0.5 && low > 0.002 && one < atHost * 0.5 && one > 0.002, [low, one].map((v) => v.toFixed(3)).join());
+  await set(b, { volume: 1, deaf: true }); await host.evaluate(() => duo().voice().adjust(1, { volume: 1, muted: true }));
+  const [deaf, muted] = await Promise.all([hears(b), hears(host)]);
+  check('voice: or not heard at all', deaf < 0.001 && muted < 0.001);
+  await set(b, { deaf: false }); await host.evaluate(() => duo().voice().adjust(1, { muted: false }));
+  await set(a, { gain: 0.25 });
+  const soft = await hears(b);
+  check('voice: the own microphone can be turned down', soft < full * 0.5 && soft > 0.002, soft.toFixed(3));
+  await set(a, { gain: 1 });
+
+  await a.click('#mic');
+  await b.waitForFunction(() => duo().voice().speakers.every((s) => !s.mic));
+  check('voice: muted, nothing is sent', (await hears(b)) < 0.001);
+  await a.keyboard.down('KeyV');
+  const held = await hears(b);
+  await a.keyboard.up('KeyV');
+  check('voice: but it is while the key to talk is held', held > 0.02 && await a.evaluate(() => duo().voice().muted), held.toFixed(3));
+  await a.click('#mic');
+
+  await a.selectOption('#channel', '2');
+  await Promise.all([linked(a, 0), linked(b, 1), linked(host, 1)]);
+  const [left, stays] = await Promise.all([hears(b), hears(host)]);
+  check('voice: in another channel nobody hears it, not even the host', left < 0.001 && stays < 0.001);
+  await b.evaluate(() => { duo().voice().channel = '2'; });
+  await Promise.all([linked(a, 1), linked(b, 1), linked(host, 0)]);
+  const [there, apart] = await Promise.all([hears(b), hears(host)]);
+  check('voice: whoever follows does, again without the host', there > 0.02 && apart < 0.001, there.toFixed(3));
+  // Back and forth faster than anything can connect.
+  await b.evaluate(() => { for (const c of ['1', '2', '', '1', '2', '1', '2']) duo().voice().channel = c; });
+  await a.evaluate(() => { for (const c of ['1', '2', '1', '2']) duo().voice().channel = c; });
+  await Promise.all([linked(a, 1), linked(b, 1), linked(host, 0)]);
+  check('voice: hasty changes end in the right place', (await hears(b)) > 0.02);
+
+  // Both kinds of side: the one that calls, and the one that is called.
+  for (const [p, id] of [[a, 2], [b, 1]]) {
+    const was = await a.evaluate(() => duo().voice().n);
+    await p.evaluate((id) => { const v = duo().voice(), o = v.others.get(id); v.broke(o, o.call); }, id);
+    await a.waitForFunction((was) => duo().voice().n > was, was);
+    await Promise.all([linked(a, 1), linked(b, 1)]);
+  }
+  check('voice: a broken connection is made again', (await hears(b)) > 0.02);
+
+  await host.click('#begin');
+  await a.waitForSelector('body[data-at=play]');
+  check('voice: it goes on in the round', (await hears(b)) > 0.02);
+  const mic = await a.evaluateHandle(() => duo().voice());
+  await a.evaluate(() => { const v = duo().voice(); window.track = v.mic.stream.getTracks()[0]; });
+  await host.close();
+  await a.waitForSelector('body[data-at=start]', { timeout: 20000 });
+  check('voice: when the room ends, the microphone closes', await a.evaluate((v) => !v.live && window.track.readyState === 'ended', mic));
+  check('voice: no errors', !errors.length, errors.join(' | '));
+  await context.close();
+}
 if (process.argv[2] !== 'parts') {
   const real = existsSync('services/meet/node_modules/.bin/wrangler');
   const html = readFileSync('examples/duo/out/index.html');
@@ -60,7 +155,7 @@ if (process.argv[2] !== 'parts') {
   const service = real && spawn('node_modules/.bin/wrangler', ['dev', '--ip', '127.0.0.1', '--port', '8799'], { cwd: 'services/meet', stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   if (service) await new Promise((yes, no) => { service.stdout.on('data', (d) => /Ready on/.test(d) && yes()); setTimeout(() => no(new Error('the service did not start')), 40000).unref(); });
   else console.log('SKIP  services/meet is not installed');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     for (const [how, where] of [['tabs', 'tabs'], ...(real ? [['service', 'http://127.0.0.1:8799']] : [])]) {
       const context = await browser.newContext({ locale: 'en-US' });
@@ -125,6 +220,7 @@ if (process.argv[2] !== 'parts') {
       check(`${how}: no errors`, !errors.length, errors.join(' | '));
       await context.close();
     }
+    await talk(browser, at);
   } catch (e) { check('the sample runs through', false, e.message); }
   finally { await browser.close(); server.close(); if (service) process.kill(-service.pid); }
 }

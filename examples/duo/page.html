@@ -34,6 +34,16 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 #score b::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:6px}
 #over,#hold{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1d2433f2;border-radius:14px;padding:22px 26px;text-align:center;width:max-content;max-width:calc(100% - 40px)}
 #over{display:grid;gap:14px}#won{font-size:30px;font-weight:700}
+#talk{position:fixed;z-index:2;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));min-height:44px;padding:0 16px;background:#36415a;color:#f3f5fa}
+#talk.on{background:#37b679;color:#10231a}
+#talkers{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 50px);right:14px;color:#7fe0ae;font-size:15px;pointer-events:none}
+#panel{position:fixed;z-index:2;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:min(340px,calc(100% - 20px));max-height:calc(100% - 80px);overflow:auto;display:grid;gap:12px;padding:16px;border-radius:14px;background:#10151f;font-size:15px}
+#panel button{min-height:44px;padding:0 14px}#panel label{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:10px}
+#panel input{min-height:36px;padding:0;background:none;accent-color:#ffc531}
+#panel select{font:inherit;min-width:0;width:100%;min-height:40px;border-radius:8px;border:0;padding:0 8px;background:#36415a;color:#f3f5fa}
+#voices{display:grid;gap:8px}#voices div{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:10px}
+#voices span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px}
+#voices .on span{color:#7fe0ae}#voices .on span::before{outline:3px solid #7fe0ae;outline-offset:1px}
 </style>
 </head>
 <body data-at="start">
@@ -57,6 +67,17 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 <div id="hold" hidden></div>
 <div id="over" hidden><div id="won"></div><button id="again" data-en="Once more">再来一局</button><button class="plain" id="out" data-en="Leave">离开</button></div>
 </section>
+<button id="talk" data-en="Voice" aria-expanded="false" aria-controls="panel" hidden>语音</button>
+<div id="talkers"></div>
+<div id="panel" hidden>
+<div class="row"><button id="mic"></button><button class="plain" id="deaf"></button></div>
+<label><span data-en="Channel">频道</span><select id="channel"><option>1</option><option>2</option><option>3</option></select></label>
+<label><span data-en="Their volume">别人的音量</span><input id="loud" type="range" min="0" max="2" step="0.05" value="1"></label>
+<label><span data-en="My volume">我的音量</span><input id="gain" type="range" min="0" max="2" step="0.05" value="1"></label>
+<label id="which" hidden><span data-en="Microphone">麦克风</span><select id="mics"></select></label>
+<div id="voices"></div>
+<p data-en="While muted, hold V to talk.">静音时，按住 V 说话。</p>
+</div>
 <div id="note" role="status"></div>
 <script>{{script}}</script>
 </body>
