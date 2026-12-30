@@ -1,0 +1,32 @@
+# A new version on main gets a GitHub Release, with releases/<version>.md as its text. A version that
+# already has one is left alone. Nothing goes to npm.
+name: Release
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version has its notes
+        run: test -s "releases/$(jq -r .version package.json).md"
+  release:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(jq -r .version package.json)
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | grep -qxF "v$v"; then echo "v$v is already released"; exit 0; fi
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Syndroo $v" --notes-file "releases/$v.md"
