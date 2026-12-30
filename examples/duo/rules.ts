@@ -8,7 +8,7 @@ const DT = 1 / 60;
 
 export interface Act { x: number; y: number; dash: boolean }
 export interface Player { id: number; x: number; y: number; vx: number; vy: number; score: number; rest: number }
-export interface State { players: Player[]; stars: { id: number; x: number; y: number }[]; next: number; won: number }
+export interface State { players: Player[]; stars: { id: number; x: number; y: number }[]; next: number; won: number; /** Where chance stands, for the one who follows a host that is gone. */ chance: number }
 export type Event = { kind: 'star' | 'dash' | 'won'; by: number; x: number; y: number };
 
 /** One step of one player. */
@@ -26,14 +26,16 @@ function walk(p: Player, a: Act, dashed?: () => void): void {
 export class Sim {
   /** So that every player moves at once on its own device, without waiting for the host. */
   static readonly own = { of: (s: State, me: number) => s.players.find((p) => p.id === me), move: (p: Player, a: Act, s: State) => { if (s.won < 0) walk(p, a); } };
-  readonly s: State = { players: [], stars: [], next: 1, won: -1 };
+  readonly s: State = { players: [], stars: [], next: 1, won: -1, chance: 0 };
   private rng: Rng;
   constructor(seed: number, ids: number[], private happened: (e: Event) => void) {
     this.rng = new Rng(seed);
     this.s.players = ids.map((id, i) => ({ id, x: (W * (i + 1)) / (ids.length + 1), y: H / 2, vx: 0, vy: 0, score: 0, rest: 0 }));
     for (let i = 0; i < 4; i++) this.star();
   }
-  private star(): void { this.s.stars.push({ id: this.s.next++, x: this.rng.range(40, W - 40), y: this.rng.range(40, H - 40) }); }
+  private star(): void { this.s.stars.push({ id: this.s.next++, x: this.rng.range(40, W - 40), y: this.rng.range(40, H - 40) }); this.s.chance = this.rng.state; }
+  /** Goes on from the state of another device. */
+  load(s: State): void { Object.assign(this.s, s); this.rng.state = s.chance; }
 
   step(inputs: Record<number, Act>): void {
     if (this.s.won >= 0) return;

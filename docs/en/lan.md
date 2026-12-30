@@ -32,7 +32,8 @@ The host reads out `room.code`, or shows a link as a QR code with `qr(link)`. Th
 
 | Of a room | What it does |
 |---|---|
-| `seats`, `me` | Who is there, who is away and how many milliseconds there and back; the own seat, 0 for the host |
+| `seats`, `me` | Who is there, who is away and how many milliseconds there and back; the own seat, 0 for whoever opened the room |
+| `host`, `lead` | Whether this device is the host; the seat of the host |
 | `say(data, { to, fast })` | A message to everybody or to one seat. With `fast` it may get lost but never waits |
 | `on('said', (from, data) => …)` | A message has come |
 | `lock`, `remove`, `leave` | Close the door, send somebody away, leave. The first two are for the host |
@@ -103,7 +104,36 @@ const rules: Rules<State, Act> = {
 - Only the own player goes ahead. Points, hits, things picked up and `told` still wait for the host.
 - After about half a second without an answer from the host, the own player waits, too.
 
-When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over.
+When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over, unless there is `handover`, see below.
+
+### Another host when the first is gone
+
+With `handover: true` one of the guests takes over when the host leaves, drops out or looks at something else for too long, and the round goes on.
+
+<!-- given: import { Rng } from '@syndroo/engine'; import type { Meet, Rules } from '@syndroo/engine/lan'; import { Match, Room } from '@syndroo/engine/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
+```ts
+const room = await Room.open({ game: 'mygame', version: 1, meet: lobby, handover: true });
+
+const match = new Match<State, Act>(room, {
+  ...rules,
+  save: () => ({ ...sim.s, chance: sim.rng.state }),   // where chance stands is needed, too
+  load: (s) => {                                       // the new host only: go on from this state
+    sim = newSim();
+    if (s) { sim.s = s; sim.rng.state = s.chance; }    // null: nothing had come yet, so begin anew
+  },
+});
+room.on('host', (id) => show(id === room.me ? 'You are the host now' : `Player ${id} is the host`));
+```
+
+- **All that the rules need has to be in `save`**, timers and chance as well, or it is lost with the host. A match without `load` ends with its host, as before.
+- Seats stay the same, but the host need not be 0 and may change. Ask `room.host` and `room.lead`.
+- When the host leaves or closes the page, somebody follows almost at once. After silence, or when the host looks at something else or locks the phone, it takes 5 seconds. Before a round, silence has to last 15 seconds, and looking away does not count.
+- The lowest seat follows whose player is not looking at something else. It takes over the door and the code as well.
+- A host who is back within 15 seconds still has the seat and plays on as a guest. After that there is no way in, and `ended` says so.
+- No two hosts ever lead the same people. With three or more, a device that alone lost the network gets `ended` and does not become a host. With two, nobody can tell whose line broke, so both may play on alone, and become one round again only if they connect within 15 seconds.
+- Guests are connected to each other beforehand, so none of this needs the meeting service. If two of them cannot reach each other, one has to leave when the host changes.
+- What is said with `say` or `tell` just then may get lost, and the last few steps may be played again.
+- Everybody in the room has to be trusted: a game that was tampered with can make itself the host.
 
 ## Talking
 

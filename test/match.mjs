@@ -23,7 +23,7 @@ async function play({ late, fps = 60, seconds = 20, own = false, quiet = () => f
   const post = [];
   const seats = [{ id: 0 }, { id: 1 }];
   const make = (me) => {
-    const room = { me, host: !me, seats, closed: false, lock: async () => {}, attend(fn) { this.fn = fn; }, send(to, note, fast) { let d = late(rnd, clock); if (!fast && d === Infinity) d = 200; if (d < Infinity) post.push([clock + d, to, note instanceof ArrayBuffer ? note : JSON.parse(JSON.stringify(note))]); } };
+    const room = { me, host: !me, lead: 0, seats, closed: false, lock: async () => {}, attend(fn) { this.fn = fn; }, send(to, note, fast) { let d = late(rnd, clock); if (!fast && d === Infinity) d = 200; if (d < Infinity) post.push([clock + d, to, note instanceof ArrayBuffer ? note : JSON.parse(JSON.stringify(note))]); } };
     return room;
   };
   const rooms = [make(0), make(1)];

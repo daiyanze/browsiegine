@@ -8,6 +8,12 @@ export interface Rules<S, I> extends Smooth {
   step: (inputs: Record<number, I>) => void;
   /** Everything that is needed to draw. Only runs on the host. Plain data without NaN or Infinity. */
   save: () => S;
+  /**
+   * For a room with `handover`: this device is the host from now on, and `step` goes on from this state,
+   * the newest that came in. Nothing had come yet when it is null; then the round begins anew. What the
+   * rules need and `save` does not give is lost, so chance has to be in there too, see `Rng.state`.
+   */
+  load?: (state: S | null) => void;
   /** What happened and is not in the state, for sounds and sparks. On a guest it runs when the picture gets there. */
   told?: (what: any) => void;
   /** Guests can send anything. Returns what the rules may take, or null. */
@@ -51,6 +57,7 @@ const REACH = 4;
 const SMALL = 1000;
 /** Inputs without an answer after which the own player waits, too. */
 const AHEAD = 30;
+const line = (done: number): Line => ({ queue: [], last: undefined, got: done, dry: 0, ack: 0, done, spare: Infinity, seen: 0 });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The first byte says whether the rest is packed. What is small goes out at once, without a promise in between. */
@@ -102,18 +109,27 @@ export class Match<S, I> {
   private every: number;
   /** Tells this match from the one before in the same room. */
   private round: number;
+  /** Whether this device runs the rules. It changes when another one becomes the host. */
+  private leading: boolean;
+  /** Counts the hosts, so that nothing of the last one is taken for the next one's. */
+  private era = 0;
+  /** The last inputs of everybody that the newest state has in it. */
+  private dones: Record<number, number> = {};
+  /** The last picture under the old host, until there is one from the new one. */
+  private kept: Plain = null;
 
   constructor(readonly room: Room, private rules: Rules<S, I>, round = 0) {
     this.every = rules.every ?? 1;
     this.round = round;
-    room.attend((from, note) => (room.host ? this.fromGuest(from, note) : this.fromHost(note)));
+    this.leading = room.host;
+    room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null);
     if (room.host && !rules.late) void room.lock();
   }
 
   /** What to draw. `between` is how far the loop is into its next step. Nothing until the first state is there. */
   state(between = 0): S | null {
-    if (this.room.host) return this.rules.save();
-    if (this.head < 0) return null;
+    if (this.leading) { const s = this.rules.save(); return this.drift ? (carry(s as Plain, this.drift.from, this.drift.to, this.drift.k, this.rules) as S) : s; }
+    if (this.head < 0) return this.kept as S | null;
     const s = this.picture(between);
     const old = this.mine && this.rules.own!.of(s, this.room.me);
     return old ? (swap(s as Plain, old, this.mineAt(between)) as S) : s;
@@ -124,6 +140,7 @@ export class Match<S, I> {
       const was = this.stateAt(this.drawn, this.knew);
       this.drift = { from: this.drift ? carry(was, this.drift.from, this.drift.to, this.drift.k, this.rules) : was, to: this.stateAt(this.drawn, this.newest), k: 1 };
     }
+    if (this.kept) { this.drift = { from: this.kept, to: this.stateAt(this.head + between * this.pace, this.newest), k: 1 }; this.kept = null; }
     this.knew = this.newest;
     this.drawn = this.head + between * this.pace;
     const s = this.stateAt(this.drawn, this.newest);
@@ -143,17 +160,44 @@ export class Match<S, I> {
     return blend(this.states.get(lo), this.states.get(hi), (t - lo) / (hi - lo), this.rules);
   }
   /** Guests: nothing has come from the host for a second. It may be looking at something else. */
-  get waiting(): boolean { return !this.room.host && performance.now() - this.at > 1000; }
+  get waiting(): boolean { return !this.leading && performance.now() - this.at > 1000; }
 
-  step(): void { if (this.room.closed) return; if (this.room.host) this.lead(); else this.follow(); }
+  step(): void { if (this.room.closed) return; if (this.leading) this.lead(); else this.follow(); }
 
   /** Only the host: goes to `told` on every device. */
   tell(what: unknown): void {
-    for (const s of this.room.seats) if (s.id) this.room.send(s.id, { k: 'tell', r: this.round, at: this.now, d: copy(what) });
+    for (const s of this.room.seats) if (s.id !== this.room.me) this.room.send(s.id, { k: 'tell', r: this.round, at: this.now, d: copy(what) });
     this.rules.told?.(what);
   }
   /** The room stays, for another round. */
   end(): void { this.room.attend(null); }
+
+  /** Another one is the host. This device takes the rules over, hands them on, or listens to somebody else. */
+  private swap(): void {
+    const was = this.leading;
+    if (was && this.room.host) return;
+    const seen = was ? copy(this.rules.save()) : (this.state() as Plain);
+    this.leading = this.room.host;
+    const last = this.states.get(this.newest);
+    this.era++;
+    for (const [, what] of this.events.splice(0)) this.rules.told?.(what);
+    this.states.clear();
+    this.lines.clear();
+    this.drift = this.kept = null;
+    this.at = performance.now();
+    if (this.leading) {
+      this.rules.load!(last === undefined ? null : (structuredClone(last) as S));
+      this.now = Math.max(0, this.newest);
+      for (const [id, n] of Object.entries(this.dones)) if (+id !== this.room.me) this.lines.set(+id, line(n));
+      if (seen) this.drift = { from: seen, to: copy(this.rules.save()), k: 1 };
+    } else {
+      if (was) { this.open = []; this.sent = []; this.mine = this.was = this.slip = null; }
+      this.kept = seen;
+      this.leads = [];
+    }
+    this.newest = this.head = this.knew = this.based = this.drawn = -1;
+    this.done = 0;
+  }
 
   // ---- host ----
   private lead(): void {
@@ -170,6 +214,7 @@ export class Match<S, I> {
       l.spare = Math.min(l.spare, l.queue.length);
     }
     this.now++;
+    if (this.drift && (this.drift.k *= 0.85) < 0.01) this.drift = null;
     this.rules.step(inputs);
     if (this.now % this.every === 0) this.publish();
   }
@@ -178,7 +223,7 @@ export class Match<S, I> {
     return !!b && (same(a[1], b[1]) || (!!this.rules.hold && same(a[1], this.rules.hold(a[1]))));
   }
   private publish(): void {
-    const guests = this.room.seats.filter((s) => s.id);
+    const guests = this.room.seats.filter((s) => s.id !== this.room.me);
     if (!guests.length) return;
     const now = copy(this.rules.save());
     this.states.set(this.now, now);
@@ -200,7 +245,7 @@ export class Match<S, I> {
   private fromGuest(from: number, m: { k: string; [key: string]: unknown } | ArrayBuffer): void {
     if (m instanceof ArrayBuffer || m.k !== 'do' || m.r !== this.round || !Array.isArray(m.i)) return;
     let l = this.lines.get(from);
-    if (!l) this.lines.set(from, (l = { queue: [], last: undefined, got: 0, dry: 0, ack: 0, done: 0, spare: Infinity, seen: 0 }));
+    if (!l) this.lines.set(from, (l = line(0)));
     const n = Number(m.n);
     if (!Number.isSafeInteger(n)) return;
     if (Number(m.a) > l.ack) l.ack = Number(m.a);
@@ -222,7 +267,7 @@ export class Match<S, I> {
     this.now++;
     const input = this.rules.read();
     this.sent = [[this.now, copy(input)] as [number, unknown], ...this.sent].slice(0, 4);
-    this.room.send(0, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
+    this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
     if (this.rules.own) this.guess(this.legal(this.sent[0][1]));
     if (this.newest < 0) return;
     if (this.drift && (this.drift.k *= 0.7) < 0.02) this.drift = null;
@@ -271,7 +316,8 @@ export class Match<S, I> {
     if (this.open.length > 200) this.open.shift();
     this.open.push([this.now, input]);
     this.was = this.mine;
-    if (!this.mine || input === null || this.open.length > AHEAD) return;
+    // A new host has said nothing yet.
+    if (!this.mine || !s || input === null || this.open.length > AHEAD) return;
     this.mine = structuredClone(this.mine);
     move(this.mine, input, s!);
   }
@@ -285,13 +331,15 @@ export class Match<S, I> {
       if (m.k === 'tell' && m.r === this.round) this.events.push([Number(m.at), m.d]);
       return;
     }
+    const era = this.era;
     unfold(m, (text) => {
+      if (era !== this.era) return;
       let s: { r: number; n: number; b: number; d: Plain; i?: Record<number, number> };
       try { s = JSON.parse(text); } catch { return; }
       if (s.r !== this.round || (s.b && !this.states.has(s.b))) return;
       this.at = performance.now();
       this.states.set(s.n, s.b ? patch(this.states.get(s.b), s.d) : s.d);
-      if (s.n > this.newest) { this.newest = s.n; this.done = s.i?.[this.room.me] ?? 0; }
+      if (s.n > this.newest) { this.newest = s.n; this.dones = s.i ?? {}; this.done = this.dones[this.room.me] ?? 0; }
     });
   }
 }
