@@ -46,8 +46,8 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 - `bun run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `bunx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
 - Cloudflare 按分支自动发布，设置在 `wrangler.jsonc`：
-  - `main` 是正式版，由 Worker `syndroo` 发布到 https://syndroo.com ，部署命令 `bunx wrangler deploy`。
-  - `develop` 是试用版，由 Worker `syndroo-staging` 发布到它自己的 workers.dev 网址，部署命令 `bunx wrangler deploy --env staging`。
+  - `main` 是正式版，发布到 https://syndroo.com 。
+  - `develop` 是试用版，用 Cloudflare 的预览（`wrangler preview`）发布到 `develop-syndroo.<账号子域名>.workers.dev`，网址固定，内容总是最新的。其他分支推送后也会各有一个这样的预览。
   - 改动先合并到 `develop` 看效果，再从 `develop` 合并到 `main`。
 
 ## 局域网联机
