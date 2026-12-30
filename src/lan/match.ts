@@ -1,4 +1,4 @@
-import { blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
+import { ahead, blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
 import type { Room } from './room';
 
 export interface Rules<S, I> extends Smooth {
@@ -16,7 +16,7 @@ export interface Rules<S, I> extends Smooth {
   hold?: (input: I) => I;
   /** Others may come in while the match is on. */
   late?: boolean;
-  /** Steps from one state that is sent to the next. */
+  /** Steps from one state that is sent to the next. 1 unless said otherwise; more sends less, and shows it later. */
   every?: number;
   /** For a guest whose own player is to move at once, and not only when the host has answered. */
   own?: Own<S, I>;
@@ -42,25 +42,34 @@ interface Line { queue: [number, any][]; last: unknown; got: number; dry: number
 /** Steps for which a late input goes on, and inputs that may wait before some are left out. */
 const HOLD = 15;
 const QUEUE = 3;
-const KEPT = 40;
-/** Steps over which a guest looks at how late states are, and the most that its picture waits for them. */
-const LOOK = 240;
-const MOST = 15;
+/** Steps for which old states are kept, to build on. */
+const KEPT = 120;
+/** Steps over which a guest looks at how late states are, and how far its picture goes on without the next one. */
+const LOOK = 60;
+const REACH = 4;
+/** Text up to this many bytes fits into one packet as it is. Packing it would only take time. */
+const SMALL = 1000;
 /** Inputs without an answer after which the own player waits, too. */
 const AHEAD = 30;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-async function squeeze(text: string): Promise<ArrayBuffer> {
-  return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+/** The first byte says whether the rest is packed. What is small goes out at once, without a promise in between. */
+function squeeze(text: string, send: (data: ArrayBuffer) => void): void {
+  const mark = (packed: number, data: Uint8Array) => { const out = new Uint8Array(data.length + 1); out[0] = packed; out.set(data, 1); send(out.buffer); };
+  const raw = new TextEncoder().encode(text);
+  if (raw.length <= SMALL) mark(0, raw);
+  else void new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then((data) => mark(1, new Uint8Array(data)));
 }
-async function unfold(data: ArrayBuffer): Promise<string> {
-  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+function unfold(data: ArrayBuffer, take: (text: string) => void): void {
+  const rest = data.slice(1);
+  if (!new Uint8Array(data)[0]) take(new TextDecoder().decode(rest));
+  else void new Response(new Blob([rest]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(take).catch(() => {});
 }
 
 /**
  * One round that everybody in a room plays. The host runs the rules. Guests send what they do and
- * draw what the host says a little later: as little as the network allows, so that the next state is
- * there in time. Their own player can go ahead of that, see `own`.
+ * draw the newest that the host has said. Where the next state is not there yet, what moves goes on
+ * for a moment, and glides over when it went another way. Their own player goes ahead, see `own`.
  * Call `step` in every step of the loop, on every device, and draw `state`.
  */
 export class Match<S, I> {
@@ -73,6 +82,11 @@ export class Match<S, I> {
   private pace = 1;
   private newest = -1;
   private at = 0;
+  /** Guests: what is left of the way from where the picture went on to, to where things really are. */
+  private drift: { from: Plain; to: Plain; k: number } | null = null;
+  /** Guests: the step that was drawn last, and the newest state at that time. */
+  private drawn = -1;
+  private knew = -1;
   /** Guests: how far the newest state was ahead of the own steps, for the last `LOOK` of them. */
   private leads: number[] = [];
   /** Guests with `own`: inputs without an answer, and the last of them that the newest state has in it. */
@@ -90,7 +104,7 @@ export class Match<S, I> {
   private round: number;
 
   constructor(readonly room: Room, private rules: Rules<S, I>, round = 0) {
-    this.every = rules.every ?? 3;
+    this.every = rules.every ?? 1;
     this.round = round;
     room.attend((from, note) => (room.host ? this.fromGuest(from, note) : this.fromHost(note)));
     if (room.host && !rules.late) void room.lock();
@@ -102,15 +116,31 @@ export class Match<S, I> {
     if (this.head < 0) return null;
     const s = this.picture(between);
     const old = this.mine && this.rules.own!.of(s, this.room.me);
-    return old ? (swap(s as Plain, old, this.ahead(between)) as S) : s;
+    return old ? (swap(s as Plain, old, this.mineAt(between)) as S) : s;
   }
   private picture(between: number): S {
-    const t = this.head + between * this.pace;
+    // Something new came in after the picture had gone on without it: it glides over from there.
+    if (this.knew >= 0 && this.knew !== this.newest && this.drawn > this.knew) {
+      const was = this.stateAt(this.drawn, this.knew);
+      this.drift = { from: this.drift ? carry(was, this.drift.from, this.drift.to, this.drift.k, this.rules) : was, to: this.stateAt(this.drawn, this.newest), k: 1 };
+    }
+    this.knew = this.newest;
+    this.drawn = this.head + between * this.pace;
+    const s = this.stateAt(this.drawn, this.newest);
+    return (this.drift ? carry(s, this.drift.from, this.drift.to, this.drift.k, this.rules) : s) as S;
+  }
+  /** The state at a step, or in between, or a little after the newest one, as if nothing after `last` was there. */
+  private stateAt(t: number, last: number): Plain {
+    if (t > last) {
+      const [c, b, a] = [...this.states.keys()].filter((k) => k <= last).sort((x, y) => y - x);
+      const s = this.states.get(c)!;
+      return a === undefined || c - a > 12 ? s : ahead(s, this.states.get(b)!, this.states.get(a)!, c - b, b - a, Math.min(REACH, t - c), this.rules);
+    }
     let [lo, hi] = [-1, Infinity];
     for (const k of this.states.keys()) { if (k <= t && k > lo) lo = k; if (k > t && k < hi) hi = k; }
-    if (lo < 0) return this.states.get(hi) as S;
-    if (hi === Infinity) return this.states.get(lo) as S;
-    return blend(this.states.get(lo), this.states.get(hi), (t - lo) / (hi - lo), this.rules) as S;
+    if (lo < 0) return this.states.get(hi)!;
+    if (hi === Infinity) return this.states.get(lo)!;
+    return blend(this.states.get(lo), this.states.get(hi), (t - lo) / (hi - lo), this.rules);
   }
   /** Guests: nothing has come from the host for a second. It may be looking at something else. */
   get waiting(): boolean { return !this.room.host && performance.now() - this.at > 1000; }
@@ -152,7 +182,7 @@ export class Match<S, I> {
     if (!guests.length) return;
     const now = copy(this.rules.save());
     this.states.set(this.now, now);
-    this.states.delete(this.now - KEPT * this.every);
+    this.states.delete(this.now - Math.ceil(KEPT / this.every) * this.every);
     // Most guests know the same state, so there is little to work out more than once.
     const by = new Map<number, number[]>();
     for (const { id } of guests) {
@@ -163,7 +193,7 @@ export class Match<S, I> {
     const i = this.rules.own && Object.fromEntries([...this.lines].map(([id, l]) => [id, l.done]));
     for (const [base, ids] of by) {
       const text = JSON.stringify({ r: this.round, n: this.now, b: base, i, d: base ? diff(this.states.get(base), now) : now });
-      void squeeze(text).then((data) => { for (const id of ids) this.room.send(id, data, true); });
+      squeeze(text, (data) => { for (const id of ids) this.room.send(id, data, true); });
     }
   }
   private legal(input: any): I | null { return this.rules.check ? this.rules.check(input) : input ?? null; }
@@ -195,30 +225,32 @@ export class Match<S, I> {
     this.room.send(0, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
     if (this.rules.own) this.guess(this.legal(this.sent[0][1]));
     if (this.newest < 0) return;
+    if (this.drift && (this.drift.k *= 0.7) < 0.02) this.drift = null;
+    this.leads.push(this.newest - this.now);
+    if (this.leads.length > LOOK) this.leads.shift();
     const goal = this.goal();
-    const off = goal - this.head;
+    const off = goal - this.head - 1;
     // A little faster or slower gets it there without a jump.
-    if (this.head < 0 || Math.abs(off) > 30) { this.head = Math.max(0, goal); this.pace = 1; this.leads = []; }
+    if (this.head < 0 || Math.abs(off) > 30) { this.head = Math.max(0, goal); this.pace = 1; this.leads = []; this.drift = null; this.knew = -1; }
     else {
-      this.pace = Math.max(0, Math.min(this.newest - this.head, 1 + Math.max(-0.2, Math.min(0.2, off * 0.05))));
+      this.pace = Math.max(0, Math.min(this.newest + REACH - this.head, 1 + Math.max(-0.2, Math.min(1, off * (off > 1 ? 0.2 : 0.1)))));
       this.head += this.pace;
     }
     while (this.events.length && this.events[0][0] <= this.head) this.rules.told?.(this.events.shift()![1]);
-    const old = [...this.states.keys()].filter((k) => k < this.head).sort((a, b) => b - a);
     // The host may still build on a state that the picture has passed.
-    for (const k of old.slice(KEPT)) this.states.delete(k);
+    for (const k of this.states.keys()) if (k < this.newest - KEPT) this.states.delete(k);
   }
   /**
-   * Where the picture should be: as close to the newest state as it can be with the next one always
-   * there in time, going by how late they were in the last seconds.
+   * Where the picture should be: at the newest state, going by when they usually came in the last
+   * second. The later ones are made up for by going on without them.
    */
   private goal(): number {
-    this.leads.push(this.newest - this.now);
-    if (this.leads.length > LOOK) this.leads.shift();
-    const least = [...this.leads].sort((a, b) => a - b)[Math.floor(this.leads.length * 0.01)];
-    // One less, because the picture goes on for up to a step until the next one, and half a step to spare.
-    const goal = Math.max(least - 1.5, Math.max(...this.leads.slice(-20)) - MOST) + this.now;
-    return Math.min(goal, this.newest - (this.leads.length < 60 ? 2 * this.every : 0));
+    const usual = [...this.leads].sort((a, b) => a - b)[Math.floor(this.leads.length * 0.4)];
+    // After a long frame, here or at the host, some steps are left out, and all states come sooner or later from then on.
+    const [soon, late] = [this.leads.slice(-8), this.leads.slice(-12)];
+    if (soon.length === 8 && Math.min(...soon) > usual + 1) { this.leads = soon; return this.goal(); }
+    if (late.length === 12 && Math.max(...late) < usual - 1) { this.leads = late; return this.goal(); }
+    return this.now + usual;
   }
 
   /** Takes the own player one step on, and starts again from the host's word when there is a new one. */
@@ -229,7 +261,7 @@ export class Match<S, I> {
     if (this.based !== this.newest) {
       this.based = this.newest;
       this.open = this.open.filter(([n]) => n > this.done);
-      const seen = this.mine && this.ahead(1);
+      const seen = this.mine && this.mineAt(1);
       this.mine = base ? structuredClone(base) : null;
       if (this.mine) for (const [, i] of this.open.slice(0, AHEAD)) if (i !== null) move(this.mine, i, s!);
       this.slip = seen && this.mine ? { from: seen, to: structuredClone(this.mine), k: 1 } : null;
@@ -243,7 +275,7 @@ export class Match<S, I> {
     this.mine = structuredClone(this.mine);
     move(this.mine, input, s!);
   }
-  private ahead(between: number): Plain {
+  private mineAt(between: number): Plain {
     const at = blend(this.was, this.mine, between, this.rules);
     return this.slip ? carry(at, this.slip.from, this.slip.to, this.slip.k, this.rules) : at;
   }
@@ -253,12 +285,13 @@ export class Match<S, I> {
       if (m.k === 'tell' && m.r === this.round) this.events.push([Number(m.at), m.d]);
       return;
     }
-    void unfold(m).then((text) => {
-      const s = JSON.parse(text) as { r: number; n: number; b: number; d: Plain; i?: Record<number, number> };
+    unfold(m, (text) => {
+      let s: { r: number; n: number; b: number; d: Plain; i?: Record<number, number> };
+      try { s = JSON.parse(text); } catch { return; }
       if (s.r !== this.round || (s.b && !this.states.has(s.b))) return;
       this.at = performance.now();
       this.states.set(s.n, s.b ? patch(this.states.get(s.b), s.d) : s.d);
       if (s.n > this.newest) { this.newest = s.n; this.done = s.i?.[this.room.me] ?? 0; }
-    }).catch(() => {});
+    });
   }
 }

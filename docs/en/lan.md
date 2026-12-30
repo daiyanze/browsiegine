@@ -41,7 +41,7 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 ## Playing the same round
 
-The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it a little late. The engine sets how late by the network: about 0.05 seconds on a steady one, more when it is not, and about 0.25 at most.
+The rules run on the host alone. Guests send what they do in every step, get the state after every step and draw it at once. When the network itself takes no time, only the wait for the next frame is left: about 8 milliseconds on average at 60 frames, and half of that at 120.
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -67,6 +67,8 @@ const frame = (dt: number) => {
 - **Do write `check`.** Guests can send anything. Let through what the rules can take and return `null` for the rest.
 - When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
 - Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
+- Until the next state is there, numbers in `glide` and `turn` go on as fast as before, for 4 steps at most, and then glide to where they should be. After a sudden turn that may show as a slight bounce.
+- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later.
 - The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.

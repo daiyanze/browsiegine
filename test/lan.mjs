@@ -12,7 +12,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [f], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const { copy, diff, patch, blend, swap, carry } = await load('src/lan/patch.ts');
+const { copy, diff, patch, blend, swap, carry, ahead } = await load('src/lan/patch.ts');
 {
   let n = 7;
   const rnd = (k) => { n = (n * 48271) % 2147483647; return n % k; };
@@ -33,6 +33,9 @@ const { copy, diff, patch, blend, swap, carry } = await load('src/lan/patch.ts')
   const old = { a: [{ p: 1 }, { p: 2 }], b: { c: 3 } }, now = swap(old, old.a[1], { p: 9 });
   check('one part is swapped, and the old state stays', same(now, { a: [{ p: 1 }, { p: 9 }], b: { c: 3 } }) && old.a[1].p === 2 && now.b === old.b);
   check('what is left of a way over', same(carry({ x: 10, n: 1, at: { x: 5 } }, { x: 4, n: 7, at: { x: 900 } }, { x: 0, n: 1, at: { x: 0 } }, 0.5, { glide: ['x'], leap: 100 }), { x: 12, n: 1, at: { x: 5 } }));
+  const at = (x, a = 0) => ({ l: [{ id: 1, x, a }] }), on = (...x) => ahead(at(x[2]), at(x[1]), at(x[0]), 1, 1, 2, { glide: ['x'] }).l[0].x;
+  check('what moves goes on for a moment, but not after a start, a bounce or a leap', on(0, 5, 10) === 20 && on(0, 0, 10) === 10 && on(0, 10, 5) === 5 && on(0, 1, 900) === 902);
+  check('and an angle goes the short way round', Math.abs(ahead(at(0, -3.1), at(0, 3.1), at(0, 3.0), 1, 1, 1, { turn: ['a'] }).l[0].a + 3.0168) < 0.001);
   check('a leap is not a glide', blend({ x: 0 }, { x: 900 }, 0.5, { glide: ['x'], leap: 100 }).x === 900);
 }
 {
@@ -118,7 +121,7 @@ if (process.argv[2] !== 'parts') {
         }
         for (const k of held) await p.keyboard.up(k);
       };
-      await Promise.all([hunt(host, 0.08), hunt(guest, 0.12)]);
+      await Promise.all([hunt(host, 0.08), hunt(guest, 0.08)]);
       await host.waitForTimeout(400);
       check(`${how}: both have a star, and see the same score`, /^[1-9]\d*,[1-9]/.test(await read(host)) && (await read(host)) === (await read(guest)), `${await read(host)} and ${await read(guest)}`);
       await host.click('#out', { force: true }).catch(() => {});

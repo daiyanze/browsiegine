@@ -41,7 +41,7 @@ async function play(code: string) {
 
 ## 大家玩同一局
 
-规则只在房主上跑。朋友每一步送出自己的操作，每秒收到 20 次状态，稍晚一点照着画。晚多少由引擎按网络自动调：网络稳时约 0.05 秒，抖动时放宽，最多约 0.25 秒。
+规则只在房主上跑。朋友每一步送出自己的操作，每一步都收到状态，马上照着画。网络本身没有延迟时，剩下的只有等下一帧的时间：60 帧平均约 8 毫秒，120 帧约一半。
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -67,6 +67,8 @@ const frame = (dt: number) => {
 - **`check` 要写。** 朋友那边可以发来任何东西，只放行规则能接受的，其余返回 `null`。
 - 操作迟到时先沿用上一个。`hold` 去掉其中只该算一次的动作，比如跳。
 - `glide` 里的数在两次状态之间补间，`turn` 里的是角度，会走近的那一边。一次变化超过 `leap` 的直接跳过去。
+- 下一个状态还没到时，`glide` 和 `turn` 里的数会照原来的速度再走一小会儿，最多 4 步，到了再平滑地校正。突然转向时，可能看到一点点回弹。
+- 单位很多、流量吃紧时，写 `every: 2` 或 `3`，隔几步才发一次，画面会晚一些。
 - 状态是[纯数据](rules.md#一条约定)，不能有 `NaN` 和无穷大，数字保留三位小数。列表里的东西带上 `id`，补间才对得上。
 - 声音和火花不在状态里，房主用 `match.tell(e)` 说出来，朋友的画面走到那一刻才触发 `told`。
 - 一局开始就关门。想让人中途加入，写 `late: true`。
