@@ -20,7 +20,7 @@ const imports = (dir, allowed) => {
   }
 };
 imports('src', /^\.\/\w+$/);
-imports('src/solid', /^(\.\/\w+|three)$/);
+imports('src/solid', /^(\.\/\w+|three(\/(webgpu|tsl))?)$/);
 imports('examples/hop', /^\.\.\/\.\.\/src$/);
 check('the engine and the sample stand alone', !outside.length, outside.join('; '));
 

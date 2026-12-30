@@ -42,6 +42,8 @@ export class Reliefs {
   private s = new THREE.Vector3();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
+  /** One of a crowd and nothing to see, so that `Stage.warm` can prepare for weapons nobody has shown yet. */
+  private none: THREE.InstancedMesh;
   private hand: THREE.Mesh;
   private paws: THREE.Mesh[];
   private flash: THREE.Mesh;
@@ -49,7 +51,12 @@ export class Reliefs {
   /** `pic` gives the picture for a name, `most` is how many of one kind are ever shown. */
   constructor(private stage: Stage, private pic: (name: string) => HTMLCanvasElement, private most: number) {
     const pads = new THREE.MeshLambertMaterial();
-    this.hand = new THREE.Mesh(undefined, this.mat);
+    const dot = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) dot.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    this.none = new THREE.InstancedMesh(dot, this.mat, 1);
+    this.none.visible = false;
+    stage.scene.add(this.none);
+    this.hand = new THREE.Mesh(dot, this.mat);
     this.paws = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.3), pads));
     this.paws[0].position.set(0.03, -0.14, 0.2);
     this.paws[0].rotation.set(-0.5, 0.15, 0);
@@ -101,6 +108,9 @@ export class Reliefs {
   dispose(): void {
     const { scene, held } = this.stage;
     for (const { mesh } of this.kinds.values()) { scene.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); }
+    scene.remove(this.none);
+    this.none.dispose();
+    this.none.geometry.dispose();
     for (const g of this.bare.values()) g.dispose();
     held.remove(this.hand, ...this.paws, this.flash);
     held.visible = false;

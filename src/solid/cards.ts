@@ -47,15 +47,7 @@ export class Cards {
     g.setAttribute('spot', this.spots);
     g.setAttribute('look', this.looks);
     const o = { map: atlas.map, transparent: true, side: THREE.DoubleSide, depthTest: !through, depthWrite: how === 'stand' && !through && hide, fog: hazy };
-    const mat = lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
-    const cut = how === 'stand' ? 'if (texel.a < 0.5) discard; texel.a = 1.0;' : '';
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 spot; attribute vec2 look; varying vec2 vSpot; varying vec2 vLook;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSpot = vec2(mix(spot.x, spot.z, uv.x), 1.0 - mix(spot.w, spot.y, uv.y)); vLook = look;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot; varying vec2 vLook;')
-        .replace('#include <map_fragment>', `vec4 texel = texture2D(map, vSpot); ${cut} texel.rgb = mix(texel.rgb, vec3(1.0), vLook.y); diffuseColor *= texel; diffuseColor.a *= vLook.x;`);
-    };
-    mat.customProgramCacheKey = () => `cards ${how}`;
+    const mat = stage.painter.cards(o, lit, how === 'stand');
     this.mesh = new THREE.InstancedMesh(g, mat, most);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;

@@ -17,6 +17,7 @@ export interface SeaLook {
 /**
  * Water to the horizon with the sky above it. It lies at the height 0 and follows the camera, so it has no rim.
  * The waves are only light and shade: whatever swims has to be rocked by the game. Give `Stage.reach` a far end that is wide enough.
+ * It draws with WebGL only.
  */
 export class Sea {
   private water: THREE.Mesh;
@@ -25,6 +26,7 @@ export class Sea {
   private still = { value: 0 };
 
   constructor(private stage: Stage, look: SeaLook) {
+    if (stage.api !== 'webgl') throw new Error('Sea needs a stage that draws with WebGL');
     // Colours as they are on the screen: these shaders mix them themselves.
     const c = (s: string): THREE.Color => new THREE.Color(s).convertLinearToSRGB(), sun = new THREE.Vector3(...look.sun).normalize(), far = look.haze[1] * 1.02;
     const u = { time: this.time, still: this.still, sun: { value: sun }, deep: { value: c(look.deep) }, shallow: { value: c(look.shallow) }, mirror: { value: c(look.mirror) }, high: { value: c(look.high) }, low: { value: c(look.low) }, haze: { value: new THREE.Vector2(...look.haze) }, rough: { value: look.rough ?? 1 } };

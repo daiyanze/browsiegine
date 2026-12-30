@@ -18,8 +18,8 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 const PAGES = ['index', 'start', 'rules', 'controls', 'sound', 'save', 'draw', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
 const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 7], ['世界', 7, 11], ['一起玩', 11, 12], ['查阅', 12, 14]], en: [['Begin', 0, 3], ['For every game', 3, 7], ['Worlds', 7, 11], ['Together', 11, 12], ['Look up', 12, 14]] };
 const UI = {
-  zh: { lang: 'zh-CN', other: 'en', switch: 'English', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
-  en: { lang: 'en', other: 'zh', switch: '中文', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
+  zh: { lang: 'zh-CN', other: 'en', switch: 'English', dark: '深色模式', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
+  en: { lang: 'en', other: 'zh', switch: '中文', dark: 'Dark mode', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
 };
 
 const WORDS = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->)|('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\b(import|from|export|const|let|function|return|if|else|for|of|in|new|type|interface|class|extends|async|await|try|catch|throw|as|void|number|string|boolean|true|false|null|declare|readonly|get|set|static|constructor|while|continue|break)\b|\b(\d[\d_.e]*)\b/g;
@@ -44,7 +44,7 @@ function api(lang) {
     return from;
   };
   let html = '';
-  for (const [title, index, sub] of [['@syndroo/engine', 'index.ts', ''], ['@syndroo/engine/solid', 'solid/index.ts', 'solid/'], ['@syndroo/engine/lan', 'lan/index.ts', 'lan/']]) {
+  for (const [title, index, sub] of [['@syndroo/engine', 'index.ts', ''], ['@syndroo/engine/solid', 'solid/index.ts', 'solid/'], ['@syndroo/engine/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['@syndroo/engine/lan', 'lan/index.ts', 'lan/']]) {
     html += `<h2 id="${slug(title)}">${title}</h2>`;
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');
@@ -102,6 +102,9 @@ const HOPPER = ['.ooooooo.', 'oaaaaaaao', 'owwwwwwwo', 'oaawkawko', 'oaawkawko',
 const INKS = { o: '#0b0f1a', a: '#8fa3d9', w: '#f7f9ff', k: '#0b0f1a', p: '#ff7aa8' };
 const hopper = () => `<svg class="hopper" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">${Object.entries(INKS).map(([c, fill]) => `<path fill="${fill}" d="${HOPPER.map((row, y) => [...row].map((k, x) => (k === c ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/>`).join('')}</svg>`;
 
+const MOON = '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
+const SUN = '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2.100 2.100M17.300 17.300l2.100 2.100M4.600 19.400l2.100-2.100M17.300 6.700l2.100-2.100"/></svg>';
+
 function shell(lang, name, page, titles) {
   const t = UI[lang], n = PAGES.indexOf(name), next = PAGES[n + 1];
   const nav = GROUPS[lang].map(([g, a, b]) => `<p>${g}</p><ul>${PAGES.slice(a, b).map((p) => `<li><a href="${p}.html"${p === name ? ' aria-current="page"' : ''}>${titles[p]}</a>${p === name && name !== 'index' && page.heads.length > 1 ? `<ul>${page.heads.map(([id, h]) => `<li><a href="#${id}">${h}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`).join('');
@@ -118,10 +121,11 @@ function shell(lang, name, page, titles) {
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="../style.css">
+<script>try { const t = localStorage.getItem('syndroo-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body class="${name === 'index' ? 'home' : ''}">
 <a class="skip" href="#main">${t.skip}</a>
-<header><a class="name" href="index.html" aria-label="Syndroo"><img src="../favicon.svg" width="34" height="34" alt="">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a></header>
+<header><a class="name" href="index.html" aria-label="Syndroo"><img src="../favicon.svg" width="34" height="34" alt="">${logo()}</a><a class="lang" lang="${UI[t.other].lang}" href="../${t.other}/${name}.html">${t.switch}</a><a href="${REPO}">GitHub</a><button id="dark" type="button" aria-label="${t.dark}" title="${t.dark}">${MOON}${SUN}</button></header>
 <div class="cols">
 <nav aria-label="${t.menu}"><details open><summary>${t.menu}</summary>${nav}</details></nav>
 <main id="main">
@@ -191,4 +195,6 @@ writeFileSync(join(out, '404.html'), `<!doctype html>
 <p>There is no such page. <a href="/en/">Go to the English docs</a></p>
 </html>
 `);
+// Search engines are to find the docs only at SITE, not at what is on trial under it, such as staging.syndroo.com.
+writeFileSync(join(out, '_headers'), 'https://:preview.syndroo.com/*\n  X-Robots-Tag: noindex\n');
 console.log('built docs/out');

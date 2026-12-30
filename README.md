@@ -15,7 +15,8 @@
 ```ts
 import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
 import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
-import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单独引入，单机游戏不会带上它
+import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
+import { Room, Match, Voice } from '@syndroo/engine/lan'; // 局域网联机和语音，单独引入，单机游戏不会带上它
 ```
 
 拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。
@@ -34,7 +35,10 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - 改完推送后，游戏再换到新的提交号，换之前不受影响，随时能退回去。
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
-- `test/hop.mjs`、`test/docs.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
+- `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
+- `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，约半分钟。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
@@ -45,7 +49,10 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 - 接口一览由源码里的注释自动生成，不用手写。
 - `bun run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `bunx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
-- 合并到 `main` 后由 Cloudflare 上名为 `syndroo` 的 Worker 自动发布，设置在 `wrangler.jsonc`。
+- Cloudflare 按分支自动发布，设置在 `wrangler.jsonc`：
+  - `main` 是正式版，由 Worker `syndroo` 发布到 https://syndroo.com ，部署命令 `bunx wrangler deploy`。
+  - `develop` 是试用版，由 Worker `syndroo-staging` 发布到 https://staging.syndroo.com ，要登录才能看，部署命令 `bunx wrangler deploy --env staging`。
+  - 改动先合并到 `develop` 看效果，再从 `develop` 合并到 `main`。
 
 ## 局域网联机
 
