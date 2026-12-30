@@ -45,7 +45,7 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 - 接口一览由源码里的注释自动生成，不用手写。
 - `npm run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `npx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
-- 合并到 `main` 后由 Cloudflare Pages 自动发布：构建命令 `npm run docs`，输出目录 `docs/out`，Node 版本写在 `.nvmrc`。
+- 合并到 `main` 后由 Cloudflare 上名为 `syndroo` 的 Worker 自动发布，设置在 `wrangler.jsonc`，Node 版本写在 `.nvmrc`。
 
 ## 局域网联机
 

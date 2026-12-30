@@ -1,4 +1,4 @@
-// Turns docs/zh and docs/en into docs/out, the site https://syndroo.com on Cloudflare Pages. Every demo is a whole program:
+// Turns docs/zh and docs/en into docs/out, the site https://syndroo.com on a Cloudflare Worker. Every demo is a whole program:
 // what runs in the page is the very file whose source is shown under it.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -178,7 +178,7 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
 <p><a href="en/index.html">English docs</a></p>
 </html>
 `);
-// Without this page Cloudflare answers a wrong address with index.html, which would send it round in circles.
+// Without this page a wrong address would get an empty answer.
 writeFileSync(join(out, '404.html'), `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">

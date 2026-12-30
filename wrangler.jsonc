@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // The docs at https://syndroo.com. The domain itself is set in the Cloudflare dashboard.
+  "name": "syndroo",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": { "command": "npm run docs" },
+  "assets": { "directory": "docs/out", "not_found_handling": "404-page" }
+}
