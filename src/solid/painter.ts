@@ -22,6 +22,8 @@ export interface Painter {
 export class WebGLPainter implements Painter {
   readonly api = 'webgl';
   private gl: THREE.WebGLRenderer;
+  /** Which version of each picture the graphics card has. */
+  private sent = new WeakMap<THREE.Texture, number>();
 
   constructor(canvas: HTMLCanvasElement, shadows: boolean) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -33,12 +35,21 @@ export class WebGLPainter implements Painter {
   size(w: number, h: number, ratio: number): void { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); }
   shadowsChanged(): void { this.gl.shadowMap.needsUpdate = true; }
   render(scene: THREE.Scene, camera: THREE.Camera, over: [THREE.Scene, THREE.Camera] | null): void {
-    this.gl.info.reset();
-    this.gl.clear();
-    this.gl.render(scene, camera);
+    const { gl, sent } = this;
+    gl.info.reset();
+    // Pictures go to the card before anything is drawn, and three.js empties the canvas itself, after
+    // the shadows. Once a picture is begun, whatever else the card is given makes it put away all
+    // that is drawn and fetch it again, which on a large screen took as long as the drawing.
+    scene.traverseVisible((o) => {
+      const map = ((o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)?.map;
+      if (map && sent.get(map) !== map.version) { gl.initTexture(map); sent.set(map, map.version); }
+    });
+    gl.autoClear = true;
+    gl.render(scene, camera);
+    gl.autoClear = false;
     if (!over) return;
-    this.gl.clearDepth();
-    this.gl.render(...over);
+    gl.clearDepth();
+    gl.render(...over);
   }
   cost(): { calls: number; triangles: number } { const { calls, triangles } = this.gl.info.render; return { calls, triangles }; }
   ready(map: THREE.Texture): void { this.gl.initTexture(map); }

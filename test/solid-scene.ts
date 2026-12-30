@@ -53,7 +53,7 @@ async function scene(how: 'webgl' | 'webgpu', crisp: boolean) {
     if (view === 'eyes') stage.look({ x: 0, y: 2, z: 9, yaw: 0.05, pitch: -0.12, fov: 70 }); else stage.lookDown({ x: 0, z: 1, tall: 7 });
     stage.render();
   };
-  return { stage, canvas, draw, change: () => { town.clear(); town.box(-1, 0, -3, 2, 5, 1, brick, brick, brick, brick, '#f7f9ff'); town.weld(); mist.veil(0.3); } };
+  return { stage, canvas, draw, repaint: () => glass.changed(), change: () => { town.clear(); town.box(-1, 0, -3, 2, 5, 1, brick, brick, brick, brick, '#f7f9ff'); town.weld(); mist.veil(0.3); } };
 }
 const frame = (): Promise<unknown> => new Promise(requestAnimationFrame);
 Object.assign(window, {
@@ -68,6 +68,25 @@ Object.assign(window, {
     const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2)];
     s.canvas.remove();
     return { shots, cost, api, at };
+  },
+  /** What the graphics card is told, in order, for a picture in which shadows and a painted sheet are new, and how many programs it makes for what was hidden until then. */
+  async order(warm: boolean) {
+    const told: string[] = [], P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    let into: unknown = null;
+    for (const [name, what] of [['clear', 'clear'], ['drawArrays', 'draw'], ['drawArraysInstanced', 'draw'], ['drawElements', 'draw'], ['drawElementsInstanced', 'draw'], ['texImage2D', 'picture'], ['texSubImage2D', 'picture'], ['linkProgram', 'program'], ['bindFramebuffer', '']]) {
+      const was = P[name];
+      P[name] = function (this: unknown, ...a: unknown[]) { if (what) told.push(`${what}${into && what !== 'picture' && what !== 'program' ? ' shadow' : ''}`); else into = a[1]; return was.apply(this, a); };
+    }
+    const s = await scene('webgl', true);
+    if (warm) s.stage.warm(); else s.draw('above', 0);
+    told.length = 0;
+    s.draw('eyes', 10);
+    const late = told.filter((t) => t === 'program').length;
+    s.repaint(); s.change();
+    told.length = 0;
+    s.draw('above', 10);
+    s.canvas.remove();
+    return { told: told.filter((t, i) => t !== told[i - 1]), late };
   },
   async without() {
     const canvas = document.createElement('canvas');
