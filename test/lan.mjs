@@ -62,13 +62,15 @@ async function talk(browser, at) {
   const context = await browser.newContext({ locale: 'en-US' });
   const errors = [];
   await context.addInitScript(() => {
+    // The sounds of the game have a loudspeaker of their own. Here only what the talk sends to its own counts.
+    const ears = new WeakMap();
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
-      if (to instanceof AudioDestinationNode) { const ear = (window.ear = new AnalyserNode(this.context, { fftSize: 32768 })); connect.call(this, ear); }
+      if (to instanceof AudioDestinationNode) { const ear = new AnalyserNode(this.context, { fftSize: 32768 }); ears.set(this.context, ear); connect.call(this, ear); }
       return connect.call(this, to, ...rest);
     };
     /** The loudest moment of the next second and a half. */
-    window.loudest = async () => { const d = new Float32Array(32768); let top = 0; await new Promise((r) => setTimeout(r, 800)); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); window.ear.getFloatTimeDomainData(d); for (const v of d) top = Math.max(top, Math.abs(v)); } return top; };
+    window.loudest = async () => { const d = new Float32Array(32768); let top = 0; await new Promise((r) => setTimeout(r, 800)); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); ears.get(duo().voice().c).getFloatTimeDomainData(d); for (const v of d) top = Math.max(top, Math.abs(v)); } return top; };
   });
   const open = async (hash = '') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${at}?meet=tabs${hash}`); return p; };
   const linked = (p, n) => p.waitForFunction((n) => duo().voice()?.speakers.filter((s) => s.linked).length === n, n, { timeout: 15000 });
