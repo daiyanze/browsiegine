@@ -112,6 +112,7 @@ function begin(n: number): void {
     hold: (a) => ({ ...a, dash: false }),
     glide: ['x', 'y'],
     leap: 200,
+    own: Sim.own,
   }, n);
   show('play');
   loop.start();

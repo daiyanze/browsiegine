@@ -41,7 +41,7 @@ async function play(code: string) {
 
 ## 大家玩同一局
 
-规则只在房主上跑。朋友每一步送出自己的操作，每秒收到 20 次状态，晚约 0.1 秒照着画。
+规则只在房主上跑。朋友每一步送出自己的操作，每秒收到 20 次状态，稍晚一点照着画。晚多少由引擎按网络自动调：网络稳时约 0.05 秒，抖动时放宽，最多约 0.25 秒。
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -71,6 +71,35 @@ const frame = (dt: number) => {
 - 声音和火花不在状态里，房主用 `match.tell(e)` 说出来，朋友的画面走到那一刻才触发 `told`。
 - 一局开始就关门。想让人中途加入，写 `late: true`。
 - 再来一局：先 `match.end()`，再在每台设备上新建一个 `Match`，最后一个参数传同一个新的局号。
+
+### 自己的操作立刻显示
+
+朋友那边默认要等房主答复才看到自己动。动作类游戏写上 `own`，自己的玩家就会马上动，房主的结果到了再平滑地校正。台球、棋牌这类不需要，不写就和原来一样。
+
+<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+```ts
+// 一个玩家走一步。房主的规则和朋友的预测用同一个函数。
+function walk(p: Player, a: Act) {
+  p.vx = (p.vx + a.x) * 0.9;
+  p.x += p.vx;
+}
+
+const rules: Rules<State, Act> = {
+  read: () => readKeys(),
+  step: (inputs) => { for (const p of sim.s.players) walk(p, inputs[p.id] ?? { x: 0 }); },
+  save: () => sim.s,
+  glide: ['x'],
+  own: {
+    of: (s, me) => s.players.find((p) => p.id === me),   // 状态里哪个是自己
+    move: walk,                                          // 第三个参数是最新状态，查墙用
+  },
+};
+```
+
+- `move` 只能改自己那个对象，而且同一个操作会算好几遍，所以不要在里面放声音或随机数。
+- 算这一步要用的都得在状态里，比如速度、冷却时间。少了就会算错，画面会被轻轻拉回去。
+- 只有自己的玩家提前。得分、碰撞、捡东西和 `told` 仍然等房主说了算。
+- 房主约半秒没有答复，自己的玩家也会停下来等。
 
 房主切走或锁屏时，浏览器会停掉游戏，朋友那边 `match.waiting` 变成真。房主离开，这一局就结束。
 

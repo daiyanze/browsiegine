@@ -41,7 +41,7 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 ## Playing the same round
 
-The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it about a tenth of a second late.
+The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it a little late. The engine sets how late by the network: about 0.05 seconds on a steady one, more when it is not, and about 0.25 at most.
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -71,6 +71,35 @@ const frame = (dt: number) => {
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.
 - For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
+
+### The own player moves at once
+
+By default guests see themselves move only when the host has answered. With `own`, for games of action, the own player moves at once and glides to where the host has it when the answer is there. Billiards or cards do not need it, and without it all stays as it was.
+
+<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+```ts
+// One step of one player. The rules of the host and the guess of a guest are the same function.
+function walk(p: Player, a: Act) {
+  p.vx = (p.vx + a.x) * 0.9;
+  p.x += p.vx;
+}
+
+const rules: Rules<State, Act> = {
+  read: () => readKeys(),
+  step: (inputs) => { for (const p of sim.s.players) walk(p, inputs[p.id] ?? { x: 0 }); },
+  save: () => sim.s,
+  glide: ['x'],
+  own: {
+    of: (s, me) => s.players.find((p) => p.id === me),   // which one in the state is me
+    move: walk,                                          // gets the newest state as well, for walls
+  },
+};
+```
+
+- `move` may only change that one object, and it runs several times for the same input. Keep sounds and chance out of it.
+- All that it needs has to be in the state, such as speed or the time until the next dash. Otherwise it goes wrong, and the player is gently pulled back.
+- Only the own player goes ahead. Points, hits, things picked up and `told` still wait for the host.
+- After about half a second without an answer from the host, the own player waits, too.
 
 When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over.
 

@@ -95,3 +95,29 @@ export function blend(a: Plain, b: Plain, k: number, how: Smooth): Plain {
   };
   return go(a, b);
 }
+
+/** `v` with `was` replaced by `now`, wherever in it that is. `v` itself stays as it is. */
+export function swap(v: Plain, was: unknown, now: Plain): Plain {
+  if (v === was) return now;
+  if (!isBag(v)) return v;
+  for (const k of Object.keys(v)) if (isBag(v[k])) {
+    const x = swap(v[k], was, now);
+    if (x !== v[k]) { const out = (Array.isArray(v) ? (v as Plain[]).slice() : { ...v }) as Bag; out[k] = x; return out; }
+  }
+  return v;
+}
+
+/** `v`, still the part `k` of the way from `b` back to `a` off. Only what glides or turns, and no leaps. */
+export function carry(v: Plain, a: Plain, b: Plain, k: number, how: Smooth): Plain {
+  if (!isBag(v) || !isBag(a) || !isBag(b)) return v;
+  const out = (Array.isArray(v) ? (v as Plain[]).slice() : { ...v }) as Bag;
+  for (const key of Object.keys(out)) {
+    const [x, p, q] = [out[key], a[key], b[key]];
+    if (typeof x === 'number' && typeof p === 'number' && typeof q === 'number') {
+      let d = p - q;
+      if (how.turn?.includes(key)) d = Math.atan2(Math.sin(d), Math.cos(d)); else if (!how.glide?.includes(key)) continue;
+      if (Math.abs(d) <= (how.leap ?? Infinity)) out[key] = x + d * k;
+    } else out[key] = carry(x, p, q, k, how);
+  }
+  return out;
+}
