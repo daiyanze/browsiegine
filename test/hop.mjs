@@ -1,6 +1,6 @@
 // The engine on its own: it imports nothing from outside, and the sample built on it can
 // walk, jump, break and put back pages it has never seen. Needs
-// `node examples/hop/build.mjs` and `node test/make-fixtures.mjs`.
+// `bun examples/hop/build.mjs` and `bun test/make-fixtures.mjs`.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';

@@ -31,9 +31,9 @@
 ```bash
 git clone https://github.com/daiyanze/syndroo.git
 cd syndroo
-npm install
-npm test
-npm run docs     # 生成这份文档，在 docs/out
+bun install
+bun run test
+bun run docs     # 生成这份文档，在 docs/out
 ```
 
 想边改引擎边试游戏，在游戏的目录里运行 `npm link ../syndroo`，试完运行 `npm install` 换回去。
@@ -43,4 +43,4 @@ npm run docs     # 生成这份文档，在 docs/out
 - `src/` 不引用外面的任何文件，也不提到某一款游戏。只有 `src/solid/` 能引用 three.js。
 - 至少两款游戏真的要用的东西才放进来。每个文件只做一件事。`src/lan/` 是例外，它是给大家用的联机接口。
 - 已有的行为变了，要在改动说明里写清楚。
-- 文档在 `docs/zh` 和 `docs/en`，例子在 `docs/demos`。`npm test` 会检查文档里的代码能不能通过类型检查，例子能不能跑。
+- 文档在 `docs/zh` 和 `docs/en`，例子在 `docs/demos`。`bun run test` 会检查文档里的代码能不能通过类型检查，例子能不能跑。
