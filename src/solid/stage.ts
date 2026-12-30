@@ -113,6 +113,8 @@ export class Stage {
     this.sharp = Math.max(least, this.sharp * 0.8);
     this.slow = 0;
     this.resize(this.w, this.h);
+    // Another size empties the canvas, and it would be shown empty for as long as one picture.
+    this.render();
     return true;
   }
 

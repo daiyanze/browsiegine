@@ -28,8 +28,11 @@ export class Sea {
     const c = (s: string): THREE.Color => new THREE.Color(s).convertLinearToSRGB(), sun = new THREE.Vector3(...look.sun).normalize(), far = look.haze[1] * 1.02;
     const u = { time: this.time, sun: { value: sun }, deep: { value: c(look.deep) }, shallow: { value: c(look.shallow) }, mirror: { value: c(look.mirror) }, high: { value: c(look.high) }, low: { value: c(look.low) }, haze: { value: new THREE.Vector2(...look.haze) }, rough: { value: look.rough ?? 1 } };
     // Its middle is a little aside: a corner straight below a level eye has no depth, and then nothing of the water is drawn.
-    const plane = new THREE.CircleGeometry(far, 48).rotateX(-Math.PI / 2).translate(0.37, 0, 0.59);
-    this.water = new THREE.Mesh(plane, new THREE.ShaderMaterial({
+    // Ring by ring, small ones near by: in a triangle of thousands of units graphics cards place a wave a little differently in every picture.
+    const rings = new THREE.RingGeometry(0, far, 48, 12), at = rings.attributes.position;
+    for (let i = 0; i < at.count; i++) { const x = at.getX(i), y = at.getY(i), k = (Math.hypot(x, y) / far) ** 2; at.setXY(i, x * k, y * k); }
+    rings.rotateX(-Math.PI / 2).translate(0.37, 0, 0.59);
+    this.water = new THREE.Mesh(rings, new THREE.ShaderMaterial({
       uniforms: u, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8,
       vertexShader: 'varying vec3 w; void main() { vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: `varying vec3 w; uniform vec3 sun, deep, shallow, mirror, low; uniform vec2 haze; uniform float time, rough;
@@ -48,8 +51,10 @@ export class Sea {
           float a = wave(w.xz, far), x = wave(w.xz + vec2(e, 0.0), far), z = wave(w.xz + vec2(0.0, e), far), h = 1.25 * rough / (1.0 + far * 0.012);
           vec3 n = normalize(vec3((a - x) / e * h, 1.0, (a - z) / e * h));
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+          // From afar a glint is finer than a pixel and would come and go: there it is wide and weak.
+          float dim = smoothstep(25.0, 70.0, far);
           vec3 c = mix(mix(deep, shallow, smoothstep(0.45, 1.05, a)), mirror, clamp(f * 0.75 + 0.05, 0.0, 1.0));
-          c += vec3(1.0, 0.93, 0.78) * pow(max(dot(n, normalize(v + sun)), 0.0), 220.0) * 0.8 + smoothstep(0.98, 1.1, a) * 0.3 / (1.0 + far * 0.01);
+          c += vec3(1.0, 0.93, 0.78) * pow(max(dot(n, normalize(v + sun)), 0.0), mix(220.0, 60.0, dim)) * mix(0.8, 0.22, dim) + smoothstep(0.98, 1.1, a) * 0.3 / (1.0 + far * 0.01);
           gl_FragColor = vec4(mix(c, low, smoothstep(haze.x, haze.y, d)), 1.0);
         }`,
     }));
