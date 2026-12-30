@@ -11,7 +11,7 @@ const files = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('
   const odd = [], solid = [], lan = [];
   for (const f of files) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']*)'/g)) {
     const inner = f.startsWith('src/solid/');
-    if (m === 'three' ? !inner : !m.startsWith('.') || relative('src', join(dirname(f), m)).startsWith('..')) odd.push(`${f}: ${m}`);
+    if (/^three(\/(webgpu|tsl))?$/.test(m) ? !inner : !m.startsWith('.') || relative('src', join(dirname(f), m)).startsWith('..')) odd.push(`${f}: ${m}`);
     if (!inner && /solid/.test(m)) solid.push(`${f}: ${m}`);
     if (!f.startsWith('src/lan/') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
   }
