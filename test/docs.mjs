@@ -41,7 +41,8 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) =
     if (!existsSync(`docs/out/${at}`) || (id && !html.get(at)?.includes(`id="${id}"`))) odd.push(`${p}: ${to}`);
   }
   check('every link inside the docs leads somewhere', !odd.length, odd.join(' | '));
-  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  check('a wrong address gets a page of its own', existsSync('docs/out/404.html') && !readFileSync('docs/out/404.html', 'utf8').includes('location'));
+  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
   check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
 }
 
@@ -88,6 +89,22 @@ await page.setViewportSize({ width: 1200, height: 800 });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !window.__hop);
   check('after which it is as it was', (await page.evaluate(() => document.body.innerHTML)) === before);
+}
+{
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`${base}/en/start.html`);
+  const light = await ground();
+  await page.click('#dark');
+  const dark = await ground();
+  await page.goto(`${base}/zh/start.html`);
+  check('the button makes the docs dark, and the next page stays so', dark !== light && await ground() === dark && await page.getAttribute('#dark', 'aria-pressed') === 'true');
+  await page.click('#dark');
+  const back = await ground();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  // The page hears of the change with its next frame.
+  const told = await page.waitForSelector('#dark[aria-pressed=true]', { timeout: 3000 }).then(() => true, () => false);
+  check('pressed back, it follows the system again', back === light && await ground() === dark && told, [back, light, await ground(), dark, told].join(' '));
 }
 await browser.close();
 server.close();

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Atlas } from './atlas';
+import { WebGLPainter } from './painter';
+import type { Painter } from './painter';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -19,13 +21,13 @@ export interface Light {
  * The world with depth, its light and its camera. Games put things on it with `Shapes`, `Blocks`,
  * `Cards`, `Reliefs` and `Sheet`, say where the camera is, and call `render`.
  *
- * x goes right, z towards the camera of a raised view, y up. Where the browser has no WebGL, making
- * one throws: catch it and tell the player.
+ * x goes right, z towards the camera of a raised view, y up. It draws with WebGL. Where the browser
+ * has none, making one throws: catch it and tell the player. For WebGPU there is `openWebGPU`.
  */
 export class Stage {
   /** @internal */ readonly scene = new THREE.Scene();
   /** @internal */ readonly held = new THREE.Group();
-  private gl: THREE.WebGLRenderer;
+  /** @internal */ readonly painter: Painter;
   private hands = new THREE.Scene();
   private handCam = new THREE.PerspectiveCamera(54, 1, 0.01, 10);
   private eyes = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
@@ -43,13 +45,12 @@ export class Stage {
   private time = 0;
 
   /** `slant` is the way from the ground to a raised camera, as height and distance towards the viewer. `shadows` is how fine they are, 0 for none. */
-  constructor(private canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.gl.autoClear = false;
-    this.gl.info.autoReset = false;
+  constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number);
+  /** @internal */ constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number, painter?: Painter);
+  constructor(canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096, painter?: Painter) {
+    this.painter = painter ?? new WebGLPainter(canvas, shadows > 0);
     // Only what stands still throws shadows, so they are worked out once and again when it changes.
-    this.gl.shadowMap.enabled = shadows > 0;
-    this.gl.shadowMap.autoUpdate = false;
+    this.shadowsChanged();
     this.sun.castShadow = shadows > 0;
     this.sun.shadow.mapSize.set(shadows, shadows);
     this.sun.shadow.bias = -0.0006;
@@ -60,6 +61,8 @@ export class Stage {
     this.hands.add(new THREE.HemisphereLight('#fff', '#aab', 2.6), lamp, this.held);
     this.held.visible = false;
   }
+  /** What it draws with. */
+  get api(): 'webgl' | 'webgpu' { return this.painter.api; }
   /** @internal */ get camera(): THREE.Camera { return this.isEye ? this.eyes : this.above; }
 
   light(l: Light): void {
@@ -83,14 +86,21 @@ export class Stage {
     if (haze && f instanceof THREE.Fog) { f.color.set(haze[0]); f.near = haze[1]; f.far = haze[2]; }
     else this.scene.fog = haze ? new THREE.Fog(...haze) : null;
   }
-  shadowsChanged(): void { this.gl.shadowMap.needsUpdate = true; }
+  /** How near and how far somebody's eyes see. For a sea or a wide land; what is nearer than `near` is cut off, and the farther apart both are, the sooner flat things on the ground flicker. */
+  reach(near: number, far: number): void { this.eyes.near = near; this.eyes.far = far; this.eyes.updateProjectionMatrix(); }
+  /** Moves the area that has shadows, for a world too wide to have them everywhere. */
+  follow(x: number, z: number): void {
+    const { target, position } = this.sun, dx = x - target.position.x, dz = z - target.position.z;
+    target.position.x = x; target.position.z = z; position.x += dx; position.z += dz;
+    this.shadowsChanged();
+  }
+  shadowsChanged(): void { this.painter.shadowsChanged(this.sun); }
 
   /** The size of the window in its own units. */
   resize(w: number, h: number): void {
     this.w = w;
     this.h = h;
-    this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.sharp);
-    this.gl.setSize(w, h, false);
+    this.painter.size(w, h, Math.min(devicePixelRatio || 1, 2) * this.sharp);
     this.eyes.aspect = this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
   }
@@ -105,6 +115,8 @@ export class Stage {
     this.sharp = Math.max(least, this.sharp * 0.8);
     this.slow = 0;
     this.resize(this.w, this.h);
+    // Another size empties the canvas, and it would be shown empty for as long as one picture.
+    this.render();
     return true;
   }
 
@@ -137,16 +149,31 @@ export class Stage {
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
 
-  render(): void {
-    this.gl.info.reset();
-    this.gl.clear();
-    this.gl.render(this.scene, this.camera);
-    if (!this.isEye || !this.held.visible) return;
-    this.gl.clearDepth();
-    this.gl.render(this.hands, this.handCam);
+  render(): void { this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  /**
+   * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
+   * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
+   * is on the stage and the player still waits.
+   */
+  warm(): void {
+    const back: (() => void)[] = [];
+    for (const all of [this.scene, this.hands]) all.traverse((o) => {
+      const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;
+      back.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; if (count !== null) crowd.count = count; });
+      // What has no shape yet can not be drawn.
+      o.visible = !(o as THREE.Mesh).isMesh || !!(o as THREE.Mesh).geometry.attributes.position;
+      o.frustumCulled = false;
+      if (count === 0) crowd.count = 1;
+    });
+    // With haze and without it are two different things to prepare, and a game that has two views often has both.
+    const { fog } = this.scene;
+    for (const f of [fog ? null : new THREE.Fog('#fff'), fog]) { this.scene.fog = f; this.painter.render(this.scene, this.camera, [this.hands, this.handCam]); }
+    for (const f of back) f();
+    // Nobody is to see that one.
+    this.render();
   }
   /** What the last picture cost. */
-  get cost(): { calls: number; triangles: number } { const { calls, triangles } = this.gl.info.render; return { calls, triangles }; }
+  get cost(): { calls: number; triangles: number } { return this.painter.cost(); }
   /** Brings a picture to the graphics card now and not in the middle of the game. */
-  ready(atlas: Atlas): void { this.gl.initTexture(atlas.map); }
+  ready(atlas: Atlas): void { this.painter.ready(atlas.map); }
 }

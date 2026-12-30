@@ -44,16 +44,46 @@ stage.render();
 - `cost` tells how many calls and triangles the last picture took.
 - Names, crosshairs and scores go on a 2D canvas on top.
 
+## WebGL or WebGPU
+
+There are both, and you choose. `new Stage(canvas)` draws with WebGL and `await openWebGPU(canvas)` with WebGPU. Either gives you a `Stage`, and everything after that is written the same:
+
+```ts
+import { Stage } from '@syndroo/engine/solid';
+import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+
+const canvas = document.querySelector('canvas')!;
+// WebGPU, or WebGL where the browser has none
+const stage = await openWebGPU(canvas).catch(() => new Stage(canvas));
+console.log(stage.api);   // 'webgpu' or 'webgl'
+```
+
+::demo gpu The buttons at the lower left draw the same picture anew with the other one
+
+| | WebGL | WebGPU |
+|---|---|---|
+| How to make it | `new Stage(canvas)`, ready at once | `await openWebGPU(canvas)`, takes a moment |
+| Browsers | Nearly all | Newer ones only, and the page must be on https or localhost |
+| Size of the game | Smaller | Carries the WebGPU part of three.js as well, about 180 kB compressed |
+| Where it is missing | Throws, and all you can do is tell the player | Throws, and the same canvas still takes WebGL |
+
+- When in doubt, take WebGL. WebGPU is not always faster: where shadows or too many pixels make a picture slow, there is just as much to draw with either. Compare them on the devices you care about.
+- Both look the same, but for single pixels at the rims of things and of shadows.
+- A canvas that was drawn on with one can not change to the other. To let players switch, load the page anew or take a new canvas.
+- The code for WebGPU is only packed into your game when you import `@syndroo/engine/solid/webgpu`.
+
 ## Putting things in
 
 | Part | What it is for | How |
 |---|---|---|
 | `Shapes` | Boxes and faces that stand still, such as the whole map, or one thing that moves as a whole | Add them, then `weld` them into one |
 | `Blocks` | A crowd of plain boxes or balls that move: bits, tracers, smoke. After `frame` they belong to one thing that turns and tilts as a whole, such as a car | Put anew for every picture |
+| `Copies` | A crowd of one built thing: trees, wheels, ships | Add boxes and faces and `weld` them once, then put anew for every picture |
 | `Balls` | Smooth balls that roll, each wrapped in a picture: numbers, stripes, patches | Pictures at the start, then `at` and `roll` for every picture |
 | `Cards` | A crowd of flat pictures: people who stand, rings on the ground, marks that face the camera | Put anew for every picture |
 | `Reliefs` | Pixel pictures grown thick, such as weapons | Put anew, and `hold` shows one in the player's hands |
 | `Sheet` | One large picture on the ground, which `drape` lays over hills | `changed` after you paint on its canvas |
+| `Sea` | Water out to the horizon, and a sky with clouds. WebGL only | `flow` for every picture |
 | `Atlas` | Many small pictures on a large one, for `Shapes` and `Cards` | Filled at the start |
 
 To put things anew, call `begin`, then `put` for each, then `end`:
@@ -84,9 +114,39 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` and pointed with `aim`. Build it so that it lies towards -z.
 
+## Wide worlds
+
+The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:
+
+<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+```ts
+stage.reach(1, 3000);                      // from 1 to 3000 units
+const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });
+
+const tree = new Copies(stage, null, 500); // up to 500, plain colours without an atlas
+const wood = '#7a5230', leaf = '#2f8f4e';
+tree.box(-0.2, 0, -0.2, 0.4, 2, 0.4, wood, wood, wood, wood, null);
+tree.box(-1, 2, -1, 2, 2.4, 2, leaf, leaf, leaf, leaf, leaf);
+tree.weld();
+
+// for each picture
+stage.look({ x: boat.x, y: 3, z: boat.z, yaw: boat.yaw, pitch: 0, fov: 60 });
+stage.follow(boat.x, boat.z);              // the area with shadows goes along
+sea.flow(dt);                              // after the camera has been placed
+tree.begin();
+for (const t of trees) tree.put(t.x, t.y, t.z);
+tree.end();
+stage.render();
+```
+
+From a high camera that moves fast, small waves and glints seem to flicker. `sea.calm(1)` leaves only the large, slow waves; `sea.calm(0)` brings the rest back, and values in between work too.
+
+The water is at a height of 0 and only a picture of waves, so what floats has to rock by itself.
+
 ## Keeping it fast
 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
-- Only `Shapes` throw shadows, and these are worked out only when they change. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
+- Only `Shapes` and `Copies` throw shadows. Those of `Shapes` are worked out only when they change. With `Copies` it is off unless you ask for it, and then it happens for every picture. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
 - Put your pictures on the same `Atlas` where you can.
+- Call `stage.warm()` once when everything is on the stage and the player still waits. It draws all of it once, hidden things too, so that nothing stutters when it first shows in the middle of the game.
 - When a level ends, call `dispose` on what you no longer need.

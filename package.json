@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./solid": "./src/solid/index.ts",
+    "./solid/webgpu": "./src/solid/webgpu.ts",
     "./workshop": "./src/workshop/index.ts",
     "./lan": "./src/lan/index.ts"
   },
@@ -17,11 +18,11 @@
   ],
   "scripts": {
     "check": "tsc",
-    "hop": "node examples/hop/build.mjs",
-    "level": "node examples/level/build.mjs",
-    "duo": "node examples/duo/build.mjs",
-    "docs": "node docs/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node examples/level/build.mjs && node test/workshop.mjs && node docs/build.mjs && node test/docs.mjs && node test/pad.mjs && node examples/duo/build.mjs && node test/lan.mjs"
+    "hop": "bun examples/hop/build.mjs",
+    "level": "bun examples/level/build.mjs",
+    "duo": "bun examples/duo/build.mjs",
+    "docs": "bun docs/build.mjs",
+    "test": "bun test/make-fixtures.mjs && tsc && bun test/engine.mjs && bun test/ball.mjs && bun test/solid.mjs && bun examples/hop/build.mjs && bun test/hop.mjs && bun examples/level/build.mjs && bun test/workshop.mjs && bun test/sea.mjs && bun test/heard.mjs && bun docs/build.mjs && bun test/docs.mjs && bun test/pad.mjs && bun test/match.mjs && bun test/handover.mjs && bun examples/duo/build.mjs && bun test/lan.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",

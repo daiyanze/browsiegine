@@ -20,6 +20,14 @@ export interface Pose {
   size?: number;
 }
 
+/** A picture once it can be drawn. Not with `decode`, which refuses good pictures on some Androids. */
+const picture = (src: string): Promise<HTMLImageElement> => new Promise((done, fail) => {
+  const i = new Image();
+  i.onload = () => done(i);
+  i.onerror = () => fail(new Error(`no picture: ${src.slice(0, 60)}`));
+  i.src = src;
+});
+
 /** Pictures of pixel animals, all of one size, with a coloured edge all around. */
 export class Figures<Id extends string> {
   private pictures = new Map<Id, HTMLImageElement[]>();
@@ -30,9 +38,7 @@ export class Figures<Id extends string> {
 
   async load(all: Record<Id, string[]>): Promise<void> {
     await Promise.all((Object.entries(all) as [Id, string[]][]).map(async ([id, list]) => {
-      const pics = list.map((src) => { const i = new Image(); i.src = src; return i; });
-      await Promise.all(pics.map((i) => i.decode()));
-      this.pictures.set(id, pics);
+      this.pictures.set(id, await Promise.all(list.map(picture)));
     }));
   }
   picture(id: Id, n = 0): HTMLImageElement { return this.pictures.get(id)![n]; }

@@ -1,3 +1,5 @@
+<img src="docs/icon/icon.svg" width="96" height="96" alt="">
+
 # Syndroo
 
 自研的网页游戏引擎，用 TypeScript 写。引擎管主循环、操作、声音、存档、镜头、粒子、角色图、3D 画面和网页地图；规则、数值、电脑玩家和每款游戏自己的画法由游戏写。
@@ -14,7 +16,8 @@
 import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
 import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
 import { findModels, make } from '@syndroo/engine/workshop'; // AI 工坊，也是单独引入
-import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单独引入，单机游戏不会带上它
+import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
+import { Room, Match, Voice } from '@syndroo/engine/lan'; // 局域网联机和语音，单独引入，单机游戏不会带上它
 ```
 
 拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。
@@ -24,32 +27,38 @@ import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单�
 ## 改引擎
 
 ```bash
-npm install
-npm test        # 类型检查、各部分的单独检查、样例能玩能复原、文档里的代码和例子都对
+bun install
+bun run test   # 类型检查、各部分的单独检查、样例能玩能复原、文档里的代码和例子都对
 ```
 
 - `src/` 不能引用外面的任何文件，也不能提到某一款游戏；只有 `src/solid/` 能引用 three.js。`test/engine.mjs` 和 `test/hop.mjs` 会检查。
 - 至少两款游戏真的要用的东西才放进来。每个文件只做一件事。例外是 `src/lan/`：联机是引擎对外的功能，先做好接口，游戏再一款一款接上。
 - 改完推送后，游戏再换到新的提交号，换之前不受影响，随时能退回去。
-- `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`npm run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
-- `examples/level/` 是 AI 工坊的样例“让 AI 做一关”。`npm run level` 生成 `examples/level/out/index.html`，从硬盘直接打开就能用。`test/workshop.mjs` 用假的接口测试，不会真的去问 AI。
+- `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
+- `examples/level/` 是 AI 工坊的样例“让 AI 做一关”。`bun run level` 生成 `examples/level/out/index.html`，从硬盘直接打开就能用。`test/workshop.mjs` 用假的接口测试，不会真的去问 AI。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
-- `test/hop.mjs`、`test/workshop.mjs`、`test/docs.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
+- `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
+- `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，约半分钟。
+- `test/solid.mjs`、`test/hop.mjs`、`test/workshop.mjs`、`test/docs.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
-https://daiyanze.github.io/syndroo/ ，中文和英文，每个部分都有能直接运行的例子和源码。
+https://syndroo.com ，中文和英文，每个部分都有能直接运行的例子和源码。
 
 - 正文在 `docs/zh` 和 `docs/en`，两种语言要一起改，加新页要在 `docs/build.mjs` 开头登记。
 - 例子在 `docs/demos`，每个都是完整的小程序，页面上运行的和显示的源码是同一个文件。
 - 接口一览由源码里的注释自动生成，不用手写。
-- `npm run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `npx esbuild --servedir=docs/out`。
+- `bun run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `bunx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
-- 合并到 `main` 后由 `.github/workflows/docs.yml` 自动发布。
+- Cloudflare 按分支自动发布，设置在 `wrangler.jsonc`：
+  - `main` 是正式版，由 Worker `syndroo` 发布到 https://syndroo.com ，部署命令 `bunx wrangler deploy`。
+  - `develop` 是试用版，由 Worker `syndroo-staging` 发布到 https://staging.syndroo.com ，要登录才能看，部署命令 `bunx wrangler deploy --env staging`。
+  - 改动先合并到 `develop` 看效果，再从 `develop` 合并到 `main`。
 
 ## 局域网联机
 
-用法见文档的[局域网联机](https://daiyanze.github.io/syndroo/zh/lan.html)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`npm run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
+用法见文档的[局域网联机](https://syndroo.com/zh/lan)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`bun run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
 
 ## 许可
 
