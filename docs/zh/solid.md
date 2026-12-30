@@ -78,10 +78,12 @@ console.log(stage.api);   // 'webgpu' 或 'webgl'
 |---|---|---|
 | `Shapes` | 不动的方块和面，例如整张地图；或一个整体会动的东西 | 加完后 `weld` 焊成一块 |
 | `Blocks` | 一群会动的纯色方块或球：碎屑、弹道、烟；`frame` 之后放的方块属于同一件东西，能一起转向和倾斜，比如一辆车 | 每帧重放 |
+| `Copies` | 一群样子相同的东西：树、轮子、船 | 加好方块和面，`weld` 一次，之后每帧重放 |
 | `Balls` | 会滚的光滑球，每个包一张自己的图：号码、条纹、球皮 | 开头给图，每帧 `at` 放位置、`roll` 转动 |
 | `Cards` | 一群平面图：站着的人、躺在地上的圈、永远朝镜头的标志 | 每帧重放 |
 | `Reliefs` | 像素图加厚成立体，例如武器 | 每帧重放，`hold` 是第一人称手里的 |
 | `Sheet` | 铺在地上的一张大图，`drape` 让它随山坡起伏 | 画完画布后 `changed` |
+| `Sea` | 一直铺到天边的水，还有带云的天空。只能用 WebGL | 每帧调用 `flow` |
 | `Atlas` | 把小图拼在一张大图上，给 `Shapes` 和 `Cards` 用 | 开头加好 |
 
 “每帧重放”的意思是先 `begin`，每个东西 `put` 一次，最后 `end`：
@@ -112,10 +114,39 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 一个整体会动的 `Shapes`，例如球杆、炮管，用 `at` 移动，用 `aim` 指方向：造的时候让它朝 -z。
 
+## 很大的世界
+
+第一人称的镜头默认只能看到 200 个单位远。做海面或大片陆地时，要告诉它看多远，并让影子跟着走：
+
+<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+```ts
+stage.reach(1, 3000);                      // 从 1 到 3000 个单位
+const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });
+
+const tree = new Copies(stage, null, 500); // 最多 500 棵，不用图集就是纯色
+const wood = '#7a5230', leaf = '#2f8f4e';
+tree.box(-0.2, 0, -0.2, 0.4, 2, 0.4, wood, wood, wood, wood, null);
+tree.box(-1, 2, -1, 2, 2.4, 2, leaf, leaf, leaf, leaf, leaf);
+tree.weld();
+
+// 每一帧
+stage.look({ x: boat.x, y: 3, z: boat.z, yaw: boat.yaw, pitch: 0, fov: 60 });
+stage.follow(boat.x, boat.z);              // 有影子的那一片跟着走
+sea.flow(dt);                              // 要在摆好镜头之后
+tree.begin();
+for (const t of trees) tree.put(t.x, t.y, t.z);
+tree.end();
+stage.render();
+```
+
+镜头很高、移动又快时，水面的细波和反光会一闪一闪。这时调用 `sea.calm(1)`，只留下缓慢的大波纹；`sea.calm(0)` 恢复原样，也可以取中间的值。
+
+水面的高度是 0，波浪只是画出来的，浮在上面的东西要自己摇。
+
 ## 画得快
 
 - 同一种东西不管多少个都只画一次，所以给所有人建一个 `Cards`，别给每个人建一个。
-- 只有 `Shapes` 投影子，而且只在它变了以后重算。会动的东西单独建一个，写 `shade: false`，否则每帧都要重算影子。
+- 只有 `Shapes` 和 `Copies` 投影子。`Shapes` 的影子只在它变了以后重算；`Copies` 默认不投，打开后每帧都要重算。会动的东西单独建一个，写 `shade: false`，否则每帧都要重算影子。
 - 图尽量放进同一个 `Atlas`。
 - 东西都放好以后、玩家还在等的时候，调用一次 `stage.warm()`。它把所有东西先画一遍，现在藏着的也画，免得它们在游戏中第一次出现时卡一下。
 - 换关或退出时，对不用的部分调用 `dispose`。
