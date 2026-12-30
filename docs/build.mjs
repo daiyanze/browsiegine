@@ -191,4 +191,6 @@ writeFileSync(join(out, '404.html'), `<!doctype html>
 <p>There is no such page. <a href="/en/">Go to the English docs</a></p>
 </html>
 `);
+// Search engines are to find the docs only at SITE, not at what is on trial under it, such as staging.syndroo.com.
+writeFileSync(join(out, '_headers'), 'https://:preview.syndroo.com/*\n  X-Robots-Tag: noindex\n');
 console.log('built docs/out');
