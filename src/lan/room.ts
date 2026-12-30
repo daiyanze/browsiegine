@@ -317,13 +317,15 @@ export class Room {
       const t = this.tries.get(id) ?? { n: 0, at: 0 };
       if (id <= this.me || id === this.at || this.links.has(id) || now < t.at) continue;
       this.tries.set(id, { n: t.n + 1, at: now + Math.min(30000, 2000 * 2 ** t.n) });
-      void this.dial(id, 1 + Math.floor(Math.random() * 1e9)).peer.offer().catch(() => {});
+      const { peer } = this.dial(id, 1 + Math.floor(Math.random() * 1e9));
+      // A busy Chrome sometimes cannot even begin. There is no use in waiting for that one.
+      void peer.offer().catch(() => peer.close());
     }
   }
   private dial(id: number, n: number): Link {
     const l = this.link(id, new Peer((d) => this.send(this.at, { k: 'mesh', to: id, n, d })));
     l.n = n;
-    l.peer.ready.then(() => { if (this.links.get(id) !== l) return; l.open = true; l.heard = performance.now(); this.tries.delete(id); this.beat(l); }, () => { if (this.links.get(id) === l) this.links.delete(id); });
+    l.peer.ready.then(() => { if (this.links.get(id) !== l) return; l.open = true; l.heard = performance.now(); this.tries.delete(id); this.beat(l); }, () => { if (this.links.get(id) !== l) return; this.links.delete(id); this.send(this.at, { k: 'mesh', to: id, n, no: true }); });
     return l;
   }
   private meshed(m: Note): void {
@@ -331,7 +333,9 @@ export class Room {
     if (!this.about.handover || !this.seat(from)) return;
     if (d.sdp?.type === 'offer') { if (from >= this.me) return; this.cut(from); this.dial(from, Number(m.n)); }
     const l = this.links.get(from);
-    if (l && l.n === m.n) void l.peer.take(d);
+    if (!l || l.n !== m.n) return;
+    // It did not work over there, so it is tried again.
+    if (m.no) { if (!l.open) this.cut(from); } else void l.peer.take(d);
   }
   private beat(l: Link): void { l.peer.send(JSON.stringify({ k: 'beat', t: this.term, id: this.at, ok: !this.doubt, away: hidden() }), false); }
 

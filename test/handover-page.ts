@@ -61,7 +61,7 @@ export const add = (r: Room): Device => { const d = new Device(r); everybody.pus
 export async function group(n: number, { handover = true, begin = true, load = true } = {}): Promise<Device[]> {
   const about = meeting(handover), all = [add(await Room.open(about))];
   while (all.length < n) all.push(add(await Room.join(all[0].room.code, about)));
-  if (handover && (await until(() => all.every((d) => [...d.r.links.values()].filter((l) => l.open).length === n - 1), 15000)) < 0) throw new Error('not all are connected');
+  if (handover && (await until(() => all.every((d) => [...d.r.links.values()].filter((l) => l.open).length === n - 1), 15000)) < 0) throw new Error('not all are connected: ' + all.map((d) => d.room.me + '>' + [...d.r.links.values()].map((l: any) => l.id + (l.open ? '' : '?' + l.peer.pc.connectionState + '/' + l.peer.pc.signalingState + '/' + l.peer.pc.iceGatheringState)).join(',')).join(' '));
   if (begin) { for (const d of all) d.begin(load); await wait(700); }
   return all;
 }

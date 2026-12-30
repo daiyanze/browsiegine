@@ -143,14 +143,16 @@ async function talk(browser, at) {
 
   await host.click('#begin');
   await a.waitForSelector('body[data-at=play]');
-  check('voice: it goes on in the round', (await hears(b)) > 0.02);
+  const round = await hears(b);
+  check('voice: it goes on in the round', round > 0.02, round.toFixed(3));
   const mic = await a.evaluateHandle(() => duo().voice());
   await a.evaluate(() => { const v = duo().voice(); window.track = v.mic.stream.getTracks()[0]; });
   await host.close();
   await a.waitForFunction(() => duo().room.host, null, { timeout: 10000 });
   await b.click('#talk'); await b.click('#mic');
   await a.waitForFunction(() => duo().voice().speakers.some((s) => s.id === 2 && s.mic));
-  check('voice: when the host is gone, the others go on talking', (await hears(b)) > 0.02 && (await hears(a)) > 0.02);
+  const two = await Promise.all([hears(a), hears(b)]);
+  check('voice: when the host is gone, the others go on talking', Math.min(...two) > 0.02, two.map((v) => v.toFixed(3)).join());
   await a.evaluate(() => duo().room.leave());
   check('voice: when the room ends, the microphone closes', await a.evaluate((v) => !v.live && window.track.readyState === 'ended', mic));
   check('voice: no errors', !errors.length, errors.join(' | '));
