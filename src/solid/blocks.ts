@@ -26,15 +26,11 @@ export class Blocks {
   /** `lit` ones take light and shade, the others glow. `opacity` is for all of them. With `fading`, each has a `fade` of its own as well. `round` ones are balls. */
   constructor(private stage: Stage, private most: number, lit = true, opacity = 1, { fading = false, round = false } = {}) {
     const through = opacity < 1 || fading, o = { transparent: through, opacity, depthWrite: !through };
-    const g = round ? new THREE.SphereGeometry(0.5, 12, 8) : new THREE.BoxGeometry(1, 1, 1), mat = lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
+    const g = round ? new THREE.SphereGeometry(0.5, 12, 8) : new THREE.BoxGeometry(1, 1, 1);
+    const mat = fading ? stage.painter.fading(o, lit) : lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
     if (fading) {
       this.fades = new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('fade', this.fades);
-      mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vFade;');
-      };
-      mat.customProgramCacheKey = () => 'fading blocks';
     }
     this.mesh = new THREE.InstancedMesh(g, mat, most);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

@@ -15,6 +15,7 @@
 ```ts
 import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
 import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
+import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
 import { Room, Match } from '@syndroo/engine/lan';     // 局域网联机，单独引入，单机游戏不会带上它
 ```
 
@@ -34,7 +35,8 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - 改完推送后，游戏再换到新的提交号，换之前不受影响，随时能退回去。
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
-- `test/hop.mjs`、`test/docs.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
