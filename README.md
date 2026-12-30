@@ -6,7 +6,7 @@
 
 ## 在游戏里用
 
-`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号：
+`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.1.0`：
 
 ```json
 "dependencies": { "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }
@@ -53,6 +53,15 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
   - `main` 是正式版，由 Worker `syndroo` 发布到 https://syndroo.com ，部署命令 `bunx wrangler deploy`。
   - `develop` 是试用版，由 Worker `syndroo-staging` 发布到 https://staging.syndroo.com ，要登录才能看，部署命令 `bunx wrangler deploy --env staging`。
   - 改动先合并到 `develop` 看效果，再从 `develop` 合并到 `main`。
+
+## 发版
+
+每次发版都带一个 GitHub Release，由 `.github/workflows/release.yml` 自动建：
+
+1. 在 `develop` 上把 `package.json` 的版本号改成新的，写好 `releases/<版本号>.md`，中文和英文都写，它就是 Release 页的内容。
+2. 从 `develop` 合并到 `main`。网站自动更新，同时建好标签 `v<版本号>` 和 Release。
+
+版本号没变时不建新的 Release。这里不发布 npm 包。
 
 ## 局域网联机
 
