@@ -1,9 +1,11 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  // The docs at https://syndroo.com. The domain itself is set in the Cloudflare dashboard.
+  // The docs. The branch main goes to the Worker syndroo, https://syndroo.com, and the branch develop
+  // to the Worker syndroo-staging. Domains and branches are set in the Cloudflare dashboard.
   "name": "syndroo",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "build": { "command": "bun run docs" },
-  "assets": { "directory": "docs/out", "not_found_handling": "404-page" }
+  "assets": { "directory": "docs/out", "not_found_handling": "404-page" },
+  "env": { "staging": { "name": "syndroo-staging" } }
 }
