@@ -12,6 +12,7 @@ export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
 export { Clips } from './clips';
 export { Stereo } from './stereo';
+export type { Heard } from './stereo';
 export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
