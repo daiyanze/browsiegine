@@ -22,11 +22,12 @@ export class Sea {
   private water: THREE.Mesh;
   private sky: THREE.Mesh;
   private time = { value: 0 };
+  private still = { value: 0 };
 
   constructor(private stage: Stage, look: SeaLook) {
     // Colours as they are on the screen: these shaders mix them themselves.
     const c = (s: string): THREE.Color => new THREE.Color(s).convertLinearToSRGB(), sun = new THREE.Vector3(...look.sun).normalize(), far = look.haze[1] * 1.02;
-    const u = { time: this.time, sun: { value: sun }, deep: { value: c(look.deep) }, shallow: { value: c(look.shallow) }, mirror: { value: c(look.mirror) }, high: { value: c(look.high) }, low: { value: c(look.low) }, haze: { value: new THREE.Vector2(...look.haze) }, rough: { value: look.rough ?? 1 } };
+    const u = { time: this.time, still: this.still, sun: { value: sun }, deep: { value: c(look.deep) }, shallow: { value: c(look.shallow) }, mirror: { value: c(look.mirror) }, high: { value: c(look.high) }, low: { value: c(look.low) }, haze: { value: new THREE.Vector2(...look.haze) }, rough: { value: look.rough ?? 1 } };
     // Its middle is a little aside: a corner straight below a level eye has no depth, and then nothing of the water is drawn.
     // Ring by ring, small ones near by: in a triangle of thousands of units graphics cards place a wave a little differently in every picture.
     const rings = new THREE.RingGeometry(0, far, 48, 12), at = rings.attributes.position;
@@ -35,26 +36,26 @@ export class Sea {
     this.water = new THREE.Mesh(rings, new THREE.ShaderMaterial({
       uniforms: u, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8,
       vertexShader: 'varying vec3 w; void main() { vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec3 w; uniform vec3 sun, deep, shallow, mirror, low; uniform vec2 haze; uniform float time, rough;
+      fragmentShader: `varying vec3 w; uniform vec3 sun, deep, shallow, mirror, low; uniform vec2 haze; uniform float time, rough, still;
         float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
         float wave(vec2 p, float d) {
           float a = 0.0, k = 0.55; mat2 m = mat2(0.8, 0.6, -0.6, 0.8); p *= 0.16;
           // Far away the small waves are finer than a pixel and would only flicker.
-          for (int i = 0; i < 5; i++) { float s = 1.0 - smoothstep(0.5, 1.0, d * 0.0011 * float(i + 1)); a += k * mix(0.5, 1.0 - abs(2.0 * noise(p + time * (0.10 + 0.05 * float(i))) - 1.0), s); p = m * p * 1.95 + 3.7; k *= 0.5; }
+          for (int i = 0; i < 5; i++) { float s = 1.0 - smoothstep(0.5, 1.0, d * 0.0011 * float(i + 1)); a += k * mix(0.5, 1.0 - abs(2.0 * noise(p + time * (0.10 + 0.05 * float(i)) * (1.0 - 0.5 * still)) - 1.0), s * (i > 2 ? 1.0 - still : 1.0)); p = m * p * 1.95 + 3.7; k *= 0.5; }
           return a;
         }
         void main() {
           vec3 v = cameraPosition - w; float d = length(v); v /= d;
           // Through a spyglass a far place is near: what counts is how much of the water one pixel shows.
-          float e = max(0.15, length(fwidth(w.xz)) * 0.7), far = e * 220.0;
+          float e = max(mix(0.15, 0.7, still), length(fwidth(w.xz)) * 0.7), far = e * 220.0;
           float a = wave(w.xz, far), x = wave(w.xz + vec2(e, 0.0), far), z = wave(w.xz + vec2(0.0, e), far), h = 1.25 * rough / (1.0 + far * 0.012);
           vec3 n = normalize(vec3((a - x) / e * h, 1.0, (a - z) / e * h));
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           // From afar a glint is finer than a pixel and would come and go: there it is wide and weak.
           float dim = smoothstep(25.0, 70.0, far);
           vec3 c = mix(mix(deep, shallow, smoothstep(0.45, 1.05, a)), mirror, clamp(f * 0.75 + 0.05, 0.0, 1.0));
-          c += vec3(1.0, 0.93, 0.78) * pow(max(dot(n, normalize(v + sun)), 0.0), mix(220.0, 60.0, dim)) * mix(0.8, 0.22, dim) + smoothstep(0.98, 1.1, a) * 0.3 / (1.0 + far * 0.01);
+          c += vec3(1.0, 0.93, 0.78) * pow(max(dot(n, normalize(v + sun)), 0.0), mix(220.0, 60.0, dim)) * mix(0.8, 0.22, dim) * (1.0 - still) + smoothstep(0.98, 1.1, a) * (1.0 - still) * 0.3 / (1.0 + far * 0.01);
           gl_FragColor = vec4(mix(c, low, smoothstep(haze.x, haze.y, d)), 1.0);
         }`,
     }));
@@ -77,6 +78,11 @@ export class Sea {
     this.sky.frustumCulled = this.water.frustumCulled = false;
     stage.scene.add(this.sky, this.water);
   }
+  /**
+   * How calm the water is, 0 to 1. For a camera high above that travels fast: then it has only its large, slow waves,
+   * and no glints or crests that would come and go as it passes over them.
+   */
+  calm(much: number): void { this.still.value = much; }
   /** Call for every picture, after the camera has been placed, with the seconds since the last one. */
   flow(dt: number): void {
     this.time.value = (this.time.value + dt) % 3600;

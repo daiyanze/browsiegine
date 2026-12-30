@@ -15,7 +15,7 @@ const red = new Copies(stage, null, 3), r = '#ff0000', b = '#00ff00';
 // Red, with a green nose ahead.
 red.box(-1, 0, -1, 2, 2, 2, r, r, r, r, r); red.box(-0.4, 0.6, -5, 0.8, 0.8, 4, b, b, b, b, b); red.weld();
 const read = () => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, 400, 300); return (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3); };
-globalThis.stage = stage;
+globalThis.stage = stage; globalThis.sea = sea; globalThis.read = read;
 globalThis.shot = (x, z, put) => { stage.look({ x, y: 3, z, yaw: 0, pitch: 0, fov: 60 }); stage.follow(x, z); sea.flow(0.03); red.begin(); put?.(red); red.end(); stage.render(); const at = read(); return { at, spot: (...p) => stage.spot(...p) }; };
 `;
 const bundle = await build({ stdin: { contents: page, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false });
@@ -46,6 +46,18 @@ check('a tint darkens one of them', put.tint);
 check('in a frame places turn along', put.frame);
 check('nothing is left from the last picture', put.gone);
 check('more than there is room for are left out', put.full);
+// From high above, towards the sun and moving fast: how many spots of water suddenly light up or go dark.
+const [rough, calm] = await tab.evaluate(() => [0, 1].map((much) => {
+  sea.calm(much); let sum = 0, last = null;
+  for (let i = 0; i < 6; i++) {
+    stage.look({ x: i * 1.3, y: 40, z: 0, yaw: -2.24, pitch: -0.75, fov: 50 }); sea.flow(1 / 30); stage.render(); const at = globalThis.read(), now = [];
+    for (let x = -42; x <= -22; x += 1) for (let z = 16; z <= 38; z += 1) { const [a, b] = stage.spot(x, 0, z); now.push(at(Math.round(a), Math.round(b))[1]); }
+    if (last) now.forEach((v, n) => { sum += +(Math.abs(v - last[n]) > 24); }); last = now;
+  }
+  return sum;
+}));
+await tab.evaluate(() => sea.calm(0));
+check('calm water does not glitter', rough > 20 && calm < rough / 10, `${calm} / ${rough}`);
 const eased = await tab.evaluate(() => { const gl = document.querySelector('canvas').getContext('webgl2'), mid = () => { const p = new Uint8Array(4); gl.readPixels(gl.drawingBufferWidth >> 1, 9, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p]; }; shot(0, 0); let n = 0; while (!stage.ease(40) && ++n < 400); return { n, wide: gl.drawingBufferWidth, now: mid() }; });
 check('less sharp, the picture is still there at once', eased.wide < 400 && eased.now[2] > 60 && eased.now[3] === 255, JSON.stringify(eased));
 check('no errors', !wrong.length, wrong.join(' '));

@@ -111,6 +111,8 @@ tree.end();
 stage.render();
 ```
 
+From a high camera that moves fast, small waves and glints seem to flicker. `sea.calm(1)` leaves only the large, slow waves; `sea.calm(0)` brings the rest back, and values in between work too.
+
 The water is at a height of 0 and only a picture of waves, so what floats has to rock by itself.
 
 ## Keeping it fast
