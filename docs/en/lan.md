@@ -4,7 +4,7 @@ One device is the host, and the others on the same Wi-Fi connect straight to it.
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
-The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby and touch.
+The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby, voice and touch.
 
 ## Opening and joining a room
 
@@ -41,7 +41,7 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 ## Playing the same round
 
-The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it about a tenth of a second late.
+The rules run on the host alone. Guests send what they do in every step, get the state after every step and draw it at once. When the network itself takes no time, only the wait for the next frame is left: about 8 milliseconds on average at 60 frames, and half of that at 120.
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -67,12 +67,88 @@ const frame = (dt: number) => {
 - **Do write `check`.** Guests can send anything. Let through what the rules can take and return `null` for the rest.
 - When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
 - Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
+- Until the next state is there, numbers in `glide` and `turn` go on as fast as before, for 4 steps at most, and then glide to where they should be. After a sudden turn that may show as a slight bounce.
+- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later.
 - The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.
 - For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
 
+### The own player moves at once
+
+By default guests see themselves move only when the host has answered. With `own`, for games of action, the own player moves at once and glides to where the host has it when the answer is there. Billiards or cards do not need it, and without it all stays as it was.
+
+<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+```ts
+// One step of one player. The rules of the host and the guess of a guest are the same function.
+function walk(p: Player, a: Act) {
+  p.vx = (p.vx + a.x) * 0.9;
+  p.x += p.vx;
+}
+
+const rules: Rules<State, Act> = {
+  read: () => readKeys(),
+  step: (inputs) => { for (const p of sim.s.players) walk(p, inputs[p.id] ?? { x: 0 }); },
+  save: () => sim.s,
+  glide: ['x'],
+  own: {
+    of: (s, me) => s.players.find((p) => p.id === me),   // which one in the state is me
+    move: walk,                                          // gets the newest state as well, for walls
+  },
+};
+```
+
+- `move` may only change that one object, and it runs several times for the same input. Keep sounds and chance out of it.
+- All that it needs has to be in the state, such as speed or the time until the next dash. Otherwise it goes wrong, and the player is gently pulled back.
+- Only the own player goes ahead. Points, hits, things picked up and `told` still wait for the host.
+- After about half a second without an answer from the host, the own player waits, too.
+
 When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over.
+
+## Talking
+
+People in one room can talk. Every device makes a `Voice`, and the sound goes straight from one to the other without a server. Games that make none do not carry the code.
+
+<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
+```ts
+import { MicError, Voice } from '@syndroo/engine/lan';
+
+const voice = new Voice(room, 'all');        // in the channel all, hearing the others at once
+
+button.onclick = async () => {
+  try { await voice.open(); }                // the browser asks the player, so call it from a press
+  catch (e) { if (e instanceof MicError) show(e.why); }
+};
+voice.on('change', () => {                   // somebody talks, mutes, changes channel, comes or goes
+  show(voice.speakers.filter((s) => s.talking).map((s) => s.id).join());
+});
+```
+
+| Of a voice | What it does |
+|---|---|
+| `channel` | Where this player is. Set another name to go there, or `''` for nowhere. Only those in the same channel hear each other |
+| `muted`, `gain` | Mutes the microphone; how loud the own voice is sent, from 0 to 2, where 1 is as it is |
+| `deaf`, `volume` | Hears nobody; how loud all the others are together, from 0 to 2 |
+| `adjust(id, { volume, muted })` | One player alone, only on this device. That player does not learn of it |
+| `speakers`, `talking` | The channel of each of the others, whether the microphone is on and whether they are talking; whether this player is |
+| `mics()`, `open(id)` | Lists the microphones; changes to one of them |
+| `shut`, `close` | Closes the microphone but goes on listening; leaves the talk. Leaving the room does that by itself |
+
+- **Push to talk**: begin with `muted = true`, set it to `false` when the key goes down and back when it comes up.
+- **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
+- Echo cancellation, noise suppression and automatic gain are on. They are those of the browser.
+- Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do.
+- The microphone needs a page opened over https, or `localhost`. A game in an `iframe` needs `allow="microphone"` on it.
+- While the microphone is open, an iPhone may turn down the other sounds of the game.
+
+`why` of a `MicError` tells why the microphone stays closed. That player can still listen and play.
+
+| `why` | Meaning |
+|---|---|
+| `denied` | The player, the browser or the system does not allow it |
+| `none` | There is no microphone |
+| `busy` | There is one, but it cannot be used now. Another program may have it |
+| `unsupported` | The browser cannot do it, or the page was not opened over https |
 
 ## Finding each other
 
@@ -102,4 +178,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-The automatic tests only run in Chrome. Safari, real phones and real Wi-Fi have not been tried yet.
+The automatic tests only run in Chrome. Safari, real phones, real Wi-Fi and real microphones have not been tried yet.

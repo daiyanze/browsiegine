@@ -1,32 +1,33 @@
 import { Loop } from '@syndroo/engine';
 import { LanError, Match, meetTabs, Room } from '@syndroo/engine/lan';
 
-interface State { players: { id: number; x: number; y: number }[] }
+interface Player { id: number; x: number; y: number }
+interface State { players: Player[] }
 type Goal = { x: number; y: number } | null;
 
 // The host and a guest in one page. They really connect; in a game each has a device of its own.
 const about = { game: 'demo', version: 1, seats: 2, meet: meetTabs() };
 
+function walk(p: Player, to: Goal) {
+  if (!to) return;
+  const d = Math.hypot(to.x - p.x, to.y - p.y), k = Math.min(1, 0.012 / (d || 1));
+  p.x += (to.x - p.x) * k;
+  p.y += (to.y - p.y) * k;
+}
+
 function player(room: Room, canvas: HTMLCanvasElement) {
   let goal: Goal = null;
   canvas.onpointerdown = canvas.onpointermove = (e) => { if (e.type === 'pointerdown' || e.buttons) goal = { x: e.offsetX / canvas.clientWidth, y: e.offsetY / canvas.clientHeight }; };
 
-  // Only the host's state ever moves. The guest gets to see it.
+  // The host's state is what counts. The guest gets to see it, and only its own player goes ahead of it.
   const state: State = { players: room.seats.map((s, i) => ({ id: s.id, x: 0.3 + i * 0.4, y: 0.5 })) };
   const match = new Match<State, Goal>(room, {
     read: () => goal,
-    step: (inputs) => {
-      for (const p of state.players) {
-        const to = inputs[p.id];
-        if (!to) continue;
-        const d = Math.hypot(to.x - p.x, to.y - p.y), k = Math.min(1, 0.012 / (d || 1));
-        p.x += (to.x - p.x) * k;
-        p.y += (to.y - p.y) * k;
-      }
-    },
+    step: (inputs) => { for (const p of state.players) walk(p, inputs[p.id]); },
     save: () => state,
     check: (to) => (to && to.x >= 0 && to.x <= 1 && to.y >= 0 && to.y <= 1 ? { x: to.x, y: to.y } : null),
     glide: ['x', 'y'],
+    own: { of: (s, me) => s.players.find((p) => p.id === me), move: walk },
   });
 
   const g = canvas.getContext('2d')!;

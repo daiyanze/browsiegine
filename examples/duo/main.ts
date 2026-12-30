@@ -1,7 +1,7 @@
 // A small game for up to four on one Wi-Fi: who gets ten stars first. It shows all that a game has to
 // do for that: open or join a room, wait for the others, and hand its rules to a match.
 import { Bits, fillWindow, Keys, Loop, star, Synth, Thumbs } from '../../src';
-import { LanError, Match, meet, meetTabs, qr, Room, type Why } from '../../src/lan';
+import { LanError, Match, meet, meetTabs, MicError, type NoMic, qr, Room, Voice, type Why } from '../../src/lan';
 import { type Act, type Event, GOAL, H, Sim, type State, W } from './rules';
 
 const zh = navigator.language.startsWith('zh');
@@ -19,6 +19,12 @@ const WHY: Record<Why, string> = {
   hostblocked: T('房主的浏览器不允许访问本地网络，请房主在地址栏左边的网站设置里打开。', 'The host\'s browser may not reach the local network. The host can allow it in the site settings beside the address.'),
   unreachable: T('连不到对方。请确认连的是同一个 Wi-Fi，没有开 VPN。公共 Wi-Fi 常常不让设备互相连接。', 'Cannot reach the other device. Be on the same Wi-Fi without a VPN. Public Wi-Fi often keeps devices apart.'),
 };
+const NOMIC: Record<NoMic, string> = {
+  denied: T('浏览器不允许用麦克风，请在地址栏左边的网站设置里打开。你仍然能听到别人。', 'The browser may not use the microphone. Allow it in the site settings beside the address. You can still hear the others.'),
+  none: T('没有找到麦克风。你仍然能听到别人。', 'There is no microphone. You can still hear the others.'),
+  busy: T('麦克风现在用不了，可能被别的程序占用了。', 'The microphone cannot be used now. Another program may have it.'),
+  unsupported: T('要用 https 打开网页才能用麦克风。', 'The microphone needs a page opened over https.'),
+};
 const COLORS = ['#ff6b57', '#3aa0ff', '#37b679', '#b678ff'];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 document.documentElement.lang = zh ? 'zh-CN' : 'en';
@@ -33,6 +39,7 @@ const say = (text: string) => { $('note').textContent = text; };
 const trouble = (e: unknown) => { say(e instanceof LanError ? WHY[e.why] || e.message : String(e)); };
 
 let room: Room | null = null;
+let voice: Voice | null = null;
 let match: Match<State, Act> | null = null;
 let sim: Sim | null = null;
 let round = 0;
@@ -53,6 +60,7 @@ function enter(r: Room): void {
   r.on('ended', (how) => { quit(); say(how === 'left' ? T('房主离开了，这一局结束。', 'The host left. The round is over.') : T('和房主的连接断了。', 'The connection to the host broke.')); });
   r.on('missed', (why) => say(why === 'blocked' ? WHY.blocked : T('有人想进来，但没连上。', 'Somebody tried to come in but could not connect.')));
   r.on('door', (open) => say(open ? '' : T('配对服务断开了，正在重连。已经进来的人不受影响。', 'Lost the meeting service, trying again. Whoever is in stays in.')));
+  talk(r);
   $('code').textContent = r.code;
   $('begin').hidden = !r.host;
   $('wait').hidden = r.host;
@@ -76,7 +84,73 @@ $('join').onsubmit = (e) => { e.preventDefault(); sound.wake(); void busy(() => 
 $('begin').onclick = () => { round++; room!.say({ begin: round }); begin(round); };
 for (const id of ['leave', 'out']) $(id).onclick = () => { room?.leave(); quit(); };
 $('again').onclick = () => { match?.end(); match = null; round++; room!.say({ begin: round }); begin(round); };
-function quit(): void { match?.end(); match = null; sim = null; room = null; loop.stop(); say(''); show('start'); }
+function quit(): void { match?.end(); match = null; sim = null; room = null; voice = null; $('talk').hidden = $('panel').hidden = true; $('talkers').textContent = ''; loop.stop(); say(''); show('start'); }
+
+// ---- talking ----
+/** From the first moment everybody hears the others. The microphone stays closed until its button is pressed. */
+function talk(r: Room): void {
+  const v = (voice = new Voice(r, $<HTMLSelectElement>('channel').value));
+  v.volume = +$<HTMLInputElement>('loud').value;
+  v.gain = +$<HTMLInputElement>('gain').value;
+  // `quit` may already have cleared the room when the last word comes.
+  v.on('change', () => { if (voice === v) heard(v); });
+  $('talk').hidden = false;
+  $('voices').replaceChildren();
+  heard(v);
+}
+function heard(v: Voice): void {
+  $('mic').textContent = !v.live ? T('打开麦克风', 'Open the microphone') : v.muted ? T('取消静音', 'Unmute') : T('静音', 'Mute');
+  $('mic').setAttribute('aria-pressed', String(v.live && !v.muted));
+  $('deaf').textContent = v.deaf ? T('恢复收听', 'Hear them again') : T('不听别人', 'Hear nobody');
+  $('deaf').setAttribute('aria-pressed', String(v.deaf));
+  $('talk').classList.toggle('on', v.talking);
+  $('talkers').textContent = v.speakers.filter((s) => s.talking).map((s) => nameOf(s.id)).join(T('、', ', '));
+  const rows = $('voices');
+  for (const el of [...rows.children] as HTMLElement[]) if (!v.speakers.some((s) => `${s.id}` === el.dataset.id)) el.remove();
+  for (const s of v.speakers) {
+    let row = rows.querySelector<HTMLElement>(`[data-id="${s.id}"]`);
+    if (!row) {
+      row = document.createElement('div');
+      row.dataset.id = `${s.id}`;
+      row.style.setProperty('--c', color(s.id));
+      const name = document.createElement('span'), loud = document.createElement('input'), mute = document.createElement('button');
+      Object.assign(loud, { type: 'range', min: '0', max: '2', step: '0.05', value: '1' });
+      loud.setAttribute('aria-label', T(`${nameOf(s.id)}的音量`, `Volume of ${nameOf(s.id)}`));
+      loud.oninput = () => v.adjust(s.id, { volume: +loud.value });
+      mute.className = 'plain';
+      mute.onclick = () => v.adjust(s.id, { muted: !v.speakers.find((x) => x.id === s.id)?.muted });
+      row.append(name, loud, mute);
+      rows.append(row);
+    }
+    row.classList.toggle('on', s.talking);
+    row.children[0].textContent = nameOf(s.id) + (s.channel !== v.channel ? T(`（频道 ${s.channel}）`, ` (channel ${s.channel})`) : !s.linked ? T('（连接中）', ' (connecting)') : s.mic ? '' : T('（麦克风关着）', ' (microphone off)'));
+    row.children[2].textContent = s.muted ? T('恢复', 'Unmute') : T('屏蔽', 'Mute');
+  }
+}
+async function openMic(id?: string): Promise<void> {
+  const v = voice;
+  if (!v) return;
+  try {
+    await v.open(id);
+    say('');
+    const all = await v.mics();
+    $('mics').replaceChildren(...all.map((m, i) => new Option(m.name || T(`麦克风 ${i + 1}`, `Microphone ${i + 1}`), m.id, false, m.id === id)));
+    $('which').hidden = all.length < 2;
+  } catch (e) { say(e instanceof MicError ? NOMIC[e.why] : String(e)); }
+}
+$('talk').onclick = () => { $('panel').hidden = !$('panel').hidden; $('talk').setAttribute('aria-expanded', String(!$('panel').hidden)); };
+$('mic').onclick = () => { if (!voice) return; if (voice.live) voice.muted = !voice.muted; else { voice.muted = false; void openMic(); } };
+$('deaf').onclick = () => { if (voice) voice.deaf = !voice.deaf; };
+$('mics').onchange = () => void openMic($<HTMLSelectElement>('mics').value);
+$('channel').onchange = () => { if (voice) voice.channel = $<HTMLSelectElement>('channel').value; };
+$('loud').oninput = () => { if (voice) voice.volume = +$<HTMLInputElement>('loud').value; };
+$('gain').oninput = () => { if (voice) voice.gain = +$<HTMLInputElement>('gain').value; };
+// Held down, V lets a muted player talk.
+let held = false;
+addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat && voice?.live && voice.muted) { held = true; voice.muted = false; } });
+const letGo = () => { if (held && voice) voice.muted = true; held = false; };
+addEventListener('keyup', (e) => { if (e.code === 'KeyV') letGo(); });
+addEventListener('blur', letGo);
 
 // ---- the round ----
 const sound = new Synth({ star: [['triangle', 660, 990, 0.12, 0.2]], dash: [['hiss', 900, 300, 0.12, 0.12]], won: [['triangle', 523, 523, 0.14, 0.2], ['triangle', 784, 784, 0.3, 0.2]] });
@@ -112,6 +186,7 @@ function begin(n: number): void {
     hold: (a) => ({ ...a, dash: false }),
     glide: ['x', 'y'],
     leap: 200,
+    own: Sim.own,
   }, n);
   show('play');
   loop.start();
@@ -150,4 +225,4 @@ const given = location.hash.slice(1);
 show('start');
 if (given) { $<HTMLInputElement>('typed').value = given; $('typed').focus(); }
 // For the test, which plays by what is on the screen.
-Object.assign(window, { duo: () => ({ me: room?.me, state: match?.state() }) });
+Object.assign(window, { duo: () => ({ me: room?.me, state: match?.state(), voice: () => voice }) });

@@ -25,7 +25,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 有墙的格子地面、寻路、视线 | [Grid](grid.md) |
 | 3D 世界 | [Stage 和它的伙伴](solid.md) |
 | 把网页变成地图 | [PageMap、PageFx](page.md) |
-| 同一个 Wi-Fi 下几个人一起玩 | [Room、Match](lan.md) |
+| 同一个 Wi-Fi 下几个人一起玩 | [Room、Match、Voice](lan.md) |
 
 ## 它没有什么
 
