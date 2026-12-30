@@ -56,6 +56,15 @@ mkdirSync('test/out', { recursive: true });
   check('without WebGPU one is told, and the same canvas still takes WebGL', [none, refused].every(([said, api]) => /no WebGPU/.test(said) && api === 'webgl'), JSON.stringify([none, refused]));
   await browser.close();
 }
+{
+  const { browser, page } = await open([]);
+  const cold = await page.evaluate(() => window.order(false)); await page.reload(); await page.waitForFunction(() => window.shoot);
+  const warm = await page.evaluate(() => window.order(true));
+  // Once the canvas is begun nothing may come in between, or a large screen takes twice as long.
+  check('pictures and shadows are done before the canvas is begun', JSON.stringify(warm.told) === JSON.stringify(['picture', 'clear shadow', 'draw shadow', 'clear', 'draw']), JSON.stringify(warm.told));
+  check('after warm() nothing is left to prepare when hidden things show', cold.late > 0 && warm.late === 0, `${cold.late} without, ${warm.late} with it`);
+  await browser.close();
+}
 server.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

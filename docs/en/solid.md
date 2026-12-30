@@ -117,4 +117,5 @@ A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
 - Only `Shapes` throw shadows, and these are worked out only when they change. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
 - Put your pictures on the same `Atlas` where you can.
+- Call `stage.warm()` once when everything is on the stage and the player still waits. It draws all of it once, hidden things too, so that nothing stutters when it first shows in the middle of the game.
 - When a level ends, call `dispose` on what you no longer need.

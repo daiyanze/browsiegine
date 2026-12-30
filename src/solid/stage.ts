@@ -140,6 +140,28 @@ export class Stage {
   }
 
   render(): void { this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  /**
+   * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
+   * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
+   * is on the stage and the player still waits.
+   */
+  warm(): void {
+    const back: (() => void)[] = [];
+    for (const all of [this.scene, this.hands]) all.traverse((o) => {
+      const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;
+      back.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; if (count !== null) crowd.count = count; });
+      // What has no shape yet can not be drawn.
+      o.visible = !(o as THREE.Mesh).isMesh || !!(o as THREE.Mesh).geometry.attributes.position;
+      o.frustumCulled = false;
+      if (count === 0) crowd.count = 1;
+    });
+    // With haze and without it are two different things to prepare, and a game that has two views often has both.
+    const { fog } = this.scene;
+    for (const f of [fog ? null : new THREE.Fog('#fff'), fog]) { this.scene.fog = f; this.painter.render(this.scene, this.camera, [this.hands, this.handCam]); }
+    for (const f of back) f();
+    // Nobody is to see that one.
+    this.render();
+  }
   /** What the last picture cost. */
   get cost(): { calls: number; triangles: number } { return this.painter.cost(); }
   /** Brings a picture to the graphics card now and not in the middle of the game. */
