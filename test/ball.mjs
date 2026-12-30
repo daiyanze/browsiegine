@@ -1,4 +1,4 @@
-// The ball and the raised view of the engine, without a browser: node test/ball.mjs
+// The ball and the raised view of the engine, without a browser: bun test/ball.mjs
 import { build } from 'esbuild';
 
 const { outputFiles } = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });

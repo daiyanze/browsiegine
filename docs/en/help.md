@@ -31,9 +31,9 @@ Yes. The engine has the MIT licence, so keep the notice in `LICENSE`. The 3D par
 ```bash
 git clone https://github.com/daiyanze/syndroo.git
 cd syndroo
-npm install
-npm test
-npm run docs     # makes these docs, in docs/out
+bun install
+bun run test
+bun run docs     # makes these docs, in docs/out
 ```
 
 To try a change in your game, run `npm link ../syndroo` in the folder of the game, and `npm install` to go back afterwards.
@@ -43,4 +43,4 @@ Before you send a change:
 - `src/` imports nothing from outside and mentions no particular game. Only `src/solid/` may import three.js.
 - Something goes in when at least two games really need it. Each file does one thing. `src/lan/` is the exception: it is there for everybody who wants to play together.
 - If something behaves differently than before, say so in your description.
-- The docs are in `docs/zh` and `docs/en`, their examples in `docs/demos`. `npm test` checks that the code in the docs passes the type check and that the examples run.
+- The docs are in `docs/zh` and `docs/en`, their examples in `docs/demos`. `bun run test` checks that the code in the docs passes the type check and that the examples run.

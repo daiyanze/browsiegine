@@ -16,10 +16,10 @@
   ],
   "scripts": {
     "check": "tsc",
-    "hop": "node examples/hop/build.mjs",
-    "duo": "node examples/duo/build.mjs",
-    "docs": "node docs/build.mjs",
-    "test": "node test/make-fixtures.mjs && tsc && node test/engine.mjs && node test/ball.mjs && node examples/hop/build.mjs && node test/hop.mjs && node docs/build.mjs && node test/docs.mjs && node test/pad.mjs && node examples/duo/build.mjs && node test/lan.mjs"
+    "hop": "bun examples/hop/build.mjs",
+    "duo": "bun examples/duo/build.mjs",
+    "docs": "bun docs/build.mjs",
+    "test": "bun test/make-fixtures.mjs && tsc && bun test/engine.mjs && bun test/ball.mjs && bun examples/hop/build.mjs && bun test/hop.mjs && bun docs/build.mjs && bun test/docs.mjs && bun test/pad.mjs && bun examples/duo/build.mjs && bun test/lan.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",
