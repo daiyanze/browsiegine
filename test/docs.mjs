@@ -102,7 +102,9 @@ await page.setViewportSize({ width: 1200, height: 800 });
   await page.click('#dark');
   const back = await ground();
   await page.emulateMedia({ colorScheme: 'dark' });
-  check('pressed back, it follows the system again', back === light && await ground() === dark && await page.getAttribute('#dark', 'aria-pressed') === 'true');
+  // The page hears of the change with its next frame.
+  const told = await page.waitForSelector('#dark[aria-pressed=true]', { timeout: 3000 }).then(() => true, () => false);
+  check('pressed back, it follows the system again', back === light && await ground() === dark && told, [back, light, await ground(), dark, told].join(' '));
 }
 await browser.close();
 server.close();

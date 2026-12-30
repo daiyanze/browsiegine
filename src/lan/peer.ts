@@ -9,11 +9,23 @@ export function isLocal(address: string): boolean {
   return a === '::1' || /^f[cd][0-9a-f]{2}:/.test(a) || /^fe[89ab][0-9a-f]:/.test(a);
 }
 /** Whether a line that offers an address stays: found on the device itself, and local. */
-const stays = (line: string): boolean => {
+export const stays = (line: string): boolean => {
   const p = line.replace(/^a=/, '').split(' ');
   return p[7] === 'host' && isLocal(p[4] ?? '');
 };
-const strip = (sdp: string): string => sdp.split('\r\n').filter((l) => !l.startsWith('a=candidate:') || stays(l)).join('\r\n');
+export const strip = (sdp: string): string => sdp.split('\r\n').filter((l) => !l.startsWith('a=candidate:') || stays(l)).join('\r\n');
+
+/** Looks once more at the way that was found. Browsers leave the address out where they hide it. */
+export async function near(pc: RTCPeerConnection): Promise<boolean> {
+  const all = new Map<string, Record<string, unknown>>();
+  (await pc.getStats()).forEach((s) => all.set(s.id, s));
+  for (const s of all.values()) if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) {
+    const to = all.get(String(s.remoteCandidateId));
+    const address = to?.address ?? to?.ip;
+    if (typeof address === 'string' && address && !isLocal(address)) return false;
+  }
+  return true;
+}
 
 export type Signal = { sdp?: { type: RTCSdpType; sdp: string }; ice?: RTCIceCandidateInit };
 
@@ -78,20 +90,9 @@ export class Peer {
     const open = (c: RTCDataChannel) => new Promise<void>((yes) => { if (c.readyState === 'open') yes(); else c.onopen = () => yes(); });
     try {
       await Promise.race([Promise.all([open(this.sure), open(this.quick)]), failed]);
-      if (!(await this.near())) throw new LanError('unreachable');
+      if (!(await near(this.pc))) throw new LanError('unreachable');
     } catch (e) { this.close(); throw e; }
     finally { clearTimeout(timer); void ask.then((p) => { if (p) p.onchange = null; }); }
-  }
-  /** Looks once more at the way that was found. Browsers leave the address out where they hide it. */
-  private async near(): Promise<boolean> {
-    const all = new Map<string, Record<string, unknown>>();
-    (await this.pc.getStats()).forEach((s) => all.set(s.id, s));
-    for (const s of all.values()) if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) {
-      const to = all.get(String(s.remoteCandidateId));
-      const address = to?.address ?? to?.ip;
-      if (typeof address === 'string' && address && !isLocal(address)) return false;
-    }
-    return true;
   }
 
   async offer(): Promise<void> {

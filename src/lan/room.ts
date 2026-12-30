@@ -56,6 +56,7 @@ export class Room {
   private listeners: { [K in keyof Events]: Set<Events[K]> } = { seats: new Set(), said: new Set(), ended: new Set(), door: new Set(), missed: new Set() };
   private notes: ((from: number, note: Note | ArrayBuffer) => void) | null = null;
   private early: [number, Note | ArrayBuffer][] = [];
+  private calls: { heard(from: number, data: any): void; over(): void } | null = null;
 
   private constructor(private about: About, host: boolean) {
     this.host = host;
@@ -172,7 +173,7 @@ export class Room {
       this.all = [...this.all, g.seat].sort((a, b) => a.id - b.id);
       this.send(g.seat.id, { k: 'hello', you: g.seat.id, seats: this.all });
       this.tellSeats();
-    } else if (m.k === 'say') { m.from = g.seat.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || m.k === 'call') { m.from = g.seat.id; this.pass(m, fast); }
     else if (m.k === 'pong') { g.seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (g.seat.away !== !!m.on) { g.seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g);
@@ -181,8 +182,9 @@ export class Room {
   /** Hands on what somebody said, to whom it is for. */
   private pass(m: Note, fast: boolean): void {
     for (const g of this.guests.values()) if (g.in && g.seat.id !== m.from && (m.to === undefined || m.to === g.seat.id)) this.send(g.seat.id, m, fast);
-    if (m.from !== 0 && (m.to === undefined || m.to === 0)) this.emit('said', m.from as number, m.d);
+    if (m.from !== 0 && (m.to === undefined || m.to === 0)) this.got(m);
   }
+  private got(m: Note): void { if (m.k === 'say') this.emit('said', Number(m.from), m.d); else this.calls?.heard(Number(m.from), m.d); }
   private drop(g: Guest): void {
     if (this.guests.get(g.seat.id) !== g) return;
     this.guests.delete(g.seat.id);
@@ -220,7 +222,7 @@ export class Room {
         if (m instanceof ArrayBuffer) this.note(0, m);
         else if (m.k === 'hello') { this.me = Number(m.you); this.all = m.seats as Seat[]; yes(); }
         else if (m.k === 'seats') { this.all = m.seats as Seat[]; this.emit('seats', this.all); }
-        else if (m.k === 'say') this.emit('said', Number(m.from), m.d);
+        else if (m.k === 'say' || m.k === 'call') this.got(m);
         else if (m.k === 'ping') this.send(0, { k: 'pong' });
         else if (m.k === 'bye') this.end(m.how === 'removed' ? 'removed' : 'left');
         else this.note(0, m);
@@ -254,6 +256,14 @@ export class Room {
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
+  /** `Voice` begins to listen, or stops with null. @internal */
+  answer(calls: { heard(from: number, data: any): void; over(): void } | null): void { this.calls = calls; }
+  /** For `Voice`: to everybody else or to one seat, by way of the host. @internal */
+  call(data: unknown, to?: number): void {
+    const note: Note = { k: 'call', from: this.me, to, d: data };
+    if (this.host) this.pass(note, false); else this.send(0, note);
+  }
+
   private tick(): void {
     const now = performance.now();
     for (const g of [...this.guests.values()]) {
@@ -279,6 +289,7 @@ export class Room {
     for (const g of this.guests.values()) g.peer.close();
     this.guests.clear();
     this.up?.close();
+    this.calls?.over();
   }
 }
 

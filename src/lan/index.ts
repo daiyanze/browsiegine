@@ -7,3 +7,5 @@ export { Match } from './match';
 export type { GuestSide, HostSide, Meet, Why } from './meet';
 export { LanError, meet, meetTabs, tidy } from './meet';
 export { qr } from './qr';
+export type { NoMic, Speaker } from './voice';
+export { MicError, Voice } from './voice';
