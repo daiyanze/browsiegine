@@ -1,7 +1,7 @@
 // A small game for up to four on one Wi-Fi: who gets ten stars first. It shows all that a game has to
 // do for that: open or join a room, wait for the others, and hand its rules to a match.
 import { Bits, fillWindow, Keys, Loop, star, Synth, Thumbs } from '../../src';
-import { LanError, Match, meet, meetTabs, qr, Room, type Why } from '../../src/lan';
+import { LanError, Match, meet, meetTabs, MicError, type NoMic, qr, Room, Voice, type Why } from '../../src/lan';
 import { type Act, type Event, GOAL, H, Sim, type State, W } from './rules';
 
 const zh = navigator.language.startsWith('zh');
@@ -19,6 +19,12 @@ const WHY: Record<Why, string> = {
   hostblocked: T('房主的浏览器不允许访问本地网络，请房主在地址栏左边的网站设置里打开。', 'The host\'s browser may not reach the local network. The host can allow it in the site settings beside the address.'),
   unreachable: T('连不到对方。请确认连的是同一个 Wi-Fi，没有开 VPN。公共 Wi-Fi 常常不让设备互相连接。', 'Cannot reach the other device. Be on the same Wi-Fi without a VPN. Public Wi-Fi often keeps devices apart.'),
 };
+const NOMIC: Record<NoMic, string> = {
+  denied: T('浏览器不允许用麦克风，请在地址栏左边的网站设置里打开。你仍然能听到别人。', 'The browser may not use the microphone. Allow it in the site settings beside the address. You can still hear the others.'),
+  none: T('没有找到麦克风。你仍然能听到别人。', 'There is no microphone. You can still hear the others.'),
+  busy: T('麦克风现在用不了，可能被别的程序占用了。', 'The microphone cannot be used now. Another program may have it.'),
+  unsupported: T('要用 https 打开网页才能用麦克风。', 'The microphone needs a page opened over https.'),
+};
 const COLORS = ['#ff6b57', '#3aa0ff', '#37b679', '#b678ff'];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 document.documentElement.lang = zh ? 'zh-CN' : 'en';
@@ -26,13 +32,14 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) if (!zh) e
 
 // `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one.
 const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
-const about = { game: 'duo', version: 1, seats: 4, meet: where === 'tabs' ? meetTabs() : meet(where) };
+const about = { game: 'duo', version: 2, seats: 4, handover: true, meet: where === 'tabs' ? meetTabs() : meet(where) };
 
 const show = (name: 'start' | 'lobby' | 'play') => { document.body.dataset.at = name; };
 const say = (text: string) => { $('note').textContent = text; };
 const trouble = (e: unknown) => { say(e instanceof LanError ? WHY[e.why] || e.message : String(e)); };
 
 let room: Room | null = null;
+let voice: Voice | null = null;
 let match: Match<State, Act> | null = null;
 let sim: Sim | null = null;
 let round = 0;
@@ -44,21 +51,32 @@ function enter(r: Room): void {
   room = r;
   say('');
   const seats = () => {
-    $('seats').replaceChildren(...r.seats.map((s) => { const li = document.createElement('li'); li.style.setProperty('--c', color(s.id)); li.textContent = nameOf(s.id) + (s.id === 0 ? T('（房主）', ' (host)') : '') + (s.away ? T('，暂时离开', ', away') : ''); return li; }));
+    $('seats').replaceChildren(...r.seats.map((s) => { const li = document.createElement('li'); li.style.setProperty('--c', color(s.id)); li.textContent = nameOf(s.id) + (s.id === r.lead ? T('（房主）', ' (host)') : '') + (s.away ? T('，暂时离开', ', away') : ''); return li; }));
     $<HTMLButtonElement>('begin').disabled = r.seats.length < 2;
   };
   r.on('seats', seats);
   seats();
-  r.on('said', (from, m) => { if (from === 0 && m?.begin) begin(m.begin); });
+  r.on('said', (from, m) => { if (from === r.lead && m?.begin && !(match && m.begin === round)) begin(m.begin); });
+  r.on('host', (id) => {
+    hosts(r);
+    say(id === r.me ? T('房主不在了，现在由你当房主。', 'The host is gone. You are the host now.') : T(`${nameOf(id)}现在是房主。`, `${nameOf(id)} is the host now.`));
+    // The old one may have gone while it began a round, and not everybody has heard of it.
+    if (r.host && match) r.say({ begin: round });
+  });
   r.on('ended', (how) => { quit(); say(how === 'left' ? T('房主离开了，这一局结束。', 'The host left. The round is over.') : T('和房主的连接断了。', 'The connection to the host broke.')); });
   r.on('missed', (why) => say(why === 'blocked' ? WHY.blocked : T('有人想进来，但没连上。', 'Somebody tried to come in but could not connect.')));
-  r.on('door', (open) => say(open ? '' : T('配对服务断开了，正在重连。已经进来的人不受影响。', 'Lost the meeting service, trying again. Whoever is in stays in.')));
+  r.on('door', (open) => { hosts(r); say(open ? '' : T('配对服务断开了，正在重连。已经进来的人不受影响。', 'Lost the meeting service, trying again. Whoever is in stays in.')); });
+  talk(r);
+  hosts(r);
+  show('lobby');
+}
+/** What only the host sees in the lobby. */
+function hosts(r: Room): void {
   $('code').textContent = r.code;
   $('begin').hidden = !r.host;
   $('wait').hidden = r.host;
   $('invite').hidden = !r.host;
   if (r.host) picture(`${location.href.split('#')[0]}#${r.code}`);
-  show('lobby');
 }
 function picture(link: string): void {
   const cells = qr(link);
@@ -76,7 +94,73 @@ $('join').onsubmit = (e) => { e.preventDefault(); sound.wake(); void busy(() => 
 $('begin').onclick = () => { round++; room!.say({ begin: round }); begin(round); };
 for (const id of ['leave', 'out']) $(id).onclick = () => { room?.leave(); quit(); };
 $('again').onclick = () => { match?.end(); match = null; round++; room!.say({ begin: round }); begin(round); };
-function quit(): void { match?.end(); match = null; sim = null; room = null; loop.stop(); say(''); show('start'); }
+function quit(): void { match?.end(); match = null; sim = null; room = null; voice = null; $('talk').hidden = $('panel').hidden = true; $('talkers').textContent = ''; loop.stop(); say(''); show('start'); }
+
+// ---- talking ----
+/** From the first moment everybody hears the others. The microphone stays closed until its button is pressed. */
+function talk(r: Room): void {
+  const v = (voice = new Voice(r, $<HTMLSelectElement>('channel').value));
+  v.volume = +$<HTMLInputElement>('loud').value;
+  v.gain = +$<HTMLInputElement>('gain').value;
+  // `quit` may already have cleared the room when the last word comes.
+  v.on('change', () => { if (voice === v) heard(v); });
+  $('talk').hidden = false;
+  $('voices').replaceChildren();
+  heard(v);
+}
+function heard(v: Voice): void {
+  $('mic').textContent = !v.live ? T('打开麦克风', 'Open the microphone') : v.muted ? T('取消静音', 'Unmute') : T('静音', 'Mute');
+  $('mic').setAttribute('aria-pressed', String(v.live && !v.muted));
+  $('deaf').textContent = v.deaf ? T('恢复收听', 'Hear them again') : T('不听别人', 'Hear nobody');
+  $('deaf').setAttribute('aria-pressed', String(v.deaf));
+  $('talk').classList.toggle('on', v.talking);
+  $('talkers').textContent = v.speakers.filter((s) => s.talking).map((s) => nameOf(s.id)).join(T('、', ', '));
+  const rows = $('voices');
+  for (const el of [...rows.children] as HTMLElement[]) if (!v.speakers.some((s) => `${s.id}` === el.dataset.id)) el.remove();
+  for (const s of v.speakers) {
+    let row = rows.querySelector<HTMLElement>(`[data-id="${s.id}"]`);
+    if (!row) {
+      row = document.createElement('div');
+      row.dataset.id = `${s.id}`;
+      row.style.setProperty('--c', color(s.id));
+      const name = document.createElement('span'), loud = document.createElement('input'), mute = document.createElement('button');
+      Object.assign(loud, { type: 'range', min: '0', max: '2', step: '0.05', value: '1' });
+      loud.setAttribute('aria-label', T(`${nameOf(s.id)}的音量`, `Volume of ${nameOf(s.id)}`));
+      loud.oninput = () => v.adjust(s.id, { volume: +loud.value });
+      mute.className = 'plain';
+      mute.onclick = () => v.adjust(s.id, { muted: !v.speakers.find((x) => x.id === s.id)?.muted });
+      row.append(name, loud, mute);
+      rows.append(row);
+    }
+    row.classList.toggle('on', s.talking);
+    row.children[0].textContent = nameOf(s.id) + (s.channel !== v.channel ? T(`（频道 ${s.channel}）`, ` (channel ${s.channel})`) : !s.linked ? T('（连接中）', ' (connecting)') : s.mic ? '' : T('（麦克风关着）', ' (microphone off)'));
+    row.children[2].textContent = s.muted ? T('恢复', 'Unmute') : T('屏蔽', 'Mute');
+  }
+}
+async function openMic(id?: string): Promise<void> {
+  const v = voice;
+  if (!v) return;
+  try {
+    await v.open(id);
+    say('');
+    const all = await v.mics();
+    $('mics').replaceChildren(...all.map((m, i) => new Option(m.name || T(`麦克风 ${i + 1}`, `Microphone ${i + 1}`), m.id, false, m.id === id)));
+    $('which').hidden = all.length < 2;
+  } catch (e) { say(e instanceof MicError ? NOMIC[e.why] : String(e)); }
+}
+$('talk').onclick = () => { $('panel').hidden = !$('panel').hidden; $('talk').setAttribute('aria-expanded', String(!$('panel').hidden)); };
+$('mic').onclick = () => { if (!voice) return; if (voice.live) voice.muted = !voice.muted; else { voice.muted = false; void openMic(); } };
+$('deaf').onclick = () => { if (voice) voice.deaf = !voice.deaf; };
+$('mics').onchange = () => void openMic($<HTMLSelectElement>('mics').value);
+$('channel').onchange = () => { if (voice) voice.channel = $<HTMLSelectElement>('channel').value; };
+$('loud').oninput = () => { if (voice) voice.volume = +$<HTMLInputElement>('loud').value; };
+$('gain').oninput = () => { if (voice) voice.gain = +$<HTMLInputElement>('gain').value; };
+// Held down, V lets a muted player talk.
+let held = false;
+addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat && voice?.live && voice.muted) { held = true; voice.muted = false; } });
+const letGo = () => { if (held && voice) voice.muted = true; held = false; };
+addEventListener('keyup', (e) => { if (e.code === 'KeyV') letGo(); });
+addEventListener('blur', letGo);
 
 // ---- the round ----
 const sound = new Synth({ star: [['triangle', 660, 990, 0.12, 0.2]], dash: [['hiss', 900, 300, 0.12, 0.12]], won: [['triangle', 523, 523, 0.14, 0.2], ['triangle', 784, 784, 0.3, 0.2]] });
@@ -92,7 +176,8 @@ function begin(n: number): void {
   match?.end();
   keys.clear();
   bits.clear();
-  if (r.host) sim = new Sim((Math.random() * 2 ** 31) | 0, r.seats.map((s) => s.id), (e) => match!.tell(e));
+  const fresh = () => new Sim((Math.random() * 2 ** 31) | 0, r.seats.map((s) => s.id), (e) => match!.tell(e));
+  if (r.host) sim = fresh();
   match = new Match<State, Act>(r, {
     read: () => {
       const t = thumbs.take();
@@ -103,6 +188,8 @@ function begin(n: number): void {
     },
     step: (inputs) => sim!.step(inputs),
     save: () => sim!.s,
+    // The host is gone, and this device goes on with the rules.
+    load: (s) => { sim = fresh(); if (s) sim.load(s); },
     told: (e: Event) => {
       sound.play(e.kind);
       if (e.kind !== 'dash') for (let i = 0; i < 12; i++) bits.add({ kind: 'dot', x: e.x, y: e.y, vx: Math.cos(i * 0.52) * 160, vy: Math.sin(i * 0.52) * 160, drag: 3, t: 0.6, r: 6, color: '#ffc531' });
@@ -112,6 +199,7 @@ function begin(n: number): void {
     hold: (a) => ({ ...a, dash: false }),
     glide: ['x', 'y'],
     leap: 200,
+    own: Sim.own,
   }, n);
   show('play');
   loop.start();
@@ -141,13 +229,13 @@ const loop = new Loop((dt) => {
   const over = !!s && s.won >= 0;
   $('over').hidden = !over;
   if (over) { $('won').textContent = s.won === room?.me ? T('你赢了！', 'You won!') : T(`${nameOf(s.won)} 赢了`, `${nameOf(s.won)} won`); $('again').hidden = !room?.host; }
-  const host = room?.seats[0];
+  const host = room?.seats.find((s) => s.id === room!.lead);
   $('hold').hidden = over || !match?.waiting;
-  $('hold').textContent = host?.away ? T('房主切到别的地方了，等他回来继续。', 'The host is looking at something else. The round goes on when they are back.') : T('等房主的消息……', 'Waiting for the host…');
+  $('hold').textContent = host?.away ? T('房主切到别的地方了，过几秒会换别人当房主。', 'The host is looking at something else. In a few seconds somebody else takes over.') : T('等房主的消息……', 'Waiting for the host…');
 });
 
 const given = location.hash.slice(1);
 show('start');
 if (given) { $<HTMLInputElement>('typed').value = given; $('typed').focus(); }
 // For the test, which plays by what is on the screen.
-Object.assign(window, { duo: () => ({ me: room?.me, state: match?.state() }) });
+Object.assign(window, { duo: () => ({ me: room?.me, room, state: match?.state(), voice: () => voice }) });

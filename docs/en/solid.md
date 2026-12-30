@@ -44,6 +44,34 @@ stage.render();
 - `cost` tells how many calls and triangles the last picture took.
 - Names, crosshairs and scores go on a 2D canvas on top.
 
+## WebGL or WebGPU
+
+There are both, and you choose. `new Stage(canvas)` draws with WebGL and `await openWebGPU(canvas)` with WebGPU. Either gives you a `Stage`, and everything after that is written the same:
+
+```ts
+import { Stage } from '@syndroo/engine/solid';
+import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+
+const canvas = document.querySelector('canvas')!;
+// WebGPU, or WebGL where the browser has none
+const stage = await openWebGPU(canvas).catch(() => new Stage(canvas));
+console.log(stage.api);   // 'webgpu' or 'webgl'
+```
+
+::demo gpu The buttons at the lower left draw the same picture anew with the other one
+
+| | WebGL | WebGPU |
+|---|---|---|
+| How to make it | `new Stage(canvas)`, ready at once | `await openWebGPU(canvas)`, takes a moment |
+| Browsers | Nearly all | Newer ones only, and the page must be on https or localhost |
+| Size of the game | Smaller | Carries the WebGPU part of three.js as well, about 180 kB compressed |
+| Where it is missing | Throws, and all you can do is tell the player | Throws, and the same canvas still takes WebGL |
+
+- When in doubt, take WebGL. WebGPU is not always faster: where shadows or too many pixels make a picture slow, there is just as much to draw with either. Compare them on the devices you care about.
+- Both look the same, but for single pixels at the rims of things and of shadows.
+- A canvas that was drawn on with one can not change to the other. To let players switch, load the page anew or take a new canvas.
+- The code for WebGPU is only packed into your game when you import `@syndroo/engine/solid/webgpu`.
+
 ## Putting things in
 
 | Part | What it is for | How |
@@ -89,4 +117,5 @@ A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
 - Only `Shapes` throw shadows, and these are worked out only when they change. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
 - Put your pictures on the same `Atlas` where you can.
+- Call `stage.warm()` once when everything is on the stage and the player still waits. It draws all of it once, hidden things too, so that nothing stutters when it first shows in the middle of the game.
 - When a level ends, call `dispose` on what you no longer need.

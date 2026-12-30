@@ -44,6 +44,34 @@ stage.render();
 - `cost` 说上一帧画了几次、多少个三角形。
 - 名字、准星、分数画在上面另一张 2D 画布上。
 
+## 选 WebGL 还是 WebGPU
+
+两种都能用，由你来选。`new Stage(canvas)` 用 WebGL，`await openWebGPU(canvas)` 用 WebGPU，拿到的都是 `Stage`，后面的写法完全一样：
+
+```ts
+import { Stage } from '@syndroo/engine/solid';
+import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+
+const canvas = document.querySelector('canvas')!;
+// 用 WebGPU，浏览器没有时改用 WebGL
+const stage = await openWebGPU(canvas).catch(() => new Stage(canvas));
+console.log(stage.api);   // 'webgpu' 或 'webgl'
+```
+
+::demo gpu 点左下角的按钮，用另一种重新画同一个画面
+
+| | WebGL | WebGPU |
+|---|---|---|
+| 怎么建 | `new Stage(canvas)`，马上能用 | `await openWebGPU(canvas)`，要等一下 |
+| 浏览器 | 几乎都有 | 较新的浏览器才有，网页还必须是 https 或 localhost |
+| 游戏文件 | 较小 | 多一份 three.js 的 WebGPU 部分，压缩后约 180 KB |
+| 没有时 | 抛出错误，只能告诉玩家 | 抛出错误，可以在同一张画布上改用 WebGL |
+
+- 拿不准就用 WebGL。WebGPU 不一定更快：画面慢在阴影和像素太多时，换过去要画的东西还是那么多。先在你要支持的设备上比一比。
+- 两种画出来的样子一样，只有物体边缘和阴影边缘的个别像素略有差别。
+- 一张画布用过其中一种就不能换成另一种。要让玩家在设置里切换，就重新加载网页，或换一张新画布。
+- WebGPU 的代码只在引入 `@syndroo/engine/solid/webgpu` 时才会打包进游戏。
+
 ## 往里放东西
 
 | 部分 | 放什么 | 怎么用 |
@@ -89,4 +117,5 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 - 同一种东西不管多少个都只画一次，所以给所有人建一个 `Cards`，别给每个人建一个。
 - 只有 `Shapes` 投影子，而且只在它变了以后重算。会动的东西单独建一个，写 `shade: false`，否则每帧都要重算影子。
 - 图尽量放进同一个 `Atlas`。
+- 东西都放好以后、玩家还在等的时候，调用一次 `stage.warm()`。它把所有东西先画一遍，现在藏着的也画，免得它们在游戏中第一次出现时卡一下。
 - 换关或退出时，对不用的部分调用 `dispose`。
