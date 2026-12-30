@@ -90,6 +90,20 @@ await page.setViewportSize({ width: 1200, height: 800 });
   await page.waitForFunction(() => !window.__hop);
   check('after which it is as it was', (await page.evaluate(() => document.body.innerHTML)) === before);
 }
+{
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`${base}/en/start.html`);
+  const light = await ground();
+  await page.click('#dark');
+  const dark = await ground();
+  await page.goto(`${base}/zh/start.html`);
+  check('the button makes the docs dark, and the next page stays so', dark !== light && await ground() === dark && await page.getAttribute('#dark', 'aria-pressed') === 'true');
+  await page.click('#dark');
+  const back = await ground();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  check('pressed back, it follows the system again', back === light && await ground() === dark && await page.getAttribute('#dark', 'aria-pressed') === 'true');
+}
 await browser.close();
 server.close();
 console.log(failures ? `${failures} failed` : 'all passed');
