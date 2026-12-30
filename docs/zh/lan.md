@@ -32,7 +32,8 @@ async function play(code: string) {
 
 | 房间的方法 | 做什么 |
 |---|---|
-| `seats`、`me` | 谁在、谁暂时离开、来回多少毫秒；自己的座位号，房主是 0 |
+| `seats`、`me` | 谁在、谁暂时离开、来回多少毫秒；自己的座位号，开房间的人是 0 |
+| `host`、`lead` | 自己是不是房主；房主的座位号 |
 | `say(data, { to, fast })` | 给所有人或某个座位发消息。`fast` 的可能丢，但不排队 |
 | `on('said', (from, data) => …)` | 收到消息 |
 | `lock`、`remove`、`leave` | 关门、请人离开、离开。前两个只有房主能用 |
@@ -103,7 +104,36 @@ const rules: Rules<State, Act> = {
 - 只有自己的玩家提前。得分、碰撞、捡东西和 `told` 仍然等房主说了算。
 - 房主约半秒没有答复，自己的玩家也会停下来等。
 
-房主切走或锁屏时，浏览器会停掉游戏，朋友那边 `match.waiting` 变成真。房主离开，这一局就结束。
+房主切走或锁屏时，浏览器会停掉游戏，朋友那边 `match.waiting` 变成真。房主离开，这一局就结束，除非写了下面的 `handover`。
+
+### 房主走了，换人接着当
+
+写上 `handover: true`，房主退出、掉线或者切走太久时，会有一位朋友接替，这一局接着玩。
+
+<!-- given: import { Rng } from '@syndroo/engine'; import type { Meet, Rules } from '@syndroo/engine/lan'; import { Match, Room } from '@syndroo/engine/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
+```ts
+const room = await Room.open({ game: 'mygame', version: 1, meet: lobby, handover: true });
+
+const match = new Match<State, Act>(room, {
+  ...rules,
+  save: () => ({ ...sim.s, chance: sim.rng.state }),   // 随机数走到哪里也要给
+  load: (s) => {                                       // 只在新房主上：从这个状态接着算
+    sim = newSim();
+    if (s) { sim.s = s; sim.rng.state = s.chance; }    // null 是还没收到过状态，从头开始
+  },
+});
+room.on('host', (id) => show(id === room.me ? '现在你是房主' : `玩家 ${id} 是房主`));
+```
+
+- **规则要用的都得在 `save` 里**，倒计时、随机数也算，否则换人后就丢了。没写 `load` 的一局，房主走了照旧结束。
+- 座位号不变，但房主不一定是 0，也会中途变。判断房主用 `room.host` 和 `room.lead`。
+- 房主退出或网页关掉，几乎马上换人。没有声音，或者切走、锁屏，满 5 秒才换。还没开局时，没有声音要等 15 秒，切走不算。
+- 座位号最小、没有切走的人接替，他也接管开门和房间码。
+- 原来的房主 15 秒内回来，座位还在，变成普通玩家接着玩。更久就进不来了，会收到 `ended`。
+- 不会有两个房主管同一群人。三个人以上时，只有自己断网的那台会收到 `ended`，不会自己当房主。只有两个人时分不清是谁断了，两边可能各自玩下去，15 秒内重新连上才会合回一局。
+- 朋友之间会提前连好，所以换人不用配对服务。两位朋友要是互相连不上，换人后就有一位会离开。
+- 换人前后那一刻的 `say` 和 `tell` 可能丢，最后几步也可能重算。
+- 房间里的人都要信得过：改过的游戏可以抢着当房主。
 
 ## 语音
 

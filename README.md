@@ -37,7 +37,8 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
-- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，约半分钟。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 

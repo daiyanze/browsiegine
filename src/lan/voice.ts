@@ -87,7 +87,10 @@ export class Voice {
     this.timer = setInterval(() => this.listen(), 100) as unknown as number;
     for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true);
     this.wake();
-    this.unseat = room.on('seats', (seats) => { for (const id of [...this.others.keys()]) if (!seats.some((s) => s.id === id)) this.forget(id); });
+    const seats = room.on('seats', (seats) => { for (const id of [...this.others.keys()]) if (!seats.some((s) => s.id === id)) this.forget(id); });
+    // What was said on the way to a host that was gone did not arrive.
+    const host = room.on('host', () => this.tell('at'));
+    this.unseat = () => { seats(); host(); };
     room.answer({ heard: (from, word) => this.hear(from, word), over: () => this.close() });
     if (room.closed) this.close(); else this.tell('hi');
   }

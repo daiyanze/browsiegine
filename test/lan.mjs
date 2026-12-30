@@ -147,7 +147,11 @@ async function talk(browser, at) {
   const mic = await a.evaluateHandle(() => duo().voice());
   await a.evaluate(() => { const v = duo().voice(); window.track = v.mic.stream.getTracks()[0]; });
   await host.close();
-  await a.waitForSelector('body[data-at=start]', { timeout: 20000 });
+  await a.waitForFunction(() => duo().room.host, null, { timeout: 10000 });
+  await b.click('#talk'); await b.click('#mic');
+  await a.waitForFunction(() => duo().voice().speakers.some((s) => s.id === 2 && s.mic));
+  check('voice: when the host is gone, the others go on talking', (await hears(b)) > 0.02 && (await hears(a)) > 0.02);
+  await a.evaluate(() => duo().room.leave());
   check('voice: when the room ends, the microphone closes', await a.evaluate((v) => !v.live && window.track.readyState === 'ended', mic));
   check('voice: no errors', !errors.length, errors.join(' | '));
   await context.close();
@@ -219,10 +223,24 @@ if (process.argv[2] !== 'parts') {
       await Promise.all([hunt(host, 0.08), hunt(guest, 0.08)]);
       await host.waitForTimeout(400);
       check(`${how}: both have a star, and see the same score`, /^[1-9]\d*,[1-9]/.test(await read(host)) && (await read(host)) === (await read(guest)), `${await read(host)} and ${await read(guest)}`);
-      await host.click('#out', { force: true }).catch(() => {});
-      await host.close();
-      await guest.waitForSelector('body[data-at=start]', { timeout: 20000 });
-      check(`${how}: the round ends when the host leaves`, /host/.test(await text(guest, 'note')), await text(guest, 'note'));
+      // The host shows something else for a while: the guest goes on with the round, and the old host finds its place in it.
+      const see = (p, state) => p.evaluate((state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+      const leads = (p) => p.waitForFunction(() => duo().room.host, null, { timeout: 12000 });
+      const score = await read(guest);
+      await see(host, 'hidden');
+      await leads(guest);
+      await see(host, 'visible');
+      await host.waitForFunction(() => !duo().room.host && duo().state);
+      check(`${how}: while the host is away another one takes over, with the same score`, (await read(guest)) === score && (await read(host)) === score && /You are the host/.test(await text(guest, 'note')), await text(guest, 'note'));
+      const x = (await own(host)).x;
+      await host.keyboard.down(x > 480 ? 'KeyA' : 'KeyD');
+      await guest.waitForFunction((x) => Math.abs(duo().state.players[0].x - x) > 100, x, { timeout: 5000 });
+      await host.keyboard.up(x > 480 ? 'KeyA' : 'KeyD');
+      check(`${how}: and the old one plays on as a guest`, true);
+      // And back again, this time because its page is closed.
+      await guest.close();
+      await leads(host);
+      check(`${how}: when the host leaves, the round goes on`, (await own(host)).all.length > 0 && await host.locator('body').getAttribute('data-at') === 'play');
       check(`${how}: no errors`, !errors.length, errors.join(' | '));
       await context.close();
     }
