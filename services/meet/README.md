@@ -8,13 +8,13 @@
 
 1. 在 Cloudflare 后台新建一个 Worker，选择从 Git 仓库导入，选这个仓库（或你自己的副本）。
 2. 根目录填 `services/meet`。
-3. 构建命令填 `npm --prefix ../.. ci && npm --prefix ../.. run duo`，部署命令填 `npx wrangler deploy`。
+3. 构建命令填 `(cd ../.. && bun install --frozen-lockfile && bun run duo)`，部署命令填 `bunx wrangler deploy`。
 
 也可以在自己的电脑上运行：
 
 ```bash
-npm ci && npm run duo                 # 在仓库根目录
-cd services/meet && npm ci && npx wrangler deploy
+bun install && bun run duo               # 在仓库根目录
+cd services/meet && bun install && bunx wrangler deploy
 ```
 
 部署后打开它给的网址就是双人样例，可以用两台设备试。游戏里写 `meet('https://那个网址')`。
@@ -23,4 +23,4 @@ cd services/meet && npm ci && npx wrangler deploy
 
 ## 改它
 
-`npm run dev` 在本机运行，`npm run check` 做类型检查。仓库根目录的 `node test/lan.mjs` 会用它真的玩一局。
+`bun run dev` 在本机运行，`bun run check` 做类型检查。仓库根目录的 `bun test/lan.mjs` 会用它真的玩一局。

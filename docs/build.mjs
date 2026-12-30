@@ -1,4 +1,4 @@
-// Turns docs/zh and docs/en into docs/out, the site on GitHub Pages. Every demo is a whole program:
+// Turns docs/zh and docs/en into docs/out, the site https://syndroo.com on a Cloudflare Worker. Every demo is a whole program:
 // what runs in the page is the very file whose source is shown under it.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -11,6 +11,7 @@ import { Marked } from 'marked';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..'), out = join(here, 'out');
 const REPO = 'https://github.com/daiyanze/syndroo';
+const SITE = 'https://syndroo.com';
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -111,6 +112,7 @@ function shell(lang, name, page, titles) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name === 'index' ? t.site : `${page.title} | ${t.site}`}</title>
 <meta name="description" content="${page.about.replace(/"/g, '&quot;')}">
+<link rel="canonical" href="${SITE}/${lang}/${name === 'index' ? '' : name}">
 <link rel="alternate" hreflang="${UI[t.other].lang}" href="../${t.other}/${name}.html">
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -176,5 +178,17 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
 <p><a href="en/index.html">English docs</a></p>
 </html>
 `);
-writeFileSync(join(out, '.nojekyll'), '');
+// Without this page a wrong address would get an empty answer.
+writeFileSync(join(out, '404.html'), `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Not found | Syndroo</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>:root { color-scheme: light dark; } body { font: 1.1rem/1.6 system-ui, sans-serif; margin: 15vh auto; padding: 0 1.5rem; max-width: 30rem; }</style>
+<h1>404</h1>
+<p lang="zh-CN">没有这一页。<a href="/zh/">去中文文档</a></p>
+<p>There is no such page. <a href="/en/">Go to the English docs</a></p>
+</html>
+`);
 console.log('built docs/out');
