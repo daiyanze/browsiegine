@@ -41,7 +41,7 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 ## Playing the same round
 
-The rules run on the host alone. Guests send what they do in every step, get the state 20 times a second and draw it about a tenth of a second late.
+The rules run on the host alone. Guests send what they do in every step, get the state after every step and draw it at once. When the network itself takes no time, only the wait for the next frame is left: about 8 milliseconds on average at 60 frames, and half of that at 120.
 
 <!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
@@ -67,10 +67,41 @@ const frame = (dt: number) => {
 - **Do write `check`.** Guests can send anything. Let through what the rules can take and return `null` for the rest.
 - When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
 - Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
+- Until the next state is there, numbers in `glide` and `turn` go on as fast as before, for 4 steps at most, and then glide to where they should be. After a sudden turn that may show as a slight bounce.
+- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later.
 - The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.
 - For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
+
+### The own player moves at once
+
+By default guests see themselves move only when the host has answered. With `own`, for games of action, the own player moves at once and glides to where the host has it when the answer is there. Billiards or cards do not need it, and without it all stays as it was.
+
+<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+```ts
+// One step of one player. The rules of the host and the guess of a guest are the same function.
+function walk(p: Player, a: Act) {
+  p.vx = (p.vx + a.x) * 0.9;
+  p.x += p.vx;
+}
+
+const rules: Rules<State, Act> = {
+  read: () => readKeys(),
+  step: (inputs) => { for (const p of sim.s.players) walk(p, inputs[p.id] ?? { x: 0 }); },
+  save: () => sim.s,
+  glide: ['x'],
+  own: {
+    of: (s, me) => s.players.find((p) => p.id === me),   // which one in the state is me
+    move: walk,                                          // gets the newest state as well, for walls
+  },
+};
+```
+
+- `move` may only change that one object, and it runs several times for the same input. Keep sounds and chance out of it.
+- All that it needs has to be in the state, such as speed or the time until the next dash. Otherwise it goes wrong, and the player is gently pulled back.
+- Only the own player goes ahead. Points, hits, things picked up and `told` still wait for the host.
+- After about half a second without an answer from the host, the own player waits, too.
 
 When the host looks at another tab or locks the phone, the browser stops the game, and `match.waiting` becomes true for the guests. When the host leaves, the round is over.
 

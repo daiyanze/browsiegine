@@ -95,3 +95,60 @@ export function blend(a: Plain, b: Plain, k: number, how: Smooth): Plain {
   };
   return go(a, b);
 }
+
+/** `v` with `was` replaced by `now`, wherever in it that is. `v` itself stays as it is. */
+export function swap(v: Plain, was: unknown, now: Plain): Plain {
+  if (v === was) return now;
+  if (!isBag(v)) return v;
+  for (const k of Object.keys(v)) if (isBag(v[k])) {
+    const x = swap(v[k], was, now);
+    if (x !== v[k]) { const out = (Array.isArray(v) ? (v as Plain[]).slice() : { ...v }) as Bag; out[k] = x; return out; }
+  }
+  return v;
+}
+
+/** Goes through the numbers of `v` that glide or turn, with the same ones in `a` and `b`. Lists go by `id`, as in `blend`. */
+function each(v: Plain, a: Plain, b: Plain, how: Smooth, fn: (x: number, p: number, q: number, apart: (from: number, to: number) => number) => number): Plain {
+  const glide = new Set(how.glide);
+  const turn = new Set(how.turn);
+  const line = (from: number, to: number) => to - from;
+  const round = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const go = (v: Plain, a: Plain, b: Plain): Plain => {
+    // Where nothing changed the parts are the same object, see `patch`, and there is nothing to do.
+    if (a === b || !isBag(v) || !isBag(a) || !isBag(b)) return v;
+    if (Array.isArray(v)) {
+      if (!Array.isArray(a) || !Array.isArray(b)) return v;
+      if (isBag(v[0]) && 'id' in v[0]) {
+        const by = (l: Plain[]) => new Map(l.map((x) => [isBag(x) ? x.id : undefined, x]));
+        const [p, q] = [by(a), by(b)];
+        return v.map((x) => { const id = (x as Bag)?.id; return go(x, p.get(id), q.get(id)); });
+      }
+      return v.length === a.length && v.length === b.length ? v.map((x, i) => go(x, a[i], b[i])) : v;
+    }
+    const out: Bag = { ...v };
+    for (const key of Object.keys(out)) {
+      const [x, p, q] = [out[key], (a as Bag)[key], (b as Bag)[key]];
+      if (typeof x === 'number' && typeof p === 'number' && typeof q === 'number') { if (turn.has(key)) out[key] = fn(x, p, q, round); else if (glide.has(key)) out[key] = fn(x, p, q, line); }
+      else if (isBag(x)) out[key] = go(x, p, q);
+    }
+    return out;
+  };
+  return glide.size || turn.size ? go(v, a, b) : v;
+}
+
+/** `v`, still the part `k` of the way from `b` back to `a` off. Only what glides or turns, and no leaps. */
+export function carry(v: Plain, a: Plain, b: Plain, k: number, how: Smooth): Plain {
+  return each(v, a, b, how, (x, p, q, apart) => { const d = apart(q, p); return Math.abs(d) <= (how.leap ?? Infinity) ? x + d * k : x; });
+}
+
+/**
+ * What `v` may be in `k` steps, going by the two states before it: `b`, `kb` steps earlier, and `a`,
+ * another `ka` before that. It goes on at the slower of its last two speeds, and stays where they
+ * point in different ways, so that a bounce, a start or a leap is not taken for a long way ahead.
+ */
+export function ahead(v: Plain, b: Plain, a: Plain, kb: number, ka: number, k: number, how: Smooth): Plain {
+  return each(v, a, b, how, (x, p, q, apart) => {
+    const [one, two] = [apart(p, q) / ka, apart(q, x) / kb];
+    return one * two > 0 ? x + (Math.abs(one) < Math.abs(two) ? one : two) * k : x;
+  });
+}
