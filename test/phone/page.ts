@@ -3,9 +3,10 @@
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
 import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
 import { Match, Room, Voice, meetTabs } from '../../src/lan';
-import { ModFrame, modFile } from '../../src/mods';
+import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
+import { KIND } from './kind';
 
 const auto = new URLSearchParams(location.search).has('auto'), zh = !auto && /^zh/i.test(navigator.language);
 const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -193,6 +194,22 @@ async function all(): Promise<void> {
     const line = (n: string) => wrong.find((w) => w.mod === n)?.line;
     return [String(said[0]) === '7,' && line('typo.js') === 2 && line('late.js') === 2, { said, wrong }];
   });
+  await attempt('a mod that the host picks is played by both, each in a frame', async () => {
+    const about = { game: 'check', version: 1, meet: meetTabs('syndroo-check-mods'), seats: 2 };
+    const host = await Room.open(about), guest = await Room.join(host.code, about), rooms = [host, guest];
+    const [a, b] = rooms.map((room) => new SharedMods(room, { kind: KIND }));
+    a.set([modFile('fast.json', JSON.stringify({ api: 1, id: 'fast', version: '1.0.0', name: 'fast', speed: 7 }))]);
+    const asked = await until(() => b.mine === 'asked', 5000);
+    b.agree();
+    const ready = await until(() => a.ready && b.ready, 5000), script = await (await fetch('check-mod.js')).text(), at = [0, 0], wrong: string[] = [];
+    const boxes = rooms.map(() => { const box = document.body.appendChild(document.createElement('div')); box.style.cssText = 'position:fixed;width:20px;height:20px'; return box; });
+    const frames = rooms.map((room, i) => { const f = new ModFrame(boxes[i], { script, data: { together: true }, mods: [a, b][i].files, onSay: (x) => { at[i] = Number(x); }, onProblem: (p) => wrong.push(p.text), frames: [location.origin] }); shareRoom(f, room); return f; });
+    const played = await until(() => at.every((x) => x > 70), 20000), whole = at.every((x) => x % 7 === 0);
+    for (const f of frames) f.stop();
+    for (const box of boxes) box.remove();
+    guest.leave(); host.leave();
+    return [asked && ready && played && whole && !wrong.length, { asked, ready, at, wrong }];
+  });
 
   // ---- fingers ----
   if (!('ontouchstart' in window)) note('touch', null, 'this device has none');
@@ -320,9 +337,13 @@ async function tour(): Promise<void> {
     box.contentDocument!.querySelector<HTMLElement>('#go, #start')?.click();
     // Only a flat canvas can be read at any time. Some examples show nothing for a moment, or for long on a slow machine.
     const c = box.contentDocument!.querySelector('canvas'), g2 = c?.getContext('2d'), colors = new Set<number>();
-    for (let i = 0; i < 6 || (g2 && colors.size < 2 && i < 60); i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
+    // A simulator may stand still for half a minute, which says nothing about the example: only pictures count then.
+    let pictures = 0;
+    const view = box.contentWindow!, count = () => { pictures++; view.requestAnimationFrame(count); }, end = performance.now() + 80000;
+    view.requestAnimationFrame(count);
+    for (let i = 0; i < 6 || (g2 && colors.size < 2 && (i < 60 || pictures < 60) && performance.now() < end); i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
     removeEventListener('message', hear);
-    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours` : 'not read']];
+    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours${colors.size > 1 ? '' : ` in ${pictures} pictures`}` : 'not read']];
   });
   box.remove();
 }

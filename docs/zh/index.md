@@ -25,7 +25,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
 | 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
-| 让玩家自己加内容 | [ModKind、ModFrame](mods.md) |
+| 让玩家自己加内容，联机时也能一起用 | [ModKind、ModFrame、SharedMods](mods.md) |
 | 镜头、特效、像素角色、动画 | [Camera、Bits、Figures、Moves、Tween](draw.md) |
 | 夜晚、灯光、被墙挡住的视线 | [Dark、sight](draw.md#明暗) |
 | 撞墙、站上平台、子弹打中 | [moveRound、moveBody、firstHit](collide.md) |
