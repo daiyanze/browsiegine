@@ -1,5 +1,5 @@
-import { Loop, Rng } from '@syndroo/engine';
-import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
+import { Loop, Rng } from 'syndroo';
+import { Blocks, Shapes, Stage } from 'syndroo/solid';
 
 const canvas = document.querySelector('canvas')!;
 const button = document.querySelector('button')!;

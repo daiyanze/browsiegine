@@ -1,4 +1,4 @@
-import { Bits, Keys, Loop, Rng, Synth, clamp, fillWindow, star } from '@syndroo/engine';
+import { Bits, Keys, Loop, Rng, Synth, clamp, fillWindow, star } from 'syndroo';
 
 const W = 640, H = 360, SPEED = 260;
 const canvas = document.querySelector('canvas')!;

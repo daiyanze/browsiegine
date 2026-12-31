@@ -1,4 +1,4 @@
-import { Rng, fillWindow, hashStr, keep, kept } from '@syndroo/engine';
+import { Rng, fillWindow, hashStr, keep, kept } from 'syndroo';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

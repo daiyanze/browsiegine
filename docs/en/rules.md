@@ -6,7 +6,7 @@ Some screens show 60 pictures a second and some 144, and now and then one comes 
 
 <!-- given: declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; -->
 ```ts
-import { Loop } from '@syndroo/engine';
+import { Loop } from 'syndroo';
 
 const loop = new Loop((dt) => {
   loop.steps(dt, () => { sim.step(read()); });   // rules, 60 steps a second

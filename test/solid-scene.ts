@@ -1,6 +1,6 @@
 // One of everything the solid part can draw, for `solid.mjs` to draw with WebGL and with WebGPU.
-import { Atlas, Balls, Blocks, Cards, Reliefs, Shapes, Sheet, Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Atlas, Balls, Blocks, Cards, Reliefs, Shapes, Sheet, Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); return c; };
 const checks = (w: number, h: number, size: number, a: string, b: string): HTMLCanvasElement => paint(w, h, (g) => { for (let y = 0; y < h; y += size) for (let x = 0; x < w; x += size) { g.fillStyle = (x + y) / size % 2 ? a : b; g.fillRect(x, y, size, size); } });

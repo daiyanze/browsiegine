@@ -5,7 +5,7 @@
 ## Saves
 
 ```ts
-import { keep, kept } from '@syndroo/engine';
+import { keep, kept } from 'syndroo';
 
 keep('my-game.v1', { best: 1200, muted: true });
 
@@ -24,7 +24,7 @@ const best = typeof old.best === 'number' ? old.best : 0;
 ## Random numbers with a seed
 
 ```ts
-import { Rng, hashStr } from '@syndroo/engine';
+import { Rng, hashStr } from 'syndroo';
 
 const rng = new Rng(hashStr('level 3'));
 rng.next();                      // 0 to 1, but never 1
@@ -38,7 +38,7 @@ The same seed always gives the same numbers. `hashStr` turns text into a seed: u
 
 `rng.state` is how far it has come. Save it along with your state, and a loaded game goes on in the same order:
 
-<!-- given: import { Rng } from '@syndroo/engine'; const rng = new Rng(1); -->
+<!-- given: import { Rng } from 'syndroo'; const rng = new Rng(1); -->
 ```ts
 const saved = rng.state;
 const again = new Rng(0);

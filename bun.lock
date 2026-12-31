@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "@syndroo/engine",
+      "name": "syndroo",
       "dependencies": {
         "@types/three": "0.188.0",
         "three": "0.188.0",

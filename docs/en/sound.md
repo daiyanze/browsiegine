@@ -7,7 +7,7 @@ Sounds are made on the spot, so there is nothing to download. Each one is a line
 ## Synth
 
 ```ts
-import { Synth } from '@syndroo/engine';
+import { Synth } from 'syndroo';
 
 const sound = new Synth({
   //     wave      from Hz  to Hz  seconds  loudness
@@ -34,7 +34,7 @@ sound.play('coin', 0.4);   // less loud, for what others do
 Real sounds such as balls that meet, steps or a door are better recorded than made. `Clips` plays short recordings, and is used like `Synth`.
 
 ```ts
-import { Clips } from '@syndroo/engine';
+import { Clips } from 'syndroo';
 
 const real = new Clips({ hit: 'data:audio/wav;base64,…', rail: ['rail-1.wav', 'rail-2.wav'] });
 addEventListener('pointerdown', () => real.wake());
@@ -53,7 +53,7 @@ This is for games in which the player listens for others. Its table looks the sa
 
 ::demo stereo Put on headphones, click the picture and drag the yellow dot. Behind the wall on the right it sounds duller
 
-<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('syndroo').Stereo<'step'>; -->
 ```ts
 // name, loudness, side from -1 to 1, behind a wall, pitch
 stereo.play('step', 0.7, -0.5, false, 1.1);
@@ -63,7 +63,7 @@ The game works out how loud something is at a distance and whether a wall is in 
 
 A sound can also be a recording, or several of which one is taken each time: write addresses in place of the list of notes, `data:audio/mpeg;base64,…` too. For a wide world, `hear` says how it gets to the player:
 
-<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'cannon'>, metres: number; -->
+<!-- given: declare const stereo: import('syndroo').Stereo<'cannon'>, metres: number; -->
 ```ts
 // from far away: quieter, duller, and late, as sound does 340 metres in a second
 stereo.hear('cannon', { loud: 1 / (1 + metres / 300), side: 0.4, dull: 12000 * Math.exp(-metres / 900) + 300, wait: metres / 340 });

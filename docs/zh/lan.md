@@ -1,6 +1,6 @@
 # 局域网联机
 
-一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。从 `@syndroo/engine/lan` 单独引入，单机游戏不会带上它。
+一台设备当房主，同一个 Wi-Fi 下的其他设备直接连到它，游戏数据不经过任何服务器。从 `syndroo/lan` 单独引入，单机游戏不会带上它。
 
 ::demo lan 左边是房主，右边是朋友，在任意一边点一下或拖动，那一边的玩家就会走过去
 
@@ -9,7 +9,7 @@
 ## 开房间和加入
 
 ```ts
-import { LanError, meet, Room } from '@syndroo/engine/lan';
+import { LanError, meet, Room } from 'syndroo/lan';
 
 const about = {
   game: 'mygame', version: 1,           // 不一样的进不来
@@ -44,9 +44,9 @@ async function play(code: string) {
 
 规则只在房主上跑。朋友每一步送出自己的操作，每一步都收到状态，马上照着画。网络本身没有延迟时，剩下的只有等下一帧的时间：60 帧平均约 8 毫秒，120 帧约一半。
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; import { Loop } from 'syndroo'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
-import { Match } from '@syndroo/engine/lan';
+import { Match } from 'syndroo/lan';
 
 const match = new Match<State, Act>(room, {
   read: () => readKeys(),                    // 每台设备：自己这一步的操作
@@ -79,7 +79,7 @@ const frame = (dt: number) => {
 
 朋友那边默认要等房主答复才看到自己动。动作类游戏写上 `own`，自己的玩家就会马上动，房主的结果到了再平滑地校正。台球、棋牌这类不需要，不写就和原来一样。
 
-<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+<!-- given: import type { Rules } from 'syndroo/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
 ```ts
 // 一个玩家走一步。房主的规则和朋友的预测用同一个函数。
 function walk(p: Player, a: Act) {
@@ -110,7 +110,7 @@ const rules: Rules<State, Act> = {
 
 写上 `handover: true`，房主退出、掉线或者切走太久时，会有一位朋友接替，这一局接着玩。
 
-<!-- given: import { Rng } from '@syndroo/engine'; import type { Meet, Rules } from '@syndroo/engine/lan'; import { Match, Room } from '@syndroo/engine/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
+<!-- given: import { Rng } from 'syndroo'; import type { Meet, Rules } from 'syndroo/lan'; import { Match, Room } from 'syndroo/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
 ```ts
 const room = await Room.open({ game: 'mygame', version: 1, meet: lobby, handover: true });
 
@@ -139,9 +139,9 @@ room.on('host', (id) => show(id === room.me ? '现在你是房主' : `玩家 ${i
 
 同一个房间里的人可以说话。每台设备各建一个 `Voice`，声音在设备之间直接传，不经过服务器。不建它的游戏不会带上这些代码。
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
 ```ts
-import { MicError, Voice } from '@syndroo/engine/lan';
+import { MicError, Voice } from 'syndroo/lan';
 
 const voice = new Voice(room, 'all');        // 进频道 all，马上能听到别人
 
@@ -184,9 +184,9 @@ voice.on('change', () => {                   // 有人说话、静音、换频�
 
 同一个房间里的人可以发文字，发给所有人，或者只发给自己的频道。每台设备各建一个 `Chat`，消息和游戏数据走同一条路，不经过服务器。引擎只管收发，样子由游戏决定。
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
 ```ts
-import { Chat } from '@syndroo/engine/lan';
+import { Chat } from 'syndroo/lan';
 
 const chat = new Chat(room, {                // 一进房间就建，之前的消息收不到
   channel: 'red',

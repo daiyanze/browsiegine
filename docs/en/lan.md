@@ -1,6 +1,6 @@
 # Playing on one network
 
-One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `@syndroo/engine/lan`, so that games for one player stay as small as they are.
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are.
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
@@ -9,7 +9,7 @@ The two players of this example share one page, but their connection is real. Fo
 ## Opening and joining a room
 
 ```ts
-import { LanError, meet, Room } from '@syndroo/engine/lan';
+import { LanError, meet, Room } from 'syndroo/lan';
 
 const about = {
   game: 'mygame', version: 1,           // others cannot come in
@@ -44,9 +44,9 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 The rules run on the host alone. Guests send what they do in every step, get the state after every step and draw it at once. When the network itself takes no time, only the wait for the next frame is left: about 8 milliseconds on average at 60 frames, and half of that at 120.
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; import { Loop } from 'syndroo'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
-import { Match } from '@syndroo/engine/lan';
+import { Match } from 'syndroo/lan';
 
 const match = new Match<State, Act>(room, {
   read: () => readKeys(),                    // every device: what its player does in this step
@@ -79,7 +79,7 @@ const frame = (dt: number) => {
 
 By default guests see themselves move only when the host has answered. With `own`, for games of action, the own player moves at once and glides to where the host has it when the answer is there. Billiards or cards do not need it, and without it all stays as it was.
 
-<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+<!-- given: import type { Rules } from 'syndroo/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
 ```ts
 // One step of one player. The rules of the host and the guess of a guest are the same function.
 function walk(p: Player, a: Act) {
@@ -110,7 +110,7 @@ When the host looks at another tab or locks the phone, the browser stops the gam
 
 With `handover: true` one of the guests takes over when the host leaves, drops out or looks at something else for too long, and the round goes on.
 
-<!-- given: import { Rng } from '@syndroo/engine'; import type { Meet, Rules } from '@syndroo/engine/lan'; import { Match, Room } from '@syndroo/engine/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
+<!-- given: import { Rng } from 'syndroo'; import type { Meet, Rules } from 'syndroo/lan'; import { Match, Room } from 'syndroo/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
 ```ts
 const room = await Room.open({ game: 'mygame', version: 1, meet: lobby, handover: true });
 
@@ -139,9 +139,9 @@ room.on('host', (id) => show(id === room.me ? 'You are the host now' : `Player $
 
 People in one room can talk. Every device makes a `Voice`, and the sound goes straight from one to the other without a server. Games that make none do not carry the code.
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
 ```ts
-import { MicError, Voice } from '@syndroo/engine/lan';
+import { MicError, Voice } from 'syndroo/lan';
 
 const voice = new Voice(room, 'all');        // in the channel all, hearing the others at once
 
@@ -184,9 +184,9 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 
 People in one room can write to each other, to everybody or only to their own channel. Every device makes a `Chat`, and the lines go the same way as the game does, over no server. The engine only sends and receives them; how they look is up to the game.
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
 ```ts
-import { Chat } from '@syndroo/engine/lan';
+import { Chat } from 'syndroo/lan';
 
 const chat = new Chat(room, {                // make it on entering; earlier lines do not come
   channel: 'red',

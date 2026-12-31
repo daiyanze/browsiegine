@@ -10,7 +10,7 @@
 
 <!-- given: declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, players: { x: number; y: number }[]; declare function drawPlayer(x: number, y: number, k: number): void; -->
 ```ts
-import { GroundView } from '@syndroo/engine';
+import { GroundView } from 'syndroo';
 
 const view = new GroundView();
 view.size(canvas.width, canvas.height);
@@ -30,8 +30,8 @@ const spot = view.back(200, 300);                           // 屏幕上的点�
 球的状态是纯数据，规则里没有随机，同样的球永远飞出同样的路线。
 
 ```ts
-import { newBall, stepBall } from '@syndroo/engine';
-import type { BallRules, Solid } from '@syndroo/engine';
+import { newBall, stepBall } from 'syndroo';
+import type { BallRules, Solid } from 'syndroo';
 
 const RULES: BallRules = {
   r: 0.11, gravity: 9.8,

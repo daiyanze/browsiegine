@@ -7,7 +7,7 @@
 ## Synth
 
 ```ts
-import { Synth } from '@syndroo/engine';
+import { Synth } from 'syndroo';
 
 const sound = new Synth({
   //     波形      从多少赫兹  到多少  几秒   多响
@@ -34,7 +34,7 @@ sound.play('coin', 0.4);   // 小声一点，给别人发出的声音用
 台球相碰、脚步、关门这类真实的声音，用录音比用合成的像。`Clips` 播放短录音，用法和 `Synth` 一样。
 
 ```ts
-import { Clips } from '@syndroo/engine';
+import { Clips } from 'syndroo';
 
 const real = new Clips({ hit: 'data:audio/wav;base64,…', rail: ['rail-1.wav', 'rail-2.wav'] });
 addEventListener('pointerdown', () => real.wake());
@@ -53,7 +53,7 @@ real.play('rail', 1, 0.9);    // 慢一点、低一点
 
 ::demo stereo 戴上耳机，点一下画面再拖动黄点；右边的墙后面声音会变闷
 
-<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'step'>; -->
+<!-- given: declare const stereo: import('syndroo').Stereo<'step'>; -->
 ```ts
 // 名字，多响，左右（-1 到 1），隔着墙吗，音高
 stereo.play('step', 0.7, -0.5, false, 1.1);
@@ -63,7 +63,7 @@ stereo.play('step', 0.7, -0.5, false, 1.1);
 
 声音也可以是录音，或者好几段录音，每次随机放一段：把音符列表换成地址就行，`data:audio/mpeg;base64,…` 也可以。世界很大时，用 `hear` 说明声音是怎么传过来的：
 
-<!-- given: declare const stereo: import('@syndroo/engine').Stereo<'cannon'>, metres: number; -->
+<!-- given: declare const stereo: import('syndroo').Stereo<'cannon'>, metres: number; -->
 ```ts
 // 从远处来：更轻、更闷，还会晚到，因为声音一秒走 340 米
 stereo.hear('cannon', { loud: 1 / (1 + metres / 300), side: 0.4, dull: 12000 * Math.exp(-metres / 900) + 300, wait: metres / 340 });

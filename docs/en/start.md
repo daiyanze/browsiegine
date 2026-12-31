@@ -7,19 +7,21 @@ You need Node.js and a tool that bundles TypeScript. This page uses esbuild, whi
 ```bash
 mkdir my-game && cd my-game
 npm init -y
-npm install git+https://github.com/daiyanze/syndroo.git
+npm install syndroo
 npm install -D esbuild
 ```
 
-The engine is not on npm, so it comes straight from GitHub. Then name the commit you use in `package.json`, and later changes to the engine will not touch your game:
+npm writes the version you got into `package.json`. The API still changes between versions such as 0.3 and 0.4, and you move on only when you ask for it, with `npm install syndroo@latest`. Every version says what changed under [Releases](https://github.com/daiyanze/syndroo/releases).
+
+To try something that is not out yet, take a commit from GitHub, by its number in the [history](https://github.com/daiyanze/syndroo/commits/develop). You then get the TypeScript source, which your bundler has to handle:
 
 ```json
 "dependencies": {
-  "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#commit"
+  "syndroo": "git+https://github.com/daiyanze/syndroo.git#commit"
 }
 ```
 
-You find the commit in the [history](https://github.com/daiyanze/syndroo/commits/main). To move to another one, change what follows the `#` and run `npm install` again.
+Up to 0.2 the engine was called `@syndroo/engine` and came only from GitHub. [The notes of 0.3.0](https://github.com/daiyanze/syndroo/releases/tag/v0.3.0) say how to move.
 
 ## A page
 
@@ -62,7 +64,7 @@ Put `index.html` and `main.js` on any static host.
 
 ## Types in your editor
 
-You get the TypeScript source, so your editor can jump right into the engine. Your `tsconfig.json` needs at least this:
+The package brings its types, so your editor knows every part of the engine. Your `tsconfig.json` needs at least this:
 
 ```json
 {
