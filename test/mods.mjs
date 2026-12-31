@@ -168,7 +168,9 @@ else {
   await p.waitForFunction(() => r.problems.some((x) => x.why === 'left'), null, { timeout: 5000 }).catch(() => {});
   check('only addresses that the page allows for its frames can be reached, so the look-out above does see', asked.includes('https://friend.test/'), asked.join());
 }
-check('the page itself never failed', !errors.length, errors.join(' | '));
+// WebKit also tells here what it did not let the thief do.
+const real = errors.filter((e) => !/allow-top-navigation/.test(e));
+check('the page itself never failed', !real.length, real.join(' | '));
 {
   // The rules of a site hold in the frame as well.
   await visit();

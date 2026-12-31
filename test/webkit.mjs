@@ -38,6 +38,8 @@ const tapping = (context) => {
   context.newPage = async () => {
     const page = await open(), click = page.touchscreen.tap.bind(page.touchscreen), finger = touches(page), send = (type, touchPoints) => finger.send('Input.dispatchTouchEvent', { type, touchPoints });
     page.touchscreen.tap = async (x, y) => { const [a, b] = [await send('touchStart', [{ x, y }]), await send('touchEnd', [])]; if (a && b) await click(x, y); };
+    // Its own way waits for a touch that never comes.
+    page.tap = async (what) => { const b = await page.locator(what).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
     return page;
   };
   return context;
