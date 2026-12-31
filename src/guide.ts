@@ -196,6 +196,8 @@ export class Guide {
   private async ask(act: string): Promise<void> {
     const controls = this.controls!, asked = controls.ask(act, controls.device === 'pad' ? 'pad' : 'keys');
     this.waiting = act;
+    // Safari gives a button no focus when it is clicked, and the place in the list would be lost.
+    Array.from(this.list.querySelectorAll<HTMLElement>('[data-ask]')).find((b) => b.dataset.ask === act)?.focus({ preventScroll: true });
     this.show();
     const changed = await asked;
     // Another one may be waiting already.

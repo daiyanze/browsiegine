@@ -86,6 +86,11 @@ is('nor over something else that lies in front', await look(), { open: false });
 await run(() => { window.front = false; });
 
 // ---- other keys ----
+// Safari gives a button no focus when it is clicked, and a script's click gives none anywhere.
+await go('title'); await page.click('#help');
+await page.evaluate(() => { document.activeElement.blur(); document.querySelector('[data-ask=jump]').click(); });
+is('the key that was chosen has the focus, also where a click gives none', await look(), { focus: 'jump' });
+await keyboard.press('Escape'); await page.evaluate(() => { guide.close(); });
 await go('title'); await page.click('#help');
 await page.click('[data-ask=jump]');
 is('a click on a key waits for the new one', await look(), { hint: 'Press the new one. Escape keeps the old one', focus: 'jump' });
