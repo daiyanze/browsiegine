@@ -1,5 +1,5 @@
 // The package for npm: only what belongs in it, and a project that has nothing but the package can load
-// it in Node, type-check against it and bundle it. Keeps the package at npm/out/engine.tgz.
+// it in Node, type-check against it and bundle it. Keeps the package at dist/npm/engine.tgz.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -10,9 +10,9 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const run = (cmd, args, cwd) => { try { return [true, execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: 'pipe' })]; } catch (e) { return [false, `${e.stdout}${e.stderr}`]; } };
 
-const [info] = JSON.parse(execFileSync('npm', ['pack', '--json'], { cwd: 'npm/out', encoding: 'utf8' }));
-const tgz = resolve('npm/out/engine.tgz');
-renameSync(join('npm/out', info.filename), tgz);
+const [info] = JSON.parse(execFileSync('npm', ['pack', '--json'], { cwd: 'dist/npm', encoding: 'utf8' }));
+const tgz = resolve('dist/npm/engine.tgz');
+renameSync(join('dist/npm', info.filename), tgz);
 
 const root = JSON.parse(readFileSync('package.json', 'utf8'));
 const names = info.files.map((f) => f.path);

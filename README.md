@@ -66,9 +66,10 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 
 版本号没变时不建新的 Release，也不发 npm。中途失败了，在 Actions 页重新运行失败的那一步就行，已经发出去的会跳过。
 
-- npm 包由 `npm/build.mjs` 生成到 `npm/out`：`src/` 编译成 JavaScript，旁边附上类型说明。`bun run npm` 生成并检查。直接从 GitHub 安装的人拿到的仍是 `src/`。
+- npm 包由 `npm/build.mjs` 生成到 `dist/npm`：`src/` 编译成 JavaScript，旁边附上类型说明。`bun run package` 生成并检查。直接从 GitHub 安装的人拿到的仍是 `src/`。
 - npm 不用存令牌。它在包的设置里认准这个仓库的 `release.yml`（Trusted Publisher），所以这个文件不能改名。
 - 发到 npm 的版本不能覆盖，也很难撤回。
+- 只有首个版本，或者自动发布坏了时，才在本地手动发：`bun run package`，再 `npm publish ./dist/npm --access public`。不要在仓库根目录直接 `npm publish`。
 - **现在还没有开始发 npm。** `package.json` 里有 `"private": true` 时会跳过这一步，第一次发布确认之后再去掉。
 
 ## 局域网联机

@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "noEmit": false, "declaration": true, "rootDir": "../src", "outDir": "out/dist" },
+  "compilerOptions": { "noEmit": false, "declaration": true, "rootDir": "../src", "outDir": "../dist/npm/dist" },
   "include": ["../src"]
 }

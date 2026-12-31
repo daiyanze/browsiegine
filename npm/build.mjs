@@ -1,10 +1,10 @@
-// Makes npm/out, what goes to npm: every file of src/ as JavaScript with its types beside it. Whoever
+// Makes dist/npm, what goes to npm: every file of src/ as JavaScript with its types beside it. Whoever
 // installs the engine from GitHub still gets src/ itself, so the package.json of the repository stays as it is.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const out = 'npm/out';
+const out = 'dist/npm';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 execFileSync('node_modules/.bin/tsc', ['-p', 'npm/tsconfig.json'], { stdio: 'inherit' });
