@@ -20,6 +20,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
+| Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
 | Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
 | A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
