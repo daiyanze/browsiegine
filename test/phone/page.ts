@@ -123,7 +123,9 @@ async function all(): Promise<void> {
 
   // ---- nobody is needed ----
   await attempt('the clock runs in even steps', async () => {
-    await frame(); const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
+    // A simulator that has only just opened the page may stand still for some seconds. The browser itself says when pictures flow.
+    for (let i = 0; i < 10; i++) await frame();
+    const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
     // A simulator without a graphics card may fall behind, but it is never too fast.
     return [rate > (auto ? 5 : 50) && rate < 70, `${rate.toFixed(1)} a second, ${seen.pictures} pictures`];
   });
