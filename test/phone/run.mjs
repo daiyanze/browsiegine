@@ -205,7 +205,7 @@ if (why && how === 'android') try { writeFileSync(`${out}/logcat.txt`, sh('adb',
 await enough(150000, hand?.close().catch((e) => console.log(String(e))));
 server.close();
 // Whether they were asked for again, and when, tells a slow machine from a browser that keeps its connections.
-if (failures) console.log(`      ${hangs.join(', ')}`);
+if (true) console.log(`      ${hangs.join(', ')}`);
 if (why) console.log(`BROKE  ${why}`);
 console.log(`${how}: ${passes} passed, ${failures} failed`);
 // 2 tells a machine that did not work from an engine that does not.

@@ -209,6 +209,20 @@ async function all(): Promise<void> {
     await a.load();
     return [a.picture('all').every((p) => p.naturalWidth > 0)];
   });
+  for (let k = 0; k < 6; k++) {
+    const mode = (['default', 'reload', 'other'] as const)[k % 3];
+    await attempt(`probe ${k} ${mode}`, async () => {
+      const t0 = performance.now(), at = () => +((performance.now() - t0) / 1000).toFixed(1), log: unknown[] = [];
+      const get = async (u: string, o: RequestInit = {}) => { try { const r = await fetch(u, { ...o, signal: AbortSignal.timeout(8000) }); const b = await r.blob(); log.push(['ok', b.size, at()]); } catch (e) { log.push([(e as Error).name, at()]); } };
+      for (let r = 0; r < 3; r++) { log.push(`round ${r}`); await Promise.all(Array.from({ length: 8 }, (_, i) => get(`hang.png?p${k}-${i}${mode === 'other' && r ? `-r${r}` : ''}`, mode === 'reload' && r ? { cache: 'reload' } : {}))); await wait(500); }
+      return [true, log];
+    });
+  }
+  for (let k = 0; k < 3; k++) await attempt(`engine ${k}`, async () => {
+    const a = new Assets({ pictures: { all: Array.from({ length: 8 }, (_, i) => `hang.png?e${k}-${i}`) } }, () => {}, 8);
+    await a.load(); return [true];
+  });
+  tell({ done: true }); await new Promise(() => {});
   await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
     const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
     t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);

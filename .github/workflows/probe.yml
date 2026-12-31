@@ -1,9 +1,9 @@
 name: Probe
 on: { push: { branches: [claude/webkit-probe] } }
 jobs:
-  probe:
+  iphone:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -11,5 +11,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: |
           bun docs/build.mjs
-          sudo safaridriver --enable
-          bun test/phone/run.mjs safari
+          which xcodegen || brew install xcodegen
+          xcodebuild -version
+          id=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices available | grep "$id"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b | tail -1
+      - name: The page in Safari
+        # A simulator that does not get going says nothing about the engine, so that is tried once more.
+        run: bun test/phone/run.mjs iphone || { [ $? = 2 ] && bun test/phone/run.mjs iphone again; }
