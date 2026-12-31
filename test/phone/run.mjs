@@ -111,11 +111,13 @@ const hands = {
     const x = spawn('sh', ['-c', `exec xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${kept} CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
     let over = false;
     x.on('exit', () => { over = true; });
-    return { alone: true, over: () => over, async close() {
+    return { alone: true, over: () => over, shot: async (name) => { execFileSync('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { stdio: 'ignore' }); }, async close() {
+      // The test hears that it is over, or what it kept would be lost.
+      now = `${++n} done`;
       for (let i = 0; i < 60 && !over; i++) await wait(1000);
       x.kill();
       const lines = readFileSync(log, 'utf8').split('\n');
-      console.log(why ? lines.slice(-60).join('\n') : lines.filter((l) => /NOTE there|error:/.test(l)).join('\n'));
+      console.log(why || failures ? lines.slice(-250).join('\n') : lines.filter((l) => /NOTE there|error:/.test(l)).join('\n'));
       try { execFileSync('xcrun', ['xcresulttool', 'export', 'attachments', '--path', kept, '--output-path', out], { timeout: 60000, stdio: 'ignore' }); } catch { /* No pictures, then. */ }
     } };
   },
@@ -129,7 +131,13 @@ try {
   while (!ended && !why) {
     await wait(50);
     if (Date.now() - told > (hand.alone && !n ? 360000 : 120000)) why = 'the page says nothing any more';
-    if (hand.alone) { if (hand.over() && !ended) { await wait(1000); if (!ended) why = 'Xcode ended before the page did'; } continue; }
+    if (hand.alone) {
+      // Before and after what Xcode does about it.
+      const next = asked.shift();
+      if (next) for (const when of ['a', 'b']) { await wait(1500); await hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}-${when}`).catch(() => {}); }
+      if (hand.over() && !ended) { await wait(1000); if (!ended) why = 'Xcode ended before the page did'; }
+      continue;
+    }
     const next = asked.shift();
     if (!next) continue;
     await wait(300);

@@ -27,6 +27,16 @@ final class PageTest: XCTestCase {
     return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY))
   }
 
+  /// Safari explains itself over a page that is new to it, and takes the first touch for that.
+  func clearTips() {
+    let close = app.buttons["Close"].firstMatch
+    // It can leave by itself at any moment. A snapshot then throws, where a tap would fail the test.
+    guard close.waitForExistence(timeout: 6), let at = try? close.snapshot().frame else { return }
+    print("NOTE closing a tip of Safari")
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.midX, dy: at.midY)).tap()
+    sleep(1)
+  }
+
   func testPage() {
     XCUIDevice.shared.orientation = .portrait
     // The very first link only opens Safari's start page.
@@ -38,6 +48,7 @@ final class PageTest: XCTestCase {
     while Date() < end {
       let now = next()
       if now == last || now.isEmpty { usleep(300_000); continue }
+      if last.isEmpty { clearTips() }
       last = now
       if now.hasSuffix(" done") { shot("end"); return }
       let words = now.split(separator: " ", maxSplits: 2).map(String.init), what = words[1], name = words.count > 2 ? words[2] : ""
