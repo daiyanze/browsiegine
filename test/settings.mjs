@@ -142,6 +142,7 @@ check('none of this is kept', !/en|0\.5/.test(await run(() => localStorage.getIt
   is('with friends there is no limit', await cost(), { fps: 30, limit: 0 });
   const friends = await rate(); check('so that every picture is drawn', friends > 95, `${friends}%`);
   await q(() => { window.room.leave(); window.room.leave(); }); is('and afterwards there is', await cost(), { limit: 30 });
+  await q(() => { picture.together = true; }); is('nor with friends in another way', await cost(), { limit: 0 });
   await load(p); is('the next visit has the same', await cost(), { fps: 30, sharp: 1.5 });
   await q(() => window.settings.host({ fps: 60, sharp: 1 })); is('the page around it can only take away', await cost(), { fps: 30, sharp: 1, log: 'sharp' });
   await q(() => window.settings.host({})); is('and gives it back', await cost(), { fps: 30, sharp: 1.5, log: 'sharp' });

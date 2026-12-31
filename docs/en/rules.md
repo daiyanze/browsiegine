@@ -60,7 +60,7 @@ picture.sharp = 1.5;   // at most 1.5 canvas pixels for each CSS pixel; 2 by def
 ```
 
 - `Loop` leaves out the frames beyond `fps`, and the rules run just as fast. On a 120 Hz screen, 60 means half as many pictures, and it feels a little less direct, so it is best left to the player, see [Settings](settings.md#saving-power).
-- While a room with friends is open, `fps` does nothing, or everybody would see the others later.
+- While a room with friends is open, `fps` does nothing, or everybody would see the others later. A game that is connected in another way than by a `Room` sets `picture.together = true` for as long as it is.
 - `fillWindow` and `Stage` go by `sharp` themselves. When you change it the window gets a `resize`, and the canvas is sized anew. If you size a canvas yourself, use `picture.scale()` in place of `devicePixelRatio`.
 
 Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again.
