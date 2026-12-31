@@ -162,7 +162,11 @@ export class Match<S, I> {
   /** Guests: nothing has come from the host for a second. It may be looking at something else. */
   get waiting(): boolean { return !this.leading && performance.now() - this.at > 1000; }
 
-  step(): void { if (this.room.closed || (this.leading && !this.room.linked)) return; if (this.leading) this.lead(); else this.follow(); }
+  step(): void {
+    // Some games bring a room of their own, with only what they need. One that does not say that it is out is not.
+    if (this.room.closed || (this.leading && this.room.linked === false)) return;
+    if (this.leading) this.lead(); else this.follow();
+  }
 
   /** Only the host: goes to `told` on every device. */
   tell(what: unknown): void {

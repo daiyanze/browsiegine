@@ -15,7 +15,10 @@ export { Motion } from './motion';
 export { Mic } from './mic';
 export { Webcam } from './webcam';
 export { Menu, ahead } from './menu';
+export type { Screen } from './shell';
+export { Shell } from './shell';
 export { Nudges } from './nudges';
+export { Assets, AssetsError } from './assets';
 export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
 export { Clips } from './clips';
@@ -31,6 +34,10 @@ export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';
 export { Figures } from './figures';
+export type { Move } from './moves';
+export { Moves, pictureAt } from './moves';
+export type { Ease } from './tween';
+export { Tween, ease, mix } from './tween';
 export { FONT, words } from './words';
 export type { Blind, Shape } from './dark';
 export { Dark, sight } from './dark';
@@ -40,6 +47,12 @@ export type { Lens, Spot } from './ground';
 export { GroundView } from './ground';
 export type { Ball, BallRules, Knock, Solid } from './ball';
 export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
+
+// Flat things in each other's way: walls, shots, and ground seen from the side.
+export type { Box, Disc, Hit } from './hits';
+export { allHits, firstHit, moveRound, pushOut, touches } from './hits';
+export type { Body, Bump, Falling, Platform } from './platforms';
+export { letGo, moveBody, newBody, stepPlatforms, topAt } from './platforms';
 
 // Ground made of cells: standing on it, seeing and shooting over it, finding the way.
 export type { Way } from './grid';
