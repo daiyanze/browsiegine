@@ -1,8 +1,10 @@
+import { picture } from './picture';
+
 /** After these a picture that stands still may have to be drawn again. Another size empties the canvas. */
 const STIRS = ['resize', 'visibilitychange', 'focus', 'pointerdown', 'pointerup', 'click', 'keydown', 'keyup'];
 
 /**
- * The clock of a game. `frame` runs once for every picture. A game whose rules go in fixed steps
+ * The clock of a game. `frame` runs once for every picture, or less often if `picture.fps` says so. A game whose rules go in fixed steps
  * calls `steps` in there and draws `between` the last two of them; any other game uses `dt` as it is.
  */
 export class Loop {
@@ -24,8 +26,13 @@ export class Loop {
   start(): void {
     cancelAnimationFrame(this.asked);
     this.before = 0;
+    let next = 0;
     const run = (now: number) => {
       this.asked = requestAnimationFrame(run);
+      const gap = picture.limit && 1000 / picture.limit;
+      // The clock of the screen is not exact: one that shows just as many as wanted leaves none out.
+      if (gap && now < next - Math.min(1, gap / 8)) return;
+      next = Math.max(now, Math.min(next, now) + gap);
       const dt = this.before ? Math.min(this.most, (now - this.before) / 1000) : 0;
       this.before = now;
       this.frame(dt);

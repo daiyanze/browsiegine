@@ -34,7 +34,7 @@ globalThis.removeEventListener = page.removeEventListener.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -46,6 +46,22 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   const had = n; loop.rest(); at(20000);
   check('nor after a pause', n === had);
   check('the rest lies between two steps', loop.between >= 0 && loop.between < 1);
+}
+{
+  // Screens are never quite exact, and none may lose a picture because of it.
+  const rate = (hz, fps) => {
+    let drawn = 0, sum = 0, t = 1000, wide = 0;
+    picture.fps = fps;
+    const loop = new Loop((dt) => { drawn++; sum += dt; wide = Math.max(wide, dt); });
+    loop.start();
+    for (let i = 0; i < hz * 20; i++) { t += 1000 / hz + (i % 2 ? 0.2 : -0.2); const f = frames; frames = []; for (const g of f) g(t); }
+    loop.stop(); picture.fps = 0;
+    return { fps: drawn / 20, secs: sum, wide };
+  };
+  for (const [hz, fps, want] of [[60, 60, 60], [59.94, 60, 59.94], [60.3, 60, 60.3], [120, 60, 60], [144, 60, 60], [90, 60, 60], [120, 30, 30], [120, 0, 120]]) {
+    const r = rate(hz, fps);
+    check(`a screen of ${hz} Hz shows ${want} when ${fps || 'all'} are wanted, and time runs as fast`, Math.abs(r.fps - want) < 0.3 && Math.abs(r.secs - 20) < 0.1 && r.wide < 2.2 / (fps || hz), JSON.stringify(r));
+  }
 }
 {
   let moves = true, drawn = 0, t = 0;
