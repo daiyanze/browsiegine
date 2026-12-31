@@ -28,7 +28,7 @@ const tell = (r: object) => {
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
 /** How long to wait for a hand. Xcode once took 53 seconds before it touched the simulator. `run.mjs` gives up after 120 without a word. */
 const HAND = 100000;
-const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 90000 : HAND0).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
+const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 110000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
 addEventListener('error', (e) => note('no errors', false, `${e.message} ${e.filename}:${e.lineno}`));
 addEventListener('unhandledrejection', (e) => note('no errors', false, String(e.reason)));
 
