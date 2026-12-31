@@ -8,7 +8,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -64,9 +64,16 @@ async function sure(act, done, secs = 40) {
   for (let i = 0; i < secs; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
   throw new Error(`the device does not obey: ${act}`);
 }
-/** Android says that it has begun long before it is done with it. Until then it may cover the page, or close the browser. */
+/**
+ * A phone says that it has begun long before it is done with it. Until then Android may cover the page or close the
+ * browser, and an iPhone stands still for seconds. The simulator of an iPhone runs as programs of this computer.
+ */
 async function calm() {
-  const at = Date.now(), busy = () => { const t = adb('cat', '/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number); return { idle: t[3] + t[4], all: t.reduce((a, b) => a + b) }; };
+  const at = Date.now(), busy = () => {
+    if (how === 'iphone') { const t = cpus().map((c) => c.times); return { idle: t.reduce((a, b) => a + b.idle, 0), all: t.reduce((a, b) => a + b.idle + b.user + b.sys + b.nice + b.irq, 0) }; }
+    const t = adb('cat', '/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number);
+    return { idle: t[3] + t[4], all: t.reduce((a, b) => a + b) };
+  };
   for (let quiet = 0, was = busy(); quiet < 4 && Date.now() - at < 180000;) { await wait(2500); const is = busy(); quiet = (is.idle - was.idle) / (is.all - was.all) > 0.6 ? quiet + 1 : 0; was = is; }
   console.log(`      waited ${Math.round((Date.now() - at) / 1000)} s for the device to calm down`);
 }
@@ -124,6 +131,7 @@ const hands = {
   },
   /** The test in ios/ looks at `/next` by itself. */
   async iphone() {
+    await calm();
     const id = Object.values(JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], 60000)).devices).flat()[0]?.udid;
     if (!id) throw new Error('no simulator is booted');
     execFileSync('xcodegen', ['-q'], { cwd: 'test/phone/ios' });
