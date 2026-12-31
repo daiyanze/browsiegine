@@ -50,6 +50,19 @@ const loop = new Loop((dt) => {
 
 You tell it whether anything moves now. After that it still says yes for half a second, and again for half a second when the window changes or the player presses something, so another size of the window leaves no empty canvas. A demo behind the title moves, and so does a round with friends that goes on.
 
+During play the power goes into how often a second you draw, and how many pixels each time. Both can have a limit, for the whole page:
+
+```ts
+import { picture } from 'syndroo';
+
+picture.fps = 60;      // at most 60 pictures a second; 0 is as many as the screen shows (the default)
+picture.sharp = 1.5;   // at most 1.5 canvas pixels for each CSS pixel; 2 by default
+```
+
+- `Loop` leaves out the frames beyond `fps`, and the rules run just as fast. On a 120 Hz screen, 60 means half as many pictures, and it feels a little less direct, so it is best left to the player, see [Settings](settings.md#saving-power).
+- While a room with friends is open, `fps` does nothing, or everybody would see the others later. A game that is connected in another way than by a `Room` sets `picture.together = true` for as long as it is.
+- `fillWindow` and `Stage` go by `sharp` themselves. When you change it the window gets a `resize`, and the canvas is sized anew. If you size a canvas yourself, use `picture.scale()` in place of `devicePixelRatio`.
+
 Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again.
 
 ## One convention

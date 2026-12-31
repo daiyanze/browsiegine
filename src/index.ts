@@ -2,6 +2,7 @@
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
+export { picture } from './picture';
 export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Bound, Device, Side } from './controls';

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Atlas } from './atlas';
 import { WebGLPainter } from './painter';
 import type { Painter } from './painter';
+import { picture } from '../picture';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -100,7 +101,7 @@ export class Stage {
   resize(w: number, h: number): void {
     this.w = w;
     this.h = h;
-    this.painter.size(w, h, Math.min(devicePixelRatio || 1, 2) * this.sharp);
+    this.painter.size(w, h, picture.scale() * this.sharp);
     this.eyes.aspect = this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
   }
@@ -109,7 +110,8 @@ export class Stage {
     if (ms > 250) return false;
     this.time += ms;
     if (++this.frames < 60) return false;
-    this.slow = this.time / this.frames > 21 ? this.slow + 1 : 0;
+    // Fewer pictures because the player wants fewer are not slow.
+    this.slow = this.time / this.frames > Math.max(21, picture.limit && 1250 / picture.limit) ? this.slow + 1 : 0;
     this.time = this.frames = 0;
     if (this.slow < 2 || this.sharp <= least) return false;
     this.sharp = Math.max(least, this.sharp * 0.8);
