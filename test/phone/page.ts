@@ -27,7 +27,9 @@ const tell = (r: object) => {
 };
 /** `ok` is null for what this device does not have, which is no mistake. */
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
-const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 90000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
+/** How long to wait for a hand. Xcode once took 53 seconds before it touched the simulator. `run.mjs` gives up after 120 without a word. */
+const HAND = 100000;
+const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 110000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
 addEventListener('error', (e) => note('no errors', false, `${e.message} ${e.filename}:${e.lineno}`));
 addEventListener('unhandledrejection', (e) => note('no errors', false, String(e.reason)));
 
@@ -213,13 +215,13 @@ async function all(): Promise<void> {
   if (!('ontouchstart' in window)) note('touch', null, 'this device has none');
   else {
     say('Tap the yellow button.', '点一下黄色按钮。'); ask('press Jump');
-    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, 60000); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
+    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, HAND); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
     await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 8000), sounds.map((c) => c.state)]);
     await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; });
     say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); ask('push Stick');
-    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, 60000), seen.far]);
-    await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : 60000), controls.move]);
-    if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, 60000)]); }
+    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, HAND), seen.far]);
+    await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : HAND), controls.move]);
+    if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
   }
 
@@ -229,7 +231,7 @@ async function all(): Promise<void> {
   await attempt('the line opens in the press', async () => [typing && document.activeElement === q('input'), String(document.activeElement?.tagName)]);
   ask('type hey');
   const [jumps, zoom] = [seen.jumps, visualViewport?.scale ?? 1];
-  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, 60000); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; });
+  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, HAND); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; });
   await attempt('the keyboard leaves the page as it was', async () => { await wait(1200); const r = canvas.getBoundingClientRect(); return [Math.abs((visualViewport?.scale ?? 1) - zoom) < 0.01 && Math.abs(r.top) < 2 && Math.abs(r.height - innerHeight) < 2 && !scrollY, [zoom, visualViewport?.scale, r.top, r.height, innerHeight, scrollY]]; });
 
   if ('ontouchstart' in window) {
@@ -237,10 +239,10 @@ async function all(): Promise<void> {
     const wide = () => innerWidth > innerHeight, was = wide();
     say('Turn the phone on its side. If nothing happens, unlock its rotation.', '把手机横过来。没反应的话，先关掉系统的方向锁定。');
     ask('turn');
-    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, 60000); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; });
+    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; });
     say('And back.', '再转回来。');
     ask('turn back');
-    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, 60000); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; });
+    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; });
 
     // ---- away and back ----
     let gone = false, back = false;
@@ -248,16 +250,16 @@ async function all(): Promise<void> {
     seen.most = 0;
     say('Go to the home screen, wait three seconds and come back here.', '回到手机主屏幕，等三秒，再切回这里。');
     ask('leave');
-    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, 60000); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
+    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, HAND); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
     await attempt('and it is paused', async () => [shell.now === 'paused' && !q('#paused').hidden, shell.now]);
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
     ask('press Go on');
-    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, 60000), shell.now]);
+    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, HAND), shell.now]);
     const n = seen.jumps, b = beats;
     say('Tap the yellow button once more.', '再点一下黄色按钮。'); ask('press Jump');
     await attempt('and the sound comes back with the next tap', async () => {
-      const ok = await until(() => seen.jumps > n, 60000), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
+      const ok = await until(() => seen.jumps > n, HAND), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
       return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)) && (await until(() => beats > b + 1, 5000)), [...sounds.map((c) => c.state), b, beats]];
     });
     say('Now leave the phone alone for half a minute.', '现在半分钟不要碰手机。');
