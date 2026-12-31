@@ -60,6 +60,9 @@ addEventListener('click', () => { for (const s of Object.values(all)) s.wake(); 
     check(`${kind}: but not before a long sound has ended`, await state() === 'running' && await until('suspended'));
     await tab.click('p');
     check(`${kind}: a press wakes it too`, await until('running'));
+    // In Safari the card still says at that moment that it runs, though it has been told to stop. Here it is made to.
+    const torn = await tab.evaluate((k) => new Promise((f) => { const c = all[k].c, stop = c.suspend; c.suspend = () => { c.suspend = stop; const done = c.suspend(); Object.defineProperty(c, 'state', { configurable: true, get: () => 'running' }); all[k].play('a'); delete c.state; setTimeout(() => f(c.state), 250); return done; }; }), kind);
+    check(`${kind}: a sound just as it goes to rest wakes it again`, torn === 'running', torn);
   }
   await tab.waitForFunction(() => all.synth.c.state === 'suspended');
   // A browser that wants another press first.
