@@ -6,7 +6,7 @@
 
 ## 在游戏里用
 
-`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.1.0`：
+`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.2.0`：
 
 ```json
 "dependencies": { "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }

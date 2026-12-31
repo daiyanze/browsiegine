@@ -1,6 +1,6 @@
 {
   "name": "@syndroo/engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "自研网页游戏引擎",
   "license": "MIT",
   "private": true,
