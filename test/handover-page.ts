@@ -1,6 +1,6 @@
 // Several devices in one page, each with a room and a match of its own. They really connect. What a
 // test does to them is done to the lines between them, see `freeze` and `part`.
-import { Match, meetTabs, Room } from '../src/lan';
+import { Chat, Match, meetTabs, Room } from '../src/lan';
 
 interface State { t: number; chance: number; all: { id: number; x: number }[] }
 export class Device {
@@ -11,10 +11,14 @@ export class Device {
   hosts: number[] = [];
   told: string[] = [];
   said: string[] = [];
+  chat: Chat;
+  /** What stands in the chat, with the seat of who wrote it. */
+  get lines(): string { return this.chat.lines.map((l) => `${l.from}:${l.text}`).join(); }
   loads = 0;
   asleep = false;
   private held: (() => void)[] = [];
   constructor(readonly room: Room) {
+    this.chat = new Chat(room, { quick: { go: `go ${room.me}` } });
     room.on('ended', (how) => { this.ended = how; });
     room.on('host', (id) => this.hosts.push(id));
     room.on('said', (from, d) => this.said.push(`${from}:${d}`));

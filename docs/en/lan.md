@@ -4,7 +4,7 @@ One device is the host, and the others on the same Wi-Fi connect straight to it.
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
-The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby, voice and touch.
+The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby, voice, chat and touch.
 
 ## Opening and joining a room
 
@@ -179,6 +179,48 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `none` | There is no microphone |
 | `busy` | There is one, but it cannot be used now. Another program may have it |
 | `unsupported` | The browser cannot do it, or the page was not opened over https |
+
+## Writing
+
+People in one room can write to each other, to everybody or only to their own channel. Every device makes a `Chat`, and the lines go the same way as the game does, over no server. The engine only sends and receives them; how they look is up to the game.
+
+<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
+```ts
+import { Chat } from '@syndroo/engine/lan';
+
+const chat = new Chat(room, {                // make it on entering; earlier lines do not come
+  channel: 'red',
+  quick: { gather: 'Gather here', wait: 'Wait for me' },   // everybody reads these in their own language
+});
+
+chat.on('line', (line) => {                  // a new one, the own ones too
+  const p = document.createElement('p');
+  p.textContent = `${line.from}: ${line.text}`;   // never innerHTML
+  list.append(p);
+});
+if (chat.say('Hello') === 'soon') show('Too many at once');
+chat.say('Go left', { channel: true });      // only to those in the same channel
+chat.quick('gather');
+```
+
+| Of a chat | What it does |
+|---|---|
+| `say(text, { channel })`, `quick(name, { channel })` | Says a line; says one of the quick ones |
+| `lines` | What was said in this room so far, the last 100 at most |
+| `channel` | Where this player is, `''` for nowhere. It is apart from that of the voice; to keep them the same, set both |
+| `mute(id, on)`, `muted(id)` | Blocks one player and takes away the lines that are there. Only on this device, and that player does not learn of it |
+| `on('line')`, `on('change')` | A new line came; the lines, the channel or who is blocked changed |
+| `close` | Leaves the chat. Leaving the room does that by itself |
+
+`say` and `quick` tell what became of it: `ok` it was sent, `empty` there was nothing in it, `soon` too many in a short time, `nowhere` this player is in no channel, `over` the room has ended.
+
+- **Show it with `textContent`.** Others can send anything, and as HTML it could take over the page.
+- A line has 120 letters at most, and line breaks become spaces. Five can go at once, then one every 1.5 seconds. A game that was tampered with and floods the others is cut off by those who receive it.
+- With `handover` nothing is lost when the host goes: what is said in those seconds arrives once the new host is there, and only once.
+- A line for a channel only goes to those in it, but by way of the host's device. A host with a game that was tampered with could read it. That is different from the voice.
+- Nothing is kept once the page is closed. The engine does not filter bad language.
+
+For the line to type in there is [`Typing`](controls.md#typing), which takes care of the Enter key, input methods and the keyboard of a phone.
 
 ## Finding each other
 

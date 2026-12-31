@@ -156,6 +156,85 @@ const cases = {
     r['with its state'] = c.match.state().t > t && d.match.state().t > t;
     return r;
   },
+  'chat, with a host that crashes': async () => {
+    const { group, wait, until } = lab;
+    const [a, b, c, d] = await group(4);
+    c.chat.say('one'); a.chat.say('two');
+    await until(() => [a, b, c, d].every((x) => x.chat.lines.length === 2), 3000);
+    const before = [a, b, c, d].every((x) => x.lines.split(',').sort().join() === '0:two,2:one');
+    d.chat.channel = c.chat.channel = 'red';
+    await wait(200);
+    a.crash();
+    c.chat.say('three'); await wait(1000); d.chat.say('four', { channel: true }); await wait(1000); b.chat.say('five');
+    await until(() => b.room.host && [c, d].every((x) => x.room.lead === 1), 9000);
+    const came = await until(() => c.chat.lines.length === 5 && d.chat.lines.length === 5 && b.chat.lines.length === 4, 3000);
+    await wait(500);
+    return { 'everybody reads it': before, 'what was said meanwhile comes after all, and once': came >= 0 && [c, d].every((x) => x.lines.split(',').sort().join() === '0:two,1:five,2:one,2:three,3:four'), 'but not to another channel': b.lines.split(',').sort().join() === '0:two,1:five,2:one,2:three' };
+  },
+  'chat, with a host that sleeps': async () => {
+    const { group, wait, until } = lab;
+    const [a, b, c] = await group(3);
+    a.chat.mute(2);
+    a.freeze();
+    await wait(1000);
+    b.chat.say('gone?'); c.chat.say('yes');
+    await wait(1000);
+    const alone = b.lines === '1:gone?';
+    await until(() => b.room.host && c.room.lead === 1, 9000);
+    await wait(1000);
+    a.thaw();
+    const back = await until(() => a.lines === '1:gone?', 5000);
+    a.chat.say('here');
+    const again = await until(() => b.lines.endsWith('0:here') && c.lines.endsWith('0:here'), 2000);
+    await wait(500);
+    return { 'without a host nothing arrives': alone, 'it reads what it missed': back >= 0 && a.chat.lines.length === 2, 'the others read it once': again >= 0 && b.chat.lines.length === 3 && c.chat.lines.length === 3, 'who is blocked stays so': a.chat.muted(2) };
+  },
+  'chat, who reads what': async () => {
+    const { Room, add, group, wait, until, meeting } = lab;
+    const about = meeting(), a = add(await Room.open(about)), join = async () => add(await Room.join(a.room.code, about));
+    const b = await join(), c = await join();
+    await wait(300);
+    const r = {};
+    a.chat.channel = b.chat.channel = 'red';
+    await wait(200);
+    const raw = []; const hear = c.chat.hear.bind(c.chat); c.chat.hear = (f, w) => { raw.push(w); hear(f, w); };
+    b.chat.say('psst', { channel: true });
+    await until(() => a.lines, 1000); await wait(200);
+    r['a line for a channel only goes to those in it'] = a.lines === '1:psst' && !raw.length && a.chat.lines[0].channel === 'red';
+    c.chat.channel = '';
+    r['without a channel there is nobody to tell'] = c.chat.say('x', { channel: true }) === 'nowhere' && c.chat.say(' \n\u200b ') === 'empty';
+    c.chat.quick('go');
+    await until(() => a.chat.lines.length === 2 && b.chat.lines.length === 2, 1000);
+    r['a quick line is read in the own words'] = a.lines.endsWith('2:go 0') && b.lines.endsWith('2:go 1') && c.lines === '2:go 2' && a.chat.lines[1].quick === 'go';
+    b.chat.say('a\n\u202eb' + 'x'.repeat(300) + '👨‍👩‍👧');
+    await until(() => a.chat.lines.length === 3, 1000);
+    const long = a.chat.lines[2].text;
+    r['it is one line, and not too long'] = long.startsWith('a bx') && [...long].length === 120;
+    b.chat.say('👨‍👩‍👧 é');
+    await until(() => a.chat.lines.length === 4, 1000);
+    r['emoji stay whole'] = a.chat.lines[3].text === '👨‍👩‍👧 é';
+    const said = Array.from({ length: 6 }, () => a.chat.say('spam'));
+    r['too many at once are stopped'] = said.join() === 'ok,ok,ok,ok,ok,soon';
+    await wait(1600);
+    r['and after a while one may again'] = a.chat.say('spam') === 'ok';
+    // A game that was tampered with keeps to nothing.
+    const n = b.chat.lines.length;
+    for (let i = 0; i < 200; i++) c.room.call('chat', { t: 'line', id: 'z' + i, text: 'flood' });
+    for (const bad of [null, 7, {}, { t: 'line' }, { t: 'line', id: {}, text: { a: 1 }, quick: 5, channel: [] }, { t: 'hi' }]) c.room.call('chat', bad);
+    await wait(500);
+    r['a flood is cut off'] = b.chat.lines.length - n <= 32 && b.chat.lines.length > n;
+    b.chat.mute(2);
+    r['blocking takes the lines away'] = !b.lines.includes('2:') && b.lines.includes('0:spam');
+    c.room.leave();
+    await until(() => b.room.seats.length === 2, 2000);
+    const d = await join();
+    await wait(300);
+    d.chat.say('new');
+    r['but not those of the next one in that seat'] = d.room.me === 2 && (await until(() => b.lines.endsWith('2:new'), 1000)) >= 0;
+    b.room.leave();
+    r['after the room nothing is said'] = b.chat.say('x') === 'over' && b.chat.lines.length > 0;
+    return r;
+  },
   'everything at once': async () => {
     const { group, until, wait } = lab;
     const all = await group(6);

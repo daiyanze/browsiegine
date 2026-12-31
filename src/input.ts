@@ -1,6 +1,8 @@
 // While the game runs, keyboard and mouse belong to the game. Events are swallowed in the
 // capture phase on window, so nothing on the page is really clicked, typed into or scrolled.
 
+import { pressed, typed, whenTyping } from './typing';
+
 const SWALLOW = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'dragstart', 'selectstart', 'keypress'];
 
 /** The thumb stick: where it was put down and where the thumb is now, in window coordinates. */
@@ -160,8 +162,10 @@ export class Input {
   attach(): void {
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, passive = false) => {
       const opts = { capture: true, passive };
-      window.addEventListener(type, fn as EventListener, opts);
-      this.offs.push(() => window.removeEventListener(type, fn as EventListener, opts));
+      // What is typed and pressed in a `Typing` belongs to it. The rest of the window still belongs to the game.
+      const heard = (e: Event) => { if (typed(e)) return; if (type === 'pointerdown' || type === 'touchstart') pressed(e); (fn as EventListener)(e); };
+      window.addEventListener(type, heard, opts);
+      this.offs.push(() => window.removeEventListener(type, heard, opts));
     };
     const stop = (e: Event) => {
       e.preventDefault();
@@ -204,6 +208,7 @@ export class Input {
       stop(e);
     });
     on('blur', () => this.letGo(), true);
+    this.offs.push(whenTyping(() => { this.letGo(); this.pressed.clear(); }));
     for (const t of SWALLOW) on(t as keyof WindowEventMap, stop);
     const active = document.activeElement as HTMLElement | null;
     if (active && active !== document.body && active.blur) active.blur();

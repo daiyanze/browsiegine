@@ -4,7 +4,7 @@
 
 ::demo lan 左边是房主，右边是朋友，在任意一边点一下或拖动，那一边的玩家就会走过去
 
-例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo)，它有房间码、二维码、等人的界面、语音和手机操作。
+例子里的两个玩家在同一张网页上，但连接是真的。完整的双人游戏见 [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo)，它有房间码、二维码、等人的界面、语音、文字聊天和手机操作。
 
 ## 开房间和加入
 
@@ -179,6 +179,48 @@ voice.on('change', () => {                   // 有人说话、静音、换频�
 | `none` | 没有麦克风 |
 | `busy` | 有，但现在用不了，可能被别的程序占着 |
 | `unsupported` | 浏览器不支持，或者网页不是用 https 打开的 |
+
+## 文字聊天
+
+同一个房间里的人可以发文字，发给所有人，或者只发给自己的频道。每台设备各建一个 `Chat`，消息和游戏数据走同一条路，不经过服务器。引擎只管收发，样子由游戏决定。
+
+<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
+```ts
+import { Chat } from '@syndroo/engine/lan';
+
+const chat = new Chat(room, {                // 一进房间就建，之前的消息收不到
+  channel: 'red',
+  quick: { gather: '集合', wait: '等我' },     // 快捷短句，每个人看到的是自己语言里的那句
+});
+
+chat.on('line', (line) => {                  // 新消息，自己发的也在内
+  const p = document.createElement('p');
+  p.textContent = `${line.from}: ${line.text}`;   // 不要用 innerHTML
+  list.append(p);
+});
+if (chat.say('大家好') === 'soon') show('发得太快了');
+chat.say('走左边', { channel: true });        // 只给同一频道的人
+chat.quick('gather');
+```
+
+| 聊天的属性和方法 | 做什么 |
+|---|---|
+| `say(text, { channel })`、`quick(name, { channel })` | 发文字；发一句快捷短句 |
+| `lines` | 这个房间里到现在为止的消息，最多留最近 100 条 |
+| `channel` | 自己在哪个频道，`''` 是哪都不在。和语音是分开的，要一致就两边都写 |
+| `mute(id, on)`、`muted(id)` | 屏蔽某个人，已有的消息也会拿掉。只在自己这边生效，对方不会知道 |
+| `on('line')`、`on('change')` | 来了新消息；消息、频道或屏蔽有变化 |
+| `close` | 退出聊天。离开房间时会自动退出 |
+
+`say` 和 `quick` 会告诉你结果：`ok` 发出去了，`empty` 没有内容，`soon` 发得太快，`nowhere` 自己不在任何频道，`over` 房间已经结束。
+
+- **文字用 `textContent` 显示。** 别人可以发来任何东西，当成 HTML 放进网页就会被人利用。
+- 一条最多 120 个字，换行会变成空格。一口气最多发 5 条，之后每 1.5 秒一条。改过的游戏刷屏，也会被收的那边截住。
+- 开了 `handover` 时，房主走了消息也不会丢：换人那几秒里发的，等新房主接上后会补到，不会重复。
+- 频道的消息只送给同一频道的人，但要经过房主的设备转发。改过的游戏当房主就能看到，这一点和语音不同。
+- 聊天记录不保存，网页关掉就没了。引擎不过滤脏话。
+
+打字用的输入框见 [`Typing`](controls.md#typing)，它会处理好回车、输入法和手机键盘。
 
 ## 怎么找到彼此
 
