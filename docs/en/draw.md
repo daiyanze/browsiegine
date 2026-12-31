@@ -36,6 +36,33 @@ g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
 - The camera does not shake for players who asked their system for reduced motion.
 - When all of the world fits, `whole(width, height)` puts it in the middle and nothing has to follow.
 
+## Light and dark
+
+A dark sheet over the world, with holes where there is light. A light is round, or it stops at the walls.
+
+::demo dark Press or drag to move the lamp, or use WASD
+
+<!-- given: declare const cam: { ox: number; oy: number; scale: number }, me: { x: number; y: number }, fires: { x: number; y: number }[], walls: { x: number; y: number; w: number; h: number }[]; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
+```ts
+import { Dark, sight } from 'syndroo';
+
+const dark = new Dark('#0b1030');          // the colour of the night
+
+// for each picture, after the world and before the score
+const x = -cam.ox / cam.scale, y = -cam.oy / cam.scale;
+dark.begin(x, y, canvas.width / cam.scale, canvas.height / cam.scale, 0.8);   // how dark, from 0 to 1
+for (const f of fires) dark.light(f.x, f.y, 160);                             // a round light, 160 far
+dark.light(me.x, me.y, 260, 1, { shape: sight(me.x, me.y, 260, walls) });     // one that walls stop
+dark.draw(g);                              // lies over the world
+```
+
+- The fourth number of `light` is how bright it is, from 0 to 1. `core: 0.6` keeps the inner 60 percent fully bright. For a fire that flickers, change the size a little for each picture.
+- `dark.show(shape)` lights a whole shape evenly: what somebody sees, rather than what a lamp lights.
+- For `sight` the walls are a list of boxes and circles, or a [Grid](grid.md). For any other ground pass a function that says how far one sees in a direction. The number after it is how deep light gets into a wall, so that its edge can be seen.
+- `new Dark(color, 960)` takes more pixels, for sharp shadows. The usual 480 are enough for soft light.
+- It is only a picture. Whether an enemy sees you is for the rules to say, for example with `grid.clear`.
+- `dark.canvas` is the sheet itself. Use it for a small map, or put it on the ground of a 3D world with `Sheet`.
+
 ## Bits
 
 Dust, sparks, rings and numbers that float up: all that is gone in a moment and means nothing to the rules.

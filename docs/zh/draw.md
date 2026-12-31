@@ -36,6 +36,33 @@ g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
 - 玩家在系统里设了“减少动态效果”时，镜头不会震。
 - 整个世界都放得下时，用 `whole(宽, 高)` 把它摆在正中，不用跟随。
 
+## 明暗
+
+在世界上盖一层黑，有光的地方挖亮。光可以是圆的，也可以被墙挡住。
+
+::demo dark 按住或拖动来移动灯，也可以用 WASD
+
+<!-- given: declare const cam: { ox: number; oy: number; scale: number }, me: { x: number; y: number }, fires: { x: number; y: number }[], walls: { x: number; y: number; w: number; h: number }[]; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
+```ts
+import { Dark, sight } from 'syndroo';
+
+const dark = new Dark('#0b1030');          // 夜晚的颜色
+
+// 每一帧，画完世界之后、画分数之前
+const x = -cam.ox / cam.scale, y = -cam.oy / cam.scale;
+dark.begin(x, y, canvas.width / cam.scale, canvas.height / cam.scale, 0.8);   // 多黑，0 到 1
+for (const f of fires) dark.light(f.x, f.y, 160);                             // 圆形的光，照 160 远
+dark.light(me.x, me.y, 260, 1, { shape: sight(me.x, me.y, 260, walls) });     // 被墙挡住的光
+dark.draw(g);                              // 盖到世界上
+```
+
+- `light` 的第四个数是亮度，0 到 1。`core: 0.6` 让里面六成一直全亮。要让火堆闪动，每帧稍微改一点大小就行。
+- `dark.show(shape)` 把一整块均匀照亮，适合表示“这个人看得见哪里”。
+- `sight` 的墙可以是一组方块和圆，也可以是 [Grid](grid.md)。别的地形就传一个函数，说明往某个方向能看多远。再后面的数是光能照进墙里多深，这样看得见墙的边。
+- `new Dark(color, 960)` 用更多像素，影子的边更清楚。柔和的光用默认的 480 就够。
+- 它只管画面。敌人看不看得见你，要由规则来算，比如用 `grid.clear`。
+- `dark.canvas` 就是那层黑，可以画进小地图，也可以用 `Sheet` 铺在 3D 世界的地上。
+
 ## Bits
 
 尘土、火花、光圈、飘起来的数字，这些转眼就没、不影响规则的东西。

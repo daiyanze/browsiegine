@@ -32,6 +32,8 @@ export { Bits, star } from './bits';
 export type { Pose } from './figures';
 export { Figures } from './figures';
 export { FONT, words } from './words';
+export type { Blind, Shape } from './dark';
+export { Dark, sight } from './dark';
 
 // Flat ground seen from a raised camera, and a ball that flies over it.
 export type { Lens, Spot } from './ground';

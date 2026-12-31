@@ -21,6 +21,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
+| Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
 | Camera, effects, pixel figures | [Camera, Bits, Figures](draw.md) |
 | A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
 | Ground with walls, finding the way, line of sight | [Grid](grid.md) |
