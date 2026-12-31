@@ -1,0 +1,22 @@
+<section id="title" class="panel" data-fit data-close="{{Done|好了}}">
+  <h1>{{Long menu|很长的菜单}}</h1>
+  <button id="start" class="go" data-first>{{Start|开始}}</button>
+  <div class="part" data-fold="{{Map|地图}}" data-once><button aria-pressed="true">{{Beach|海边}}</button><button aria-pressed="false">{{City|城市}}</button><button aria-pressed="false">{{Forest|森林}}</button><button aria-pressed="false">{{Desert|沙漠}}</button></div>
+  <div class="part" data-fold="{{Level|难度}}" data-once><button aria-pressed="false">{{Easy|简单}}</button><button aria-pressed="true">{{Normal|普通}}</button><button aria-pressed="false">{{Hard|困难}}</button></div>
+  <p class="part" data-fold="{{How to play|玩法}}">{{Run, jump and do not fall. Whoever is the last one standing wins the round.|跑、跳，别掉下去。最后还站着的人赢下这一回合。}}</p>
+</section>
+<section id="paused" class="panel" data-fit hidden><h1>{{Paused|暂停}}</h1><button id="on" class="go" data-first>{{Go on|继续}}</button></section>
+<section id="done" hidden></section>
+<style>
+  body { font: 600 16px system-ui; color: #fff; background: #26315e; }
+  .panel { background: #131a33; }
+  h1, p { margin: 0; }
+  h1 { font-size: 56px; }
+  [data-tight] h1 { font-size: 26px; }
+  .part { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 30em; }
+  button { min-height: 44px; padding: 4px 16px; border: 0; border-radius: 10px; font: inherit; color: inherit; background: #35437c; }
+  .go, [data-fold-close] { background: #ffd23d; color: #131a33; }
+  button[aria-pressed=true] { background: #fff; color: #131a33; }
+  [data-unfold] span { font-size: 13px; opacity: .8; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+</style>

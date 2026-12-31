@@ -1,10 +1,108 @@
 # Controls
 
-On a page of your own, `Keys` reads the keyboard `Thumbs` reads touch and [`Pad`](#pad) reads a gamepad. When your game runs on somebody else's page, use [`Input`](page.md#input) instead of the first two, because it keeps what the player does from that page.
+`Controls` makes one set of actions out of keyboard, mouse, touch and gamepad: your game says “jump”, “fire” and “move” once, and players use whatever they have. To use only one of them there are [`Keys`](#keys), [`Thumbs`](#thumbs) and [`Pad`](#pad).
 
-::demo controls A, D and space on a computer, twice for a double jump, or two thumbs on a phone
+::demo controls Play with keys, two thumbs or a gamepad, and jump twice; in the settings you can choose your own keys, which are still there after a reload
+
+## Controls
+
+<!-- given: declare const thumbs: import('syndroo').Thumbs<any>; declare function pause(): void; -->
+```ts
+import { Controls } from 'syndroo';
+
+let playing = true;
+const controls = new Controls({
+  jump: { keys: ['Space'], pad: ['south'] },
+  fire: { keys: ['KeyJ', 'Mouse0'], pad: ['r2'] },
+  pause: { keys: ['KeyP'], pad: ['menu'], run: () => pause() },   // a command, which runs when pressed
+}, {
+  on: () => playing,               // whether the game listens now
+  thumbs,                          // for touch, see Thumbs below; leave it out for none
+  save: 'my-game.controls',        // the name under which the player's own keys are kept
+  change: (lost) => {              // another device or other keys: time for new hints
+    document.body.dataset.device = controls.device;
+    controls.caps();
+    if (lost) pause();             // the gamepad in use is gone
+  },
+});
+
+function frame(): void {
+  controls.read();                 // once at the start of every picture
+}
+function step(): void {
+  const { x, y } = controls.move;  // where to go, length 0 to 1, down is positive
+  const jump = controls.hit('jump');    // true only in the step after the press
+  const fire = controls.down('fire');   // true for as long as it is held
+  controls.flush();                // after each step has read what it needs
+}
+```
+
+- Walking is there already: WASD, the arrows, the cross, the left stick and the left thumb all become `move`. They are the four actions `up`, `down`, `left` and `right`. Name one of them to change it, or give it `{}` for none. If another action uses W, then W no longer walks.
+- Two directions at once are not faster: `x` and `y` are about 0.7 each. A game that only knows left and right gives `up` and `down` a `{}`.
+- `aim` is the right stick, or a right thumb beside the buttons.
+- A touch button has the name of its action in `data-b`, such as `data-b="jump"`.
+- Keys go by their [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), the mouse has `Mouse0` (left), `Mouse1` (middle) and `Mouse2` (right), and a gamepad has [names by where the buttons are](#pad).
+- An action with `run` is a command. It also runs while `on` returns false, which suits pause and mute.
+- When `on` turns false, everything that is held is let go, and has to be pressed anew afterwards.
+- For menus use `new Menu(controls.pad, …)`, see [`Menu`](#menu).
+- Once `Controls` has your `Thumbs`, do not call its `take` yourself. `turned`, `poked` and the others work as before.
+
+### Hints for the buttons
+
+`device` is what the player uses now: `keys` (keyboard and mouse), `touch` or `pad`. As soon as that changes, `change` runs.
+
+Write `<kbd data-act="jump"></kbd>` in your page, and `caps()` fills in what to press now: Space on a keyboard, A on an Xbox gamepad, ✕ on one for PlayStation. `data-act="move"` is for walking. For a whole sentence there is `fill('{jump} to jump')`. With touch they stay empty, because the buttons say it themselves.
+
+For words of your own, add `names: { Space: 'Space bar', Mouse0: 'Click' }` to the second argument.
+
+### Keys of the player's own
+
+<!-- given: declare const controls: import('syndroo').Controls<'jump'>; declare const button: HTMLElement; -->
+```ts
+button.onclick = async () => {
+  button.textContent = 'Press a key…';
+  await controls.ask('jump');              // waits for the new key or button
+  button.textContent = controls.cap('jump');
+};
+```
+
+- If another action has that key already, the two change places.
+- Esc changes nothing and gives false, and so does `cancel()`.
+- Keyboard and gamepad are changed one at a time, whichever the player presses. Mouse and touch buttons cannot be changed.
+- `cap('jump', 'keys')` and `cap('jump', 'pad')` give the names on both, for a page of settings.
+- `ask('jump', 'pad')` only waits for the gamepad, `ask('jump', 'keys')` only for the keyboard.
+- `suggest({ left: 'KeyJ' })` changes the keys to begin with, such as those a player has set for all games at once. What the player chose in this game goes first.
+- After a change none of the old keys of that action work, a second one such as an arrow included. Before a hint names two keys, see with `keys('left')` whether both are still there.
+- `reset()` goes back to the keys to begin with.
+- [`Settings`](settings.md) can take care of the whole page of settings.
+- With `save` they are remembered. Never change that name once your game is out.
+
+### Shaking
+
+`controls.rumble(0.5, 0.1)` shakes the gamepad at half its strength for a tenth of a second, or the phone when it is played by touch. Not every gamepad and browser can, and pages on an iPhone cannot, so never let it be the only sign of something.
+
+### Other sources
+
+`more` takes anything else that points somewhere, such as how a phone is tilted, or the stick of an [`Input`](page.md#input). Give a direction with a length from 0 to 1, or `null`:
+
+<!-- given: import { Controls, Input } from 'syndroo'; declare const input: Input; -->
+```ts
+const controls = new Controls({ jump: { keys: ['Space'] } }, {
+  on: () => true,
+  more: { move: () => input.push() },
+});
+input.attach();   // after the Controls are made
+```
+
+### Which devices work
+
+- Keyboard, mouse, touch, and the gamepads that the browser knows, see [what browsers do not allow](#what-browsers-do-not-allow).
+- Whatever passes for a keyboard or a standard gamepad works too, as many arcade sticks do. The arrows and the OK button of a television's remote control can be used if its browser sends them to the page as arrow keys and `Enter`. Neither has been tried on a real one.
+- Steering wheels and unusual gamepads do not work yet.
 
 ## Keys
+
+Only the keyboard. When your game runs on somebody else's page, use [`Input`](page.md#input) instead, for touch as well, because it keeps what the player does from that page.
 
 It turns keys into actions, and the rules only know the actions. Keys go by their [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), which is a place on the keyboard, so WASD stays in the same place on every layout.
 
@@ -161,7 +259,7 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 - In a `form`, all of the form is shown and hidden. Its other buttons leave the keyboard of a phone open.
 - That keyboard covers the lower half of the screen, so put the line at the top. With letters smaller than 16 pixels an iPhone zooms in.
 - Next to an `Input`, make it before the `attach`.
-- This has only been tested in Chrome, not on an iPhone or with the keyboard of a real phone.
+- This has been tested in Chrome, Safari and simulated phones, not with the keyboard of a real phone.
 
 ## Menu
 

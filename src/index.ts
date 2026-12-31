@@ -2,18 +2,34 @@
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
+export { picture } from './picture';
 export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
+export type { Bound, Device, Side } from './controls';
+export { Controls } from './controls';
 export { Typing } from './typing';
 export type { PadButton, PadCap, PadKind } from './pad';
 export { Pad } from './pad';
+export type { NoSense } from './sense';
+export { SenseError } from './sense';
+export { Motion } from './motion';
+export { Mic } from './mic';
+export { Webcam } from './webcam';
 export { Menu, ahead } from './menu';
+export type { Screen } from './shell';
+export { Shell } from './shell';
+export { Fit, base } from './fit';
+export type { Host, Setting } from './settings';
+export { Settings } from './settings';
 export { Nudges } from './nudges';
+export { Assets, AssetsError } from './assets';
 export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
 export { Clips } from './clips';
 export { Stereo } from './stereo';
 export type { Heard } from './stereo';
+export type { Live, Looped, Track, Tune } from './music';
+export { Music } from './music';
 export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
@@ -24,13 +40,25 @@ export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';
 export { Figures } from './figures';
+export type { Move } from './moves';
+export { Moves, pictureAt } from './moves';
+export type { Ease } from './tween';
+export { Tween, ease, mix } from './tween';
 export { FONT, words } from './words';
+export type { Blind, Shape } from './dark';
+export { Dark, sight } from './dark';
 
 // Flat ground seen from a raised camera, and a ball that flies over it.
 export type { Lens, Spot } from './ground';
 export { GroundView } from './ground';
 export type { Ball, BallRules, Knock, Solid } from './ball';
 export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
+
+// Flat things in each other's way: walls, shots, and ground seen from the side.
+export type { Box, Disc, Hit } from './hits';
+export { allHits, firstHit, moveRound, pushOut, touches } from './hits';
+export type { Body, Bump, Falling, Platform } from './platforms';
+export { letGo, moveBody, newBody, stepPlatforms, topAt } from './platforms';
 
 // Ground made of cells: standing on it, seeing and shooting over it, finding the way.
 export type { Way } from './grid';

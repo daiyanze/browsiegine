@@ -1,0 +1,10 @@
+name: Check
+options: { bundleIdPrefix: com.syndroo.check, deploymentTarget: { iOS: '17.0' } }
+settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: '5.0' }
+targets:
+  Host: { type: application, platform: iOS, sources: [App] }
+  Test: { type: bundle.ui-testing, platform: iOS, sources: [Test], dependencies: [{ target: Host }] }
+schemes:
+  Check:
+    build: { targets: { Host: all, Test: [test] } }
+    test: { targets: [Test] }

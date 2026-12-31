@@ -1,7 +1,7 @@
 // What happens when the host is gone: who follows, that the round goes on, and that there are never two.
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
@@ -138,13 +138,13 @@ const cases = {
   },
   'the host leaves before the round': async () => {
     const { Room, add, meeting, until, wait } = lab;
-    const about = meeting(), a = add(await Room.open(about)), code = a.room.code;
-    const b = add(await Room.join(code, about)), c = add(await Room.join(code, about));
+    const about = meeting(), a = add(await Room.open({ ...about })), code = a.room.code;
+    const b = add(await Room.join(code, { ...about })), c = add(await Room.join(code, { ...about }));
     await until(() => b.r.links.get(2)?.open && c.r.links.get(1)?.open, 9000);
     let door = false; b.room.on('door', (on) => { door = on; });
     a.room.leave();
     const took = await until(() => b.room.host && c.room.lead === 1 && door, 5000);
-    const d = add(await Room.join(b.room.code, about));
+    const d = add(await Room.join(b.room.code, { ...about }));
     await wait(1500);
     const r = { 'another one opens the door': took >= 0 && b.room.code === code, 'somebody new comes in': [b, c, d].every((x) => x.room.seats.length === 3 && x.room.lead === 1), 'and nobody is the host by mistake': !d.room.host };
     for (const x of [b, c, d]) x.begin();
@@ -191,7 +191,7 @@ const cases = {
   },
   'chat, who reads what': async () => {
     const { Room, add, group, wait, until, meeting } = lab;
-    const about = meeting(), a = add(await Room.open(about)), join = async () => add(await Room.join(a.room.code, about));
+    const about = meeting(), a = add(await Room.open({ ...about })), join = async () => add(await Room.join(a.room.code, { ...about }));
     const b = await join(), c = await join();
     await wait(300);
     const r = {};

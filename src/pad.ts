@@ -5,7 +5,7 @@ export type PadKind = 'xbox' | 'playstation' | 'switch';
 export type PadCap = PadButton | 'lstick' | 'rstick' | 'cross';
 
 /** In the order of the browser's standard mapping. */
-const ORDER: PadButton[] = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
+export const ORDER: PadButton[] = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 const CAPS: Record<PadKind, string[]> = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '⧉', '☰', 'LS', 'RS'],
   playstation: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'],
@@ -36,11 +36,15 @@ export class Pad<A extends string = never> {
   kind: PadKind = 'xbox';
   /** Whether the gamepad is what the player used last, and not the keyboard, the mouse or a finger. */
   active = false;
+  /** The player wants nothing to shake. */
+  still = false;
   private index = -1;
   private values = new Map<PadButton, number>();
   /** Everything that is down, and what went down since the last `read`. */
   private there = new Set<PadButton>();
   private fresh = new Set<PadButton>();
+  /** Taken with `take` and not yet let go. */
+  private eaten = new Set<PadButton>();
   /** Pressed while the game listened. */
   private held = new Set<PadButton>();
   private tapped = new Set<A>();
@@ -97,7 +101,7 @@ export class Pad<A extends string = never> {
         this.fresh.add(b);
         const a = this.map[b];
         if (a !== undefined && this.on()) { this.held.add(b); this.tapped.add(a); }
-      } else { this.there.delete(b); this.held.delete(b); }
+      } else { this.there.delete(b); this.held.delete(b); this.eaten.delete(b); }
     });
     if (!this.active && (this.fresh.size || Math.hypot(this.left.x, this.left.y) > 0.5 || Math.hypot(this.right.x, this.right.y) > 0.5)) this.use(true);
     else if (other && this.active) this.change(false);
@@ -110,7 +114,7 @@ export class Pad<A extends string = never> {
   private rest(): void {
     this.left = { x: 0, y: 0 };
     this.right = { x: 0, y: 0 };
-    this.values.clear(); this.there.clear(); this.held.clear();
+    this.values.clear(); this.there.clear(); this.held.clear(); this.eaten.clear();
   }
 
   down(a: A): boolean {
@@ -123,7 +127,15 @@ export class Pad<A extends string = never> {
   /** Whether this very button went down since the last `read`, whatever `on` says. For commands such as pause. */
   pressed(b: PadButton): boolean { return this.fresh.has(b); }
   /** How far a button is pulled, 0 to 1. Only the lower shoulder buttons know anything in between. */
-  pull(b: PadButton): number { return this.values.get(b) ?? 0; }
+  pull(b: PadButton): number { return this.eaten.has(b) ? 0 : this.values.get(b) ?? 0; }
+  /** The buttons that went down since the last `read`. Until they are let go nobody else hears of them, such as a `Menu`. */
+  take(): PadButton[] { const all = [...this.fresh]; this.fresh.clear(); for (const b of all) this.eaten.add(b); return all; }
+  /** Shakes the gamepad, 0 to 1 strong, for so many seconds. Not every gamepad and browser can. */
+  rumble(strength: number, seconds: number): void {
+    if (this.still) return;
+    const pad = this.all().find((p) => p.index === this.index), k = Math.max(0, Math.min(1, strength));
+    try { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: seconds * 1000, strongMagnitude: k, weakMagnitude: k })?.catch(() => {}); } catch { /* Then it does not. */ }
+  }
   /** Call after every step has read what it needs. */
   flush(): void { this.tapped.clear(); }
   /** Whatever is still down has to be let go before it counts again. */
@@ -149,7 +161,8 @@ export class Pad<A extends string = never> {
   close(): void { for (const off of this.offs) off(); this.offs = []; this.rest(); this.clear(); this.active = false; }
 }
 
-function stick(x = 0, y = 0): { x: number; y: number } {
+/** Without the middle, where nobody pushes, and with a length of at most 1. */
+export function stick(x = 0, y = 0): { x: number; y: number } {
   const d = Math.hypot(x, y);
   if (!(d > DEAD)) return { x: 0, y: 0 };
   const k = Math.min(1, (d - DEAD) / (FULL - DEAD)) / d;

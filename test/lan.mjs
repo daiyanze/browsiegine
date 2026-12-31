@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import jsqr from 'jsqr';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
@@ -147,6 +147,13 @@ async function talk(browser, at) {
   await a.waitForSelector('body[data-at=play]');
   const round = await hears(b);
   check('voice: it goes on in the round', round > 0.02, round.toFixed(3));
+  await b.reload();
+  await b.waitForFunction(() => duo().voice() && duo().state, null, { timeout: 15000 });
+  await b.click('#talk'); await b.click('#talk');
+  await b.evaluate(() => { duo().voice().channel = '2'; });
+  await Promise.all([linked(a, 1), linked(b, 1)]);
+  const anew = await hears(b);
+  check('voice: whoever loads the page anew hears the others again', anew > 0.02, anew.toFixed(3));
   const mic = await a.evaluateHandle(() => duo().voice());
   await a.evaluate(() => { const v = duo().voice(); window.track = v.mic.stream.getTracks()[0]; });
   await host.close();
@@ -330,6 +337,18 @@ if (process.argv[2] !== 'parts') {
       await Promise.all([hunt(host, 0.08), hunt(guest, 0.08)]);
       await host.waitForTimeout(400);
       check(`${how}: both have a star, and see the same score`, /^[1-9]\d*,[1-9]/.test(await read(host)) && (await read(host)) === (await read(guest)), `${await read(host)} and ${await read(guest)}`);
+      const back = async (p, id, score) => {
+        await p.reload();
+        await p.waitForFunction((id) => duo().me === id && duo().room.linked && duo().state, id, { timeout: 15000 });
+        await p.waitForTimeout(300);
+        return (await read(p)) === score && await p.locator('body').getAttribute('data-at') === 'play';
+      };
+      check(`${how}: a guest who loads the page anew is back in the round, with its score`, await back(guest, 1, await read(host)), await read(guest));
+      check(`${how}: and the host is told`, await host.waitForFunction(() => /Player 2 is back/.test(document.getElementById('note').textContent), null, { timeout: 3000 }).then(() => true, () => false));
+      await guest.evaluate(() => { for (const l of duo().room.links.values()) l.peer.pc.close(); });
+      await guest.waitForFunction(() => /Trying to come back/.test(document.getElementById('hold').textContent) && !document.getElementById('hold').hidden, null, { timeout: 9000 });
+      await guest.waitForFunction(() => duo().room.linked && document.getElementById('hold').hidden, null, { timeout: 9000 });
+      check(`${how}: and so is one whose connection broke`, (await read(guest)) === (await read(host)) && await host.evaluate(() => duo().room.host && !duo().room.seats[1].gone));
       // The host shows something else for a while: the guest goes on with the round, and the old host finds its place in it.
       const see = (p, state) => p.evaluate((state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, state);
       const leads = (p) => p.waitForFunction(() => duo().room.host, null, { timeout: 12000 });
@@ -344,6 +363,7 @@ if (process.argv[2] !== 'parts') {
       await guest.waitForFunction((x) => Math.abs(duo().state.players[0].x - x) > 100, x, { timeout: 5000 });
       await host.keyboard.up(x > 480 ? 'KeyA' : 'KeyD');
       check(`${how}: and the old one plays on as a guest`, true);
+      check(`${how}: under the same code the new host is found`, await guest.evaluate((c) => duo().room.code === c, code) && await back(host, 0, await read(guest)));
       // And back again, this time because its page is closed.
       await guest.close();
       await leads(host);

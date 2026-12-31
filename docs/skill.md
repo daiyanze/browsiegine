@@ -1,0 +1,30 @@
+---
+name: syndroo
+description: Write and fix browser games with the Syndroo engine (npm package syndroo, before 0.3 @syndroo/engine). Use when a project depends on syndroo, imports from syndroo, syndroo/solid, syndroo/lan or syndroo/mods, or when asked to make a web game with Syndroo, in 2D, in 3D, on a web page or for several players on one Wi-Fi.
+license: MIT
+metadata:
+  version: "{{version}}"
+---
+
+# Writing games with Syndroo
+
+The engine is young and its API changes between versions, so do not write it from memory and do not carry over names from Phaser, PlayCanvas, Godot or three.js. Look each part up here before you use it.
+
+## How to go about it
+
+1. For a new game read `start.md`, which has the page, the build command and a whole small game, and `rules.md`, which says how a game is put together.
+2. Read the page of each part you need. Its examples are whole programs that run, so start from the nearest one.
+3. Look up signatures in the API file of the entrance you import from. A name that is not in there does not exist.
+4. Run the type check (`npx tsc`, with the `tsconfig.json` from `start.md`), then play it in a browser.
+
+::files
+
+## What goes wrong most often
+
+- **Rules tied to the frame rate.** Rules go into `loop.steps`, and the picture is drawn once a frame with `loop.between`.
+- **Taps that get lost or count twice.** With `Keys`, call `flush` at the end of every step, inside `loop.steps`.
+- **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
+- **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
+- **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
+- **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
+- **Playing alone but shipping everything.** Import 3D only from `syndroo/solid`, LAN play only from `syndroo/lan` and mods only from `syndroo/mods`; the main entrance has none of them.

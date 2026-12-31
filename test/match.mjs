@@ -23,6 +23,7 @@ async function play({ late, fps = 60, seconds = 20, own = false, quiet = () => f
   const post = [];
   const seats = [{ id: 0 }, { id: 1 }];
   const make = (me) => {
+    // Only what a room had before it could come back. Games that bring a room of their own have no more either.
     const room = { me, host: !me, lead: 0, seats, closed: false, lock: async () => {}, attend(fn) { this.fn = fn; }, send(to, note, fast) { let d = late(rnd, clock); if (!fast && d === Infinity) d = 200; if (d < Infinity) post.push([clock + d, to, note instanceof ArrayBuffer ? note : JSON.parse(JSON.stringify(note))]); } };
     return room;
   };

@@ -9,7 +9,7 @@ export const pressed = (e: Event): void => { if (now && !typed(e)) now.close(); 
 /** Runs when typing begins, for what is held down to be let go. Returns what stops it again. */
 export const whenTyping = (fn: () => void): (() => void) => { hushed.add(fn); return () => { hushed.delete(fn); }; };
 
-const FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+export const FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const ABLE = 'button, a[href], summary, [tabindex="0"]';
 
 /**
