@@ -1,6 +1,6 @@
 # Settings
 
-How loud, mute, rumble, the language and other keys: almost every game needs them. `Settings` remembers what the player chose, makes the sounds and keys follow, and makes the buttons on your page of settings work. What that page looks like is still up to your page and its CSS.
+How loud, mute, rumble, the language, saving power and other keys: almost every game needs them. `Settings` remembers what the player chose, makes the sounds and keys follow, and makes the buttons on your page of settings work. What that page looks like is still up to your page and its CSS.
 
 ::demo settings Open the settings, change the volume or the language, or give “Jump” another key. It is all still there after a reload
 
@@ -40,10 +40,11 @@ gear.onclick = () => settings.open();
 | `sound`, `music` | The two volumes, 0 to 1, to read or to set |
 | `muted` | Silences everything and leaves the volumes where they are |
 | `rumble` | Whether anything shakes |
+| `fps`, `sharp` | How often a second it draws at most, and how sharp, see [Saving power](#saving-power) |
 | `lang` | The language to use now. If the player has not chosen, it is the first of the browser's languages that the game has, or else the first in `langs` |
 | `loud('music')` | How loud it is in the end, 0 to 1, for sounds you make yourself |
 | `open()`, `close()`, `front` | Opens and closes the page, and gives it while it is open, else `null` |
-| `reset()` | Volumes, rumble and keys as they were in the beginning. The language stays |
+| `reset()` | Volumes, rumble, power and keys as they were in the beginning. The language stays |
 | `show()` | Fills in the page again. Only needed after you have put something new in it |
 | `detach()` | For a game that ends while its page stays open |
 
@@ -82,6 +83,19 @@ It is made of ordinary buttons and sliders with a few attributes, and works with
 - For words of your own write `say: (what, value) => …`, for example to show “on” and “off”.
 - The volumes go by what an ear hears: set to half, the sound is about a quarter as strong.
 
+## Saving power
+
+`fps` is how many pictures there are in a second at most, and `sharp` how many canvas pixels for each CSS pixel. What the player chooses, `Settings` writes into [`picture`](rules.md#saving-power), and `Loop`, `fillWindow` and `Stage` follow. As long as the player has not chosen, it is as without it.
+
+```html
+<p>Pictures a second <button data-set="fps" data-to="0">All</button> <button data-set="fps" data-to="60">60</button></p>
+<p data-if="sharp">Sharpness <button data-set="sharp" data-by="-1">−</button> <span data-set="sharp"></span> <button data-set="sharp" data-by="1">+</button></p>
+```
+
+- There are 30, 60 and all (0) pictures a second to choose from, and 1, 1.5 and 2 pixels. For others write `fps: [60, 0]` or `sharp: [1.5, 2]`, from less to more.
+- With friends in a room there is no limit to the pictures.
+- Rows with `data-if="sharp"` are hidden where the screen has no more pixels to show.
+
 ## The volumes and your game's own
 
 `Settings` changes the `level` of each sound. `muted` and `volume` still belong to the game and work as before. Turn `music.volume` down for a boss, and what the player set still comes on top.
@@ -98,6 +112,7 @@ settings.host({
   volume: 0.5,                 // how loud the whole game is, on top of what the player set in it
   muted: false,                // true silences everything
   rumble: false,               // false: nothing may shake
+  fps: 60, sharp: 1.5,         // limits: in the game the player can only choose less
   lang: 'en',                  // sets the language, and the player cannot choose one in the game
   keys: { left: 'KeyJ' },      // keys to begin with, by the name of the action
 });

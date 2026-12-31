@@ -1,6 +1,6 @@
 # 设置
 
-音量、静音、震动、语言和改键，几乎每个游戏都要有。`Settings` 负责记住玩家选了什么、让声音和按键跟着变，并让设置页上的按钮能用。设置页长什么样，还是由你的网页和 CSS 决定。
+音量、静音、震动、语言、省电和改键，几乎每个游戏都要有。`Settings` 负责记住玩家选了什么、让声音和按键跟着变，并让设置页上的按钮能用。设置页长什么样，还是由你的网页和 CSS 决定。
 
 ::demo settings 打开“设置”，调音量、换语言，或者给“跳”换一个键；刷新后都还在
 
@@ -40,10 +40,11 @@ gear.onclick = () => settings.open();
 | `sound`、`music` | 两种音量，0 到 1，读和改都行 |
 | `muted` | 全部静音，音量的位置不变 |
 | `rumble` | 要不要震动 |
+| `fps`、`sharp` | 每秒最多画几次、画得多清晰，见[省电的两项](#省电的两项) |
 | `lang` | 现在用哪种语言。玩家没选过时，用浏览器的语言里游戏会的第一种，都不会就用 `langs` 的第一种 |
 | `loud('music')` | 最后该多响，0 到 1，给你自己做的声音用 |
 | `open()`、`close()`、`front` | 打开、关掉设置页，以及现在开着的设置页（没开就是 `null`） |
-| `reset()` | 音量、震动和按键恢复成一开始的，语言不变 |
+| `reset()` | 音量、震动、省电的两项和按键恢复成一开始的，语言不变 |
 | `show()` | 重新填一遍设置页。你往里面加了新东西时才要调用 |
 | `detach()` | 网页还开着而游戏结束时调用 |
 
@@ -82,6 +83,19 @@ gear.onclick = () => settings.open();
 - 显示的文字想换成自己的，写 `say: (what, value) => …`，例如把静音显示成“开”和“关”。
 - 音量是按耳朵听到的来的，调到一半时，声音的强度大约是四分之一。
 
+## 省电的两项
+
+`fps` 是每秒最多画几次，`sharp` 是每个 CSS 像素最多几个画布像素。玩家选了什么，`Settings` 就写进 [`picture`](rules.md#省电)，`Loop`、`fillWindow` 和 `Stage` 跟着变。玩家没选过时，和不用它一样。
+
+```html
+<p>帧率 <button data-set="fps" data-to="0">不限</button> <button data-set="fps" data-to="60">60</button></p>
+<p data-if="sharp">清晰度 <button data-set="sharp" data-by="-1">−</button> <span data-set="sharp"></span> <button data-set="sharp" data-by="1">+</button></p>
+```
+
+- 能选的默认是每秒 30、60、不限（0），以及 1、1.5、2 倍。想换成别的，写 `fps: [60, 0]`、`sharp: [1.5, 2]`，从省到不省排。
+- 和朋友联机时不限帧。
+- 屏幕本来就没有更多像素时，`data-if="sharp"` 的行会藏起来。
+
 ## 音量和游戏自己的声音
 
 `Settings` 改的是各个声音的 `level`，游戏自己的 `muted` 和 `volume` 不受影响，照常能用。比如打首领时把 `music.volume` 调小，玩家设的音量还是乘在上面。
@@ -98,6 +112,7 @@ settings.host({
   volume: 0.5,                 // 整个游戏的音量，乘在玩家自己设的上面
   muted: false,                // 真就是全部静音
   rumble: false,               // 假就是不许震
+  fps: 60, sharp: 1.5,         // 上限，玩家在游戏里只能选得更省
   lang: 'en',                  // 定了语言，游戏里就不再让玩家选
   keys: { left: 'KeyJ' },      // 一开始的键，按动作的名字写
 });
