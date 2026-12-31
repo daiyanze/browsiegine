@@ -1,0 +1,65 @@
+// `Typing` next to `Input`, which takes every key and press of the page before anybody else gets them.
+import { build } from 'esbuild';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
+
+let failures = 0;
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
+const js = (await build({ stdin: { contents: `
+  import { Input, Typing } from './src';
+  const said = [], input = new Input(new URLSearchParams(location.hash.slice(1)).has('touch') ? { steers: () => false, wake() {} } : null);
+  const typing = new Typing(document.querySelector('input'), { on: () => true, say: (t) => (t === 'no' ? false : void said.push(t)) });
+  document.querySelector('#open').onclick = () => typing.open();
+  document.querySelector('#other').onclick = () => said.push('other');
+  Object.assign(window, { said, input, typing });
+`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false })).outputFiles[0].text;
+const html = `<!doctype html><meta name="viewport" content="width=device-width"><style>[hidden]{display:none}</style><button id="open">open</button><button id="other">other</button><form><input><button>send</button></form><script>${js}</script>`;
+const browser = await chromium.launch();
+const errors = [];
+const visit = async (how, hash = '') => { const p = await (await browser.newContext(how)).newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: html })); await p.goto(`http://localhost/${hash}`); return p; };
+const said = (p) => p.evaluate(() => said.join());
+const active = (p) => p.evaluate(() => typing.active);
+const keys = (p) => p.evaluate(() => [...input.keys, ...input.pressed].join());
+
+const p = await visit({});
+check('the line is hidden at first', !(await p.locator('form').isVisible()));
+await p.click('#other'); await p.keyboard.press('Enter');
+check('after a click on a button, Enter opens the line and does not press the button', await active(p) && (await said(p)) === 'other');
+await p.keyboard.press('Escape');
+await p.keyboard.press('Tab');
+await p.focus('#other'); await p.keyboard.press('Enter');
+check('but one reached with the Tab key is pressed', !(await active(p)) && (await said(p)) === 'other,other');
+await p.evaluate(() => { said.length = 0; input.attach(); });
+await p.keyboard.down('KeyW');
+check('the game has the keys', (await keys(p)) === 'KeyW,KeyW');
+await p.keyboard.press('Enter');
+check('typing lets them go', await active(p) && (await keys(p)) === '', await keys(p));
+await p.keyboard.up('KeyW');
+await p.keyboard.type('was');
+check('and they go to the line', (await p.inputValue('input')) === 'was' && (await keys(p)) === '');
+await p.click('input'); await p.click('form button');
+check('the buttons of the form can be pressed', (await said(p)) === 'was' && !(await active(p)) && !(await p.evaluate(() => input.clicked)));
+await p.keyboard.down('Enter'); await p.keyboard.down('Enter');
+check('an Enter that is held does not close it at once', await active(p));
+await p.keyboard.up('Enter');
+await p.keyboard.type('no'); await p.keyboard.press('Enter');
+check('a line that is refused stays', await active(p) && (await p.inputValue('input')) === 'no');
+await p.mouse.click(300, 300);
+check('a press on the game ends the typing, and counts', !(await active(p)) && await p.evaluate(() => input.clicked));
+await p.keyboard.press('KeyD');
+check('and the keys are for the game again', (await keys(p)) === 'KeyD');
+await p.evaluate(() => { input.detach(); typing.remove(); });
+await p.keyboard.press('Enter');
+check('removed, it does nothing', !(await active(p)));
+
+const t = await visit({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } }, '#touch');
+await t.evaluate(() => input.attach());
+await t.evaluate(() => typing.open());
+await t.tap('input'); await t.keyboard.type('hey'); await t.tap('form button');
+check('on a phone the form gets its taps', (await said(t)) === 'hey' && !(await active(t)), await said(t));
+await t.evaluate(() => typing.open());
+await t.touchscreen.tap(200, 500);
+check('and a tap on the game ends the typing', !(await active(t)));
+check('no errors', !errors.length, errors.join(' | '));
+await browser.close();
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);

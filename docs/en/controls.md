@@ -134,6 +134,35 @@ Where the buttons are and what they are called:
 - Only gamepads that the browser knows count, those whose `mapping` is `standard`. On others the buttons may be anywhere, so they are ignored. On Android those with an empty `mapping` count too, if they have at least 16 buttons and 4 axes: Chrome puts their buttons in the standard order without saying so.
 - Only pages on https or on your own computer can rely on it. In a frame on another site, give the frame `allow="gamepad"`.
 
+## Typing
+
+A line to type in during a game, for instance for a [chat](lan.md#writing). The line belongs to your page; `Typing` decides when it shows and who gets the keys.
+
+```html
+<form id="chat"><input maxlength="120" aria-label="Chat"><button>Send</button></form>
+<button id="write">Chat</button>
+```
+
+<!-- given: import type { Chat } from '@syndroo/engine/lan'; declare const chat: Chat, playing: boolean; -->
+```ts
+import { Typing } from '@syndroo/engine';
+
+const typing = new Typing(document.querySelector<HTMLInputElement>('#chat input')!, {
+  on: () => playing,                            // whether Enter may open it now
+  say: (text) => chat.say(text) !== 'soon',     // false leaves the line open
+});
+document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
+```
+
+- On a computer Enter opens it, and once more sends and closes it. `Esc` or a press elsewhere closes it and keeps what was typed.
+- While the player types, the game gets no keys, and those held down are let go first, so nobody walks on. `Keys` and `Input` need nothing else for it.
+- The Enter that picks a word in Chinese, Japanese or Korean does not send.
+- Phones have no Enter key to begin with. Give them a button that calls `open`, from a press, or no keyboard shows.
+- In a `form`, all of the form is shown and hidden. Its other buttons leave the keyboard of a phone open.
+- That keyboard covers the lower half of the screen, so put the line at the top. With letters smaller than 16 pixels an iPhone zooms in.
+- Next to an `Input`, make it before the `attach`.
+- This has only been tested in Chrome, not on an iPhone or with the keyboard of a real phone.
+
 ## Menu
 
 Menus made of ordinary buttons, used with a gamepad. The cross or the left stick moves the focus, one button clicks, and the right stick scrolls. The buttons stay as they are, and their `click` runs as before.

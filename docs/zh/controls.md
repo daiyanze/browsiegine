@@ -134,6 +134,35 @@ function step(): void {
 - 只认浏览器认得的手柄（`mapping` 是 `standard`）。别的手柄按钮位置不定，会被忽略。安卓上 `mapping` 是空的也认，只要至少有 16 个按钮和 4 个轴：Chrome 已经按标准顺序排好，只是没有标明。
 - 只有 https 和本机的网页能保证读到手柄。放在别的网站的内嵌框里时，框上最好写 `allow="gamepad"`。
 
+## Typing
+
+游戏里打字用的输入框，比如发[聊天](lan.md#文字聊天)。输入框是你自己网页上的，`Typing` 管它什么时候出现、按键归谁。
+
+```html
+<form id="chat"><input maxlength="120" aria-label="聊天"><button>发送</button></form>
+<button id="write">聊天</button>
+```
+
+<!-- given: import type { Chat } from '@syndroo/engine/lan'; declare const chat: Chat, playing: boolean; -->
+```ts
+import { Typing } from '@syndroo/engine';
+
+const typing = new Typing(document.querySelector<HTMLInputElement>('#chat input')!, {
+  on: () => playing,                            // 现在能不能用回车打开
+  say: (text) => chat.say(text) !== 'soon',     // 返回 false 就留在输入框里
+});
+document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
+```
+
+- 电脑上按回车打开，再按一次发送并收起；`Esc` 或点别处收起，打了一半的字还在。
+- 打字时游戏收不到按键，正按着的键会先松开，角色不会一直走。`Keys` 和 `Input` 都不用另外处理。
+- 中文、日文输入法里按回车选字，不会误发。
+- 手机上没有回车可按，给一个按钮调用 `open`。要在点击里调用，否则键盘不会弹出来。
+- 输入框放在 `form` 里时，整个 `form` 一起显示和隐藏。点里面别的按钮，手机键盘不会收起。
+- 手机键盘会挡住屏幕下半部分，输入框放在上面。字不要小于 16 像素，否则 iPhone 会放大网页。
+- 和 `Input` 一起用时，要在它的 `attach` 之前建。
+- 只在 Chrome 里测过，iPhone 和真手机的键盘还没有试过。
+
 ## Menu
 
 用手柄操作普通网页按钮做的菜单。十字键或左摇杆移动焦点，确定键点下去，右摇杆滚动。按钮不用改，原来的 `click` 照样触发。
