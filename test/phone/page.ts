@@ -1,8 +1,9 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Controls, Loop, Mic, Motion, SenseError, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText } from '../../src';
+import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
 import { Match, Room, Voice, meetTabs } from '../../src/lan';
+import { ModFrame, modFile } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
 
@@ -41,19 +42,22 @@ let k = fillWindow(canvas);
 addEventListener('resize', () => { k = fillWindow(canvas); });
 const synth = new Synth({ jump: [['square', 300, 600, 0.12, 0.2], ['hiss', 2000, 300, 0.2, 0.2]] });
 const stereo = new Stereo({ left: [['sine', 440, 440, 0.5, 0.5]], right: [['sine', 660, 660, 0.5, 0.5]] });
-const thumbs = new Thumbs<'jump'>(q('#pad'), q('#stick'), () => { synth.wake(); stereo.wake(); });
-let said = '', typing = false;
+const music = new Music({ calm: { secs: 0.6, beat: (n) => { beats++; const hz = 220 * 2 ** ([0, 3, 7, 3][n % 4] / 12); return [['sine', hz, hz, 1, 0.25]]; } } }, 0.4);
+let beats = 0;
+const wake = () => { synth.wake(); stereo.wake(); music.wake(); };
+const thumbs = new Thumbs<'jump'>(q('#pad'), q('#stick'), wake);
+let said = '', typing = false, clips: Clips<'land'> | null = null;
 const line = new Typing(q('input'), { on: () => true, say: (t) => { said = t; }, change: (open) => { typing = open; } });
-const controls = new Controls({ jump: { keys: ['Space'], pad: ['south'] } }, { on: () => !typing, thumbs });
+const shell = new Shell({ title: q('#title'), paused: q('#paused'), done: q('#end') }, { jump: { keys: ['Space'], pad: ['south'] } }, { thumbs }), { controls } = shell;
 const seen = { jumps: 0, far: 0, both: false, steps: 0, most: 0, pictures: 0 }, me = { x: 0.5, y: 0, vy: 0 };
 const loop = new Loop((dt) => {
   seen.pictures++;
-  controls.read();
+  shell.read(dt);
   const held = thumbs.pulled;
   let n = 0;
   loop.steps(dt, () => {
     n++;
-    if (controls.hit('jump')) { seen.jumps++; me.vy = 9; synth.play('jump'); }
+    if (controls.hit('jump')) { seen.jumps++; me.vy = 9; synth.play('jump'); clips?.wake(); clips?.play('land'); }
     if (held && controls.down('jump')) seen.both = true;
     seen.far = Math.max(seen.far, controls.move.x);
     me.x = Math.max(0.05, Math.min(0.95, me.x + controls.move.x * 0.01));
@@ -66,6 +70,8 @@ const loop = new Loop((dt) => {
   g.fillStyle = '#fff'; g.fillRect(me.x * innerWidth - 16, innerHeight * 0.6 - 32 - me.y, 32, 32);
 });
 loop.start();
+
+q('#on').onclick = () => { wake(); shell.resume(); };
 
 // ---- what is said to the player ----
 const say = (en: string, cn: string) => { q('#say').textContent = zh ? cn : en; };
@@ -104,6 +110,8 @@ async function all(): Promise<void> {
   tell({ about: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio], secure: isSecureContext });
   if (blind) note('a plain page can read back what it drew', null, `no, with canvases in memory: ${plain()}`);
   say('Wait a moment…', '请稍等…');
+  shell.show('play');
+  music.play('calm');
 
   // ---- nobody is needed ----
   await attempt('the clock runs in even steps', async () => {
@@ -140,12 +148,42 @@ async function all(): Promise<void> {
     return [ok && heard === 'hello' && seats === 2 && linked && played && whole, { heard, seats, linked, played, whole }];
   });
 
+  await attempt('pictures and recordings are loaded and read', async () => {
+    const told: number[] = [], a = new Assets({ pictures: { hopper: ['demos/files/stand.png', 'demos/files/jump.png'] }, sounds: { land: ['demos/files/land-1.wav', 'demos/files/land-2.wav'], jump: 'demos/files/jump.wav' } }, (n) => told.push(n));
+    await a.load();
+    clips = new Clips({ land: a.sound('land') });
+    return [a.picture('hopper').every((p) => p.naturalWidth > 1) && a.sound('land').length === 2 && a.sound('jump')[0].duration > 0.1 && told.length === 5 && told[4] === 1, [told.length, a.sound('jump')[0]?.duration]];
+  });
+  await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
+    const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
+    t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);
+    d.begin(0, 0, 100, 100, 1); d.light(50, 50, 40, 1, { core: 0.8, shape: sight(50, 50, 40, [{ x: 60, y: 30, w: 5, h: 40 }]) }); d.draw(t);
+    const at = (x: number, y: number) => t.getImageData(x, y, 1, 1).data[0];
+    return [at(50, 50) > 200 && at(30, 50) > 200 && at(75, 50) < 30 && at(3, 3) < 30, [at(50, 50), at(30, 50), at(75, 50), at(3, 3)]];
+  });
+  await attempt('somebody who falls lands on the ground', async () => {
+    const b = newBody(10, 0, 10, 10);
+    for (let i = 0; i < 120; i++) moveBody([{ x: 0, y: 100, w: 100, h: 20 }], b, 1 / 60, { gravity: 900, fall: 600 });
+    return [b.on === 0 && Math.abs(b.y - 100) < 0.01, [b.x, b.y, b.on]];
+  });
+  await attempt('a mod plays in its frame, and one that is wrong is told with its line', async () => {
+    const box = document.body.appendChild(document.createElement('div')), said: unknown[] = [], wrong: { mod: string; line?: number; text: string }[] = [];
+    box.style.cssText = 'position:fixed;width:20px;height:20px';
+    const mod = (id: string, step: string) => `Check.mod({ api: 1, id: '${id}', version: '1.0.0', name: 'x', step: ${step} });`;
+    const f = new ModFrame(box, { script: await (await fetch('check-mod.js')).text(), mods: [modFile('good.js', mod('good', '() => { try { return parent.document.title; } catch { return 7; } }')), modFile('typo.js', 'const a = 1;\nconst b = ;'), modFile('late.js', mod('late', '() => {\n  return nope;\n}'))], onSay: (x) => said.push(x), onProblem: (p) => wrong.push(p), frames: [location.origin] });
+    await until(() => said.length && wrong.length > 1, 15000);
+    f.stop(); box.remove();
+    const line = (n: string) => wrong.find((w) => w.mod === n)?.line;
+    return [String(said[0]) === '7,' && line('typo.js') === 2 && line('late.js') === 2, { said, wrong }];
+  });
+
   // ---- fingers ----
   if (!('ontouchstart' in window)) note('touch', null, 'this device has none');
   else {
     say('Tap the yellow button.', '点一下黄色按钮。'); ask('press Jump');
     await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, 60000); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
     await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 3000), sounds.map((c) => c.state)]);
+    await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; });
     say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); ask('push Stick');
     await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, 60000), seen.far]);
     await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : 60000), controls.move]);
@@ -179,13 +217,20 @@ async function all(): Promise<void> {
     say('Go to the home screen, wait three seconds and come back here.', '回到手机主屏幕，等三秒，再切回这里。');
     ask('leave');
     await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, 60000); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
-    const n = seen.jumps;
+    await attempt('and it is paused', async () => [shell.now === 'paused' && !q('#paused').hidden, shell.now]);
+    say('Go on with the game.', '点“继续”。');
+    q('#on').textContent = zh ? '继续' : 'Go on';
+    ask('press Go on');
+    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, 60000), shell.now]);
+    const n = seen.jumps, b = beats;
     say('Tap the yellow button once more.', '再点一下黄色按钮。'); ask('press Jump');
     await attempt('and the sound comes back with the next tap', async () => {
       const ok = await until(() => seen.jumps > n, 60000), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
-      return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)), sounds.map((c) => c.state)];
+      return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)) && (await until(() => beats > b + 1, 5000)), [...sounds.map((c) => c.state), b, beats]];
     });
   }
+
+  music.stop();
 
   // ---- moving the device ----
   const motion = new Motion();
@@ -207,10 +252,10 @@ async function all(): Promise<void> {
   if (auto) return tour();
 
   // ---- what only a person can tell ----
-  await press('Play two sounds', '放两个声音', () => { stereo.wake(); setTimeout(() => stereo.play('left', 1, -1), 200); setTimeout(() => stereo.play('right', 1, 1), 1000); });
+  await press('Play two sounds', '放两个声音', () => { wake(); setTimeout(() => stereo.play('left', 1, -1), 200); setTimeout(() => stereo.play('right', 1, 1), 1000); });
   await wait(1800);
   note('sound is heard', await asks('Did you hear two sounds? The phone must not be on silent.', '听到两个声音了吗？（手机不要静音）'));
-  await press('Play again with the phone on silent', '把手机调成静音后再放一次', () => { stereo.wake(); setTimeout(() => stereo.play('left', 1, -1), 200); setTimeout(() => stereo.play('right', 1, 1), 1000); });
+  await press('Play again with the phone on silent', '把手机调成静音后再放一次', () => { wake(); setTimeout(() => stereo.play('left', 1, -1), 200); setTimeout(() => stereo.play('right', 1, 1), 1000); });
   await wait(1800);
   note('sound on silent (either is fine)', null, String(await asks('Did you hear them this time?', '这次听到了吗？')));
   const mic = new Mic();
@@ -247,6 +292,8 @@ async function tour(): Promise<void> {
     const hear = (e: MessageEvent) => { if (e.data?.wrong) wrong.push(e.data.wrong); };
     addEventListener('message', hear);
     await new Promise((f) => { box.onload = f; box.src = `demos/${d}.en.html?heard${blind ? '&blind' : ''}`; });
+    // Some wait on a page of their own.
+    box.contentDocument!.querySelector<HTMLElement>('#go, #start')?.click();
     // Only a flat canvas can be read at any time. Some examples show nothing for a moment.
     const c = box.contentDocument!.querySelector('canvas'), g2 = c?.getContext('2d'), colors = new Set<number>();
     for (let i = 0; i < 6; i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
@@ -259,9 +306,8 @@ async function tour(): Promise<void> {
 void all().catch((e) => note('the check runs through', false, String(e))).then(() => {
   const bad = results.filter((r) => r.ok === false).length, text = `${navigator.userAgent}\n${results.map((r) => `${r.ok === null ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.more ? `  ${r.more}` : ''}`).join('\n')}`;
   loop.stop();
-  controls.close();
   for (const s of ['#pad', '#top', 'canvas']) q(s).hidden = true;
-  q('#end').hidden = false;
+  shell.show('done');
   q('#sum').textContent = zh ? `做完了，${bad ? `有 ${bad} 项不对` : '全部正常'}。请把结果复制下来发给 Claude。` : `Finished, ${bad ? `${bad} failed` : 'all is well'}.`;
   q('#all').textContent = text;
   q('#copy').textContent = zh ? '复制结果' : 'Copy';

@@ -147,7 +147,7 @@ ${body.trim()}
 await build({ ...bundle, entryPoints: [join(here, 'site.ts'), join(here, 'eye.ts')], outdir: out });
 await build({ ...bundle, entryPoints: [join(root, 'examples/hop/main.ts')], outfile: join(out, 'hop.js') });
 // For trying the engine on a real phone. No page leads there.
-await build({ ...bundle, entryPoints: [join(root, 'test/phone/page.ts')], outfile: join(out, 'check.js') });
+await build({ ...bundle, format: 'esm', entryPoints: { check: join(root, 'test/phone/page.ts'), 'check-mod': join(root, 'test/phone/mod.ts') }, outdir: out });
 cpSync(join(root, 'test/phone/page.html'), join(out, 'check.html'));
 cpSync(join(here, 'style.css'), join(out, 'style.css'));
 cpSync(join(here, 'demos/files'), join(out, 'demos/files'), { recursive: true });
