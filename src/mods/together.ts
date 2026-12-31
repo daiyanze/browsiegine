@@ -22,9 +22,9 @@ export interface ModRoom {
   readonly round?: number | null;
   on(what: 'seats' | 'host' | 'link', fn: (what: any) => void): () => void;
   remove(id: number): void;
-  /** @internal */
+  /** Who hears what `call` says at the others, or nobody any more. `over` is for when the room is gone. */
   answer(part: 'mods', by: { heard(from: number, data: any): void; over(): void } | null): void;
-  /** @internal */
+  /** To everybody else or to one. All of it has to arrive, and in the same order. */
   call(part: 'mods', data: unknown, to?: number): void;
 }
 export interface SharedModsOptions<K> {
