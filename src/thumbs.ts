@@ -26,7 +26,7 @@ export class Thumbs<B extends string> {
    * stick, with its knob inside. `wake` runs in a touch, the only place where a phone lets sound begin.
    * `reach` is how far the knob goes, `side` how much of the width, from the left, belongs to the stick.
    */
-  constructor(private pad: HTMLElement, private base: HTMLElement, wake: () => void, private reach = 46, public side = 0.55) {
+  constructor(private pad: HTMLElement, private base: HTMLElement, wake: () => void, readonly reach = 46, public side = 0.55) {
     this.knob = base.firstElementChild as HTMLElement;
     this.buttons = ([...pad.querySelectorAll('[data-b]')] as HTMLElement[]).map((el) => [el.dataset.b as B, el]);
     const listen = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', fn: (e: TouchEvent) => void) =>
