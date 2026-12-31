@@ -337,9 +337,13 @@ async function tour(): Promise<void> {
     box.contentDocument!.querySelector<HTMLElement>('#go, #start')?.click();
     // Only a flat canvas can be read at any time. Some examples show nothing for a moment, or for long on a slow machine.
     const c = box.contentDocument!.querySelector('canvas'), g2 = c?.getContext('2d'), colors = new Set<number>();
-    for (let i = 0; i < 6 || (g2 && colors.size < 2 && i < 60); i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
+    // A simulator may stand still for half a minute, which says nothing about the example: only pictures count then.
+    let pictures = 0;
+    const view = box.contentWindow!, count = () => { pictures++; view.requestAnimationFrame(count); }, end = performance.now() + 80000;
+    view.requestAnimationFrame(count);
+    for (let i = 0; i < 6 || (g2 && colors.size < 2 && (i < 60 || pictures < 60) && performance.now() < end); i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
     removeEventListener('message', hear);
-    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours` : 'not read']];
+    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours${colors.size > 1 ? '' : ` in ${pictures} pictures`}` : 'not read']];
   });
   box.remove();
 }
