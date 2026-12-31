@@ -293,4 +293,4 @@ chat.quick('gather');
 
 最常见的是 `unreachable`：不在同一个 Wi-Fi，开了 VPN，或者用的是酒店、学校、商场那种不让设备互相连接的 Wi-Fi。
 
-自动检查只在 Chrome 里跑。Safari、真手机、真 Wi-Fi 和真麦克风还没有试过。
+自动检查主要在 Chrome 里跑，Safari 和手机模拟器里只试过两个人连上一起玩。真手机、真 Wi-Fi 和真麦克风还没有试过。

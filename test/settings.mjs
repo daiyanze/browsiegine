@@ -47,6 +47,8 @@ const html = `<!doctype html><section id="title"><button id="gear">Settings</but
 <button id="reset" data-do="reset">Reset</button><button id="close" data-do="close">Close</button></section>`;
 
 const browser = await chromium.launch(), wrong = [];
+/** Where the focus is after a click on the gear. In Safari a click gives none to a button. */
+const gear = browser.browserType().name() === 'webkit' ? '' : 'gear';
 const load = async (page) => { await page.goto('http://game.test/'); await page.addScriptTag({ content: code }); };
 const open = async (how = {}) => {
   const page = await (await browser.newContext({ locale: 'de-AT', ...how })).newPage();
@@ -111,7 +113,7 @@ check('nothing shakes any more', await run(() => { window.shell.controls.pad.rum
 // ---- the next visit ----
 await load(page); is('the next visit finds it all', await look(), { sound: 0.5, music: 0.5, lang: 'zh', still: true, keys: 'J Space A –', pads: 'Y', level: '0.25,0.25,0.25,0.25', log: '' });
 await page.click('#gear'); await page.click('#reset'); is('and back to the beginning, but for the language', await look(), { sound: 1, music: 1, lang: 'zh', still: false, keys: 'Space J A –', pads: 'A', log: 'sound,music,rumble,keys' });
-await page.click('#close'); is('its button closes it', await look(), { front: null, focus: 'gear' });
+await page.click('#close'); is('its button closes it', await look(), { front: null, focus: gear });
 await run(() => localStorage.setItem('game-set', '{"sound":7,"music":"x","muted":1,"rumble":null,"lang":"xx"}')); await load(page); is('what is broken does no harm', await look(), { sound: 1, music: 1, muted: false, lang: 'de', still: false });
 
 // ---- a page around the game ----
@@ -153,7 +155,7 @@ check('none of this is kept', !/en|0\.5/.test(await run(() => localStorage.getIt
 
 // ---- a phone ----
 const phone = await open({ hasTouch: true, isMobile: true, locale: 'fr' });
-await phone.tap('#gear'); is('a phone has no keys to set, but may shake', await look(phone), { lang: 'en', front: 'settings', focus: 'gear', hidden: 'keys,pad' });
+await phone.tap('#gear'); is('a phone has no keys to set, but may shake', await look(phone), { lang: 'en', front: 'settings', focus: gear, hidden: 'keys,pad' });
 await phone.evaluate(() => { window.shell.controls.rumble(1, 0.1); }); await phone.tap('#rumble');
 check('or not', await phone.evaluate(() => { window.shell.controls.rumble(1, 0.1); return window.buzzed; }) === 1);
 

@@ -123,4 +123,4 @@ settings.host({
 - Keys that the player chose in the game go before those from outside. A reset goes back to those from outside.
 - How the page outside tells the game is up to you: for example the `localStorage` of the same site, or `postMessage`.
 
-It was tested only in Chrome, with real keys and a real mouse and simulated touches and gamepads. Safari, real phones and real gamepads have not been tried.
+It was tested in Chrome and Safari, with real keys and a real mouse and simulated touches and gamepads. Real phones and real gamepads have not been tried.

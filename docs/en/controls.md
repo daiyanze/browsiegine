@@ -261,7 +261,7 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 - In a `form`, all of the form is shown and hidden. Its other buttons leave the keyboard of a phone open.
 - That keyboard covers the lower half of the screen, so put the line at the top. With letters smaller than 16 pixels an iPhone zooms in.
 - Next to an `Input`, make it before the `attach`.
-- This has only been tested in Chrome, not on an iPhone or with the keyboard of a real phone.
+- This has been tested in Chrome, Safari and simulated phones, not with the keyboard of a real phone.
 
 ## Menu
 
