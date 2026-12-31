@@ -31,6 +31,10 @@ export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';
 export { Figures } from './figures';
+export type { Move } from './moves';
+export { Moves, pictureAt } from './moves';
+export type { Ease } from './tween';
+export { Tween, ease, mix } from './tween';
 export { FONT, words } from './words';
 
 // Flat ground seen from a raised camera, and a ball that flies over it.
