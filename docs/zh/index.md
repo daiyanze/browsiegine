@@ -17,12 +17,15 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 要做的事 | 用什么 |
 |---|---|
 | 按固定步长跑规则，画面照样顺滑 | [Loop](rules.md) |
+| 标题、暂停、结束画面，切走自动暂停 | [Shell](shell.md) |
 | 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
 | 倾斜手机、麦克风、摄像头 | [Motion、Mic、Webcam](sense.md) |
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
+| 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
 | 让玩家自己加内容 | [ModKind、ModFrame](mods.md) |
-| 镜头、特效、像素角色 | [Camera、Bits、Figures](draw.md) |
+| 撞墙、站上平台、子弹打中 | [moveRound、moveBody、firstHit](collide.md) |
+| 镜头、特效、像素角色、动画 | [Camera、Bits、Figures、Moves、Tween](draw.md) |
 | 斜看的场地和会弹会滚的球 | [GroundView、stepBall](ball.md) |
 | 有墙的格子地面、寻路、视线 | [Grid](grid.md) |
 | 3D 世界 | [Stage 和它的伙伴](solid.md) |

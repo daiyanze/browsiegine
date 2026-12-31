@@ -79,3 +79,15 @@ npx esbuild main.ts --bundle --format=esm --minify --outfile=main.js
   }
 }
 ```
+
+## 让 AI 帮你写
+
+npm 包里带着这份文档，AI 能查到你装的这个版本的正确写法。在游戏目录里运行一次下面的命令，Claude Code、Cursor 等工具就会自己找到它：
+
+```bash
+npx skills sync
+```
+
+它只是链接到装好的包，所以升级引擎后，AI 读到的就是新文档。不想运行命令，也可以直接叫 AI 先读 `node_modules/syndroo/skills/syndroo/SKILL.md`。
+
+只能上网查的 AI，从 [llms.txt](https://syndroo.com/llms.txt) 开始读。这里的每一页也都有 Markdown 版：把网址里的 `.html` 换成 `.md`，没有 `.html` 就在末尾加上 `.md`。从 GitHub 安装的包里只有源码，请用这个办法。
