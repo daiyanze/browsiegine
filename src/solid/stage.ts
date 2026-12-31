@@ -153,14 +153,14 @@ export class Stage {
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
 
-  render(): void { this.same.ready(); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  render(): void { this.same.ready(this.camera); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
   /**
    * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
    * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
    * is on the stage and the player still waits.
    */
   warm(): void {
-    this.same.ready();
+    this.same.ready(this.camera);
     const back: (() => void)[] = [];
     for (const all of [this.scene, this.hands]) all.traverse((o) => {
       const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;

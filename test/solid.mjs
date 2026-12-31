@@ -81,9 +81,9 @@ mkdirSync('test/out', { recursive: true });
   }
   for (const api of ['webgl', 'webgpu']) {
     const [once, single] = [await page.evaluate((a) => window.alike(a, false), api), await page.evaluate((a) => window.alike(a, true), api)];
-    for (const [i, name] of ['a few', 'many', 'more, of two kinds', 'moved and hidden', 'changed, gone and glowing', 'most gone', 'all gone'].entries()) {
+    for (const [i, name] of ['a few', 'many', 'more, of two kinds', 'moved and hidden', 'changed, gone and glowing', 'from amid them', 'to the right', 'behind', 'away from all', 'most gone', 'all gone'].entries()) {
       const d = await differ(page, once.shots[i], single.shots[i]);
-      check(`those alike look the same drawn at once, ${name}, ${api}`, d.mean < 0.1 && d.far < 0.1 && d.colors > (i === 6 ? 0 : 50), JSON.stringify(d));
+      check(`those alike look the same drawn at once, ${name}, ${api}`, d.mean < 0.1 && d.far < 0.1 && d.colors > (/all/.test(name) ? 0 : 50), JSON.stringify(d));
     }
     check(`and take far fewer calls, ${api}`, once.calls[2] < 10 && single.calls[2] > 80, JSON.stringify([once.calls, single.calls]));
   }

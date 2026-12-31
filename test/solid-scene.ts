@@ -111,6 +111,11 @@ Object.assign(window, {
     for (let i = 24; i < 44; i++) all.push(make(i, i % 2 ? '#4b6' : '#e64')); await shot();
     all[4].at(0, 1.5, 3, 1.6); all[5].stretch(2.5); all[6].visible = false; all[7].aim(2, 0.5); await shot();
     all[6].visible = true; shape(all[8], '#36c'); all[9].dispose(); all[10].glow('#f0f', 0.4); await shot();
+    // Amid them: most are not in view, and some of those throw shadows into it.
+    for (const yaw of [0, 1.7, 3.5]) { stage.look({ x: 0, y: 1.5, z: 0, yaw, pitch: -0.5, fov: 60 }); await shot(); }
+    // Away from all.
+    stage.look({ x: 0, y: 1.5, z: 30, yaw: Math.PI, pitch: 0, fov: 60 }); await shot();
+    stage.lookDown({ x: 0, z: 0, tall: 9 });
     for (const s of all.splice(12)) s.dispose(); await shot();
     for (const s of all) if (s !== all[9]) s.dispose(); await shot();
     canvas.remove();
