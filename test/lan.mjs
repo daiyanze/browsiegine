@@ -1,5 +1,6 @@
 // Playing together: how states are sent, then the sample for two in a browser, without a service,
-// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser, `chat` only the chat.
+// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser, `chat` only the chat,
+// `server` only a round on a server.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -269,6 +270,39 @@ async function write(browser, at) {
   check('chat: no errors', !errors.length, errors.join(' | '));
   await phone.close();
 }
+/** The sample on its server, which holds the room and plays nobody. */
+async function served(browser) {
+  const run = spawn('bun', ['examples/duo/server.mjs', '0', 'STAR'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const at = await new Promise((yes, no) => { let all = ''; run.stdout.on('data', (d) => { all += d; const m = /http:\/\/localhost:\d+\//.exec(all); if (m) yes(m[0]); }); setTimeout(() => no(new Error('the server did not start')), 10000).unref(); });
+    const context = await browser.newContext({ locale: 'en-US' }), errors = [];
+    const open = async (code = 'STAR') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${at}?meet=server#${code}`); return p; };
+    const note = (p, what) => p.waitForFunction((t) => new RegExp(t).test(document.getElementById('note').textContent), what);
+    const a = await open(), b = await open(), lost = await open('NOPE');
+    check('server: a page cannot open a room of its own', !(await a.locator('#open').isVisible()));
+    await lost.click('#join button'); await note(lost, 'no room');
+    for (const p of [a, b]) { await p.click('#join button'); await p.waitForSelector('body[data-at=lobby]'); }
+    await a.waitForFunction(() => document.querySelectorAll('#seats li').length === 2);
+    check('server: nobody is the host, and anybody may begin', !/host/.test(await a.locator('#seats').textContent()) && await a.locator('#begin').isEnabled() && await b.locator('#begin').isEnabled());
+    await b.click('#begin');
+    for (const p of [a, b]) await p.waitForFunction(() => duo().state?.players.length === 2);
+    const x = (p) => p.evaluate(() => duo().state.players.map((q) => q.x)), was = await x(b);
+    await a.keyboard.down('KeyD');
+    await b.waitForFunction((x) => duo().state.players[0].x > x + 150, was[0], { timeout: 5000 });
+    await a.keyboard.up('KeyD');
+    check('server: what one does is seen by the other', Math.abs((await x(a))[1] - was[1]) < 1);
+    await a.reload();
+    await a.waitForFunction(() => duo().state?.players[0].x > 0 && duo().me === 0, null, { timeout: 10000 });
+    check('server: whose page was loaded anew is back in the round', (await x(a))[0] > was[0] + 100);
+    await a.evaluate(() => duo().room.leave()); await b.waitForFunction(() => duo().room.seats.length === 1);
+    await b.waitForFunction(() => document.getElementById('hold').hidden);
+    check('server: the round goes on without whoever left', true);
+    run.kill(); await b.waitForFunction(() => /Trying to come back/.test(document.getElementById('note').textContent));
+    check('server: when it is gone, the page looks for it', true);
+    check('server: no errors', !errors.length, errors.join(' | '));
+    await context.close();
+  } finally { run.kill(); }
+}
 if (process.argv[2] !== 'parts') {
   const real = existsSync('services/meet/node_modules/.bin/wrangler');
   const html = readFileSync('examples/duo/out/index.html');
@@ -281,6 +315,8 @@ if (process.argv[2] !== 'parts') {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     if (process.argv[2] === 'chat') { await write(browser, at); throw null; }
+    await served(browser);
+    if (process.argv[2] === 'server') throw null;
     for (const [how, where] of [['tabs', 'tabs'], ...(real ? [['service', 'http://127.0.0.1:8799']] : [])]) {
       const context = await browser.newContext({ locale: 'en-US' });
       const errors = [];

@@ -15,6 +15,7 @@ import { Loop, Keys } from 'syndroo';         // 2D 和通用部分
 import { Stage, Shapes } from 'syndroo/solid'; // 3D，单独引入，2D 游戏不会带上它
 import { openWebGPU } from 'syndroo/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
 import { Room, Match, Voice, Chat } from 'syndroo/lan'; // 局域网联机、语音和文字聊天，单独引入，单机游戏不会带上它
+import { ServerRoom } from 'syndroo/server'; // 服务器上的房间，不占座位，不需要网页
 import { ModKind, ModFrame, enter } from 'syndroo/mods'; // 让玩家给游戏加 Mod，单独引入
 ```
 
@@ -47,6 +48,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
+- `test/server.mjs` 检查服务器上的房间，用真的 WebSocket，不用浏览器，约 16 秒。`bun test/lan.mjs server` 用两个网页在样例的服务器上玩一局。
 - `test/dark.mjs` 检查光照和被墙挡住的视线，也要用 Playwright 和 Chrome。
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
@@ -100,6 +102,8 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 ## 局域网联机
 
 用法见文档的[局域网联机](https://syndroo.com/zh/lan)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`bun run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
+
+也可以让一台电脑专门当服务器，自己不玩，见[服务器](https://syndroo.com/zh/server)。`bun run duo` 之后运行 `bun examples/duo/server.mjs`，它会列出要打开的网址。
 
 手机也可以当手柄，画面留在电脑上，见[手机当手柄](https://syndroo.com/zh/remote)。例子是 `examples/swing/`（拿手机当球拍），`bun run swing` 生成。
 
