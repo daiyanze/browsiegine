@@ -31,8 +31,10 @@ if (!zh) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) el.textContent = el.dataset.en!;
   for (const el of document.querySelectorAll<HTMLElement>('[data-en-label]')) el.setAttribute('aria-label', el.dataset.enLabel!);
 }
+/** Set by build.mjs, for a page that is not on the same address as the service. */
+declare const MEET: string;
 // `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one.
-const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
+const where = new URLSearchParams(location.search).get('meet') ?? (MEET || location.origin);
 const about = { game: 'swing', version: 1, meet: where === 'tabs' ? meetTabs() : meet(where), most: 1 };
 const reason = (e: unknown) => (e instanceof LanError ? WHY[e.why] : e instanceof SenseError ? NOSENSE[e.why] : String(e));
 
