@@ -13,8 +13,15 @@ const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 export const REPO = 'https://github.com/daiyanze/syndroo';
 export const SITE = 'https://syndroo.com';
 
-/** Every page, in the order of the menu. */
-export const PAGES = ['index', 'start', 'rules', 'shell', 'controls', 'sense', 'sound', 'assets', 'save', 'mods', 'draw', 'collide', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
+/** The menu: every page under the heading it belongs to. A new page only has to be named here. */
+export const GROUPS = [
+  { zh: '开始', en: 'Begin', pages: ['index', 'start', 'rules'] },
+  { zh: '通用部分', en: 'For every game', pages: ['shell', 'controls', 'sense', 'sound', 'assets', 'save', 'mods', 'draw'] },
+  { zh: '世界', en: 'Worlds', pages: ['collide', 'ball', 'grid', 'solid', 'page'] },
+  { zh: '一起玩', en: 'Together', pages: ['lan'] },
+  { zh: '查阅', en: 'Look up', pages: ['api', 'help'] },
+];
+export const PAGES = GROUPS.flatMap((g) => g.pages);
 
 /** The files of an example, with its words in one language. */
 export const demoFiles = (name, lang) => readdirSync(join(here, 'demos')).filter((f) => f.startsWith(`${name}.`)).sort().reverse()

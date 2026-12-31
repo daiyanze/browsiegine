@@ -5,14 +5,13 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
-import { PAGES, REPO, SITE, api, demoFiles, site } from './markdown.mjs';
+import { GROUPS, PAGES, REPO, SITE, api, demoFiles, site } from './markdown.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..'), out = join(here, 'out');
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 10], ['世界', 10, 16], ['一起玩', 16, 17], ['查阅', 17, 19]], en: [['Begin', 0, 3], ['For every game', 3, 10], ['Worlds', 10, 16], ['Together', 16, 17], ['Look up', 17, 19]] };
 const UI = {
   zh: { lang: 'zh-CN', other: 'en', switch: 'English', dark: '深色模式', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
   en: { lang: 'en', other: 'zh', switch: '中文', dark: 'Dark mode', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
@@ -84,7 +83,7 @@ const SUN = '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx=
 
 function shell(lang, name, page, titles) {
   const t = UI[lang], n = PAGES.indexOf(name), next = PAGES[n + 1];
-  const nav = GROUPS[lang].map(([g, a, b]) => `<p>${g}</p><ul>${PAGES.slice(a, b).map((p) => `<li><a href="${p}.html"${p === name ? ' aria-current="page"' : ''}>${titles[p]}</a>${p === name && name !== 'index' && page.heads.length > 1 ? `<ul>${page.heads.map(([id, h]) => `<li><a href="#${id}">${h}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`).join('');
+  const nav = GROUPS.map((g) => `<p>${g[lang]}</p><ul>${g.pages.map((p) => `<li><a href="${p}.html"${p === name ? ' aria-current="page"' : ''}>${titles[p]}</a>${p === name && name !== 'index' && page.heads.length > 1 ? `<ul>${page.heads.map(([id, h]) => `<li><a href="#${id}">${h}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`).join('');
   return `<!doctype html>
 <html lang="${t.lang}" data-hop="${lang}">
 <head>

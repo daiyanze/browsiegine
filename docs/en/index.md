@@ -20,13 +20,14 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Title, pause and end, with a pause when the player looks away | [Shell](shell.md) |
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
+| Music that goes round, and fades from one track to the next | [Music](sound.md#music) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
-| Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
 | Content that players bring themselves | [ModKind, ModFrame](mods.md) |
-| Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
 | Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
+| Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
+| Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
 | A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
 | Ground with walls, finding the way, line of sight | [Grid](grid.md) |
 | A 3D world | [Stage and its companions](solid.md) |
