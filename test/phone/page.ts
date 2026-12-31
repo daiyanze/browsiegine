@@ -30,13 +30,65 @@ const tell = (r: object) => {
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
 /** How long to wait for a hand. Xcode once took 53 seconds before it touched the simulator. `run.mjs` gives up after 120 without a word. */
 const HAND = 100000;
-const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 110000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
+/**
+ * `machine` is asked when it went wrong: whether the simulator did not do its part. It must see that without the engine.
+ * Then the run is over, and `run.mjs` begins again with a fresh one. A mistake of the engine is never excused by it.
+ */
+const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>, machine?: () => unknown) => {
+  let r: [boolean | null, unknown?];
+  try { r = await Promise.race([f(), wait(auto ? 110000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); } catch (e) { r = [false, String(e)]; }
+  const fault = auto && r[0] === false && await machine?.();
+  if (fault) { tell({ broke: `${fault}, at: ${name}` }); await new Promise(() => {}); }
+  note(name, ...r);
+};
+
+const Plain = window.AudioContext;
+
+// ---- what the machine does, seen without the engine ----
+const raw: Record<string, number> = {};
+let leaves = false;
+for (const e of ['touchstart', 'touchmove', 'input', 'resize', 'visibilitychange']) addEventListener(e, () => { raw[e] = (raw[e] ?? 0) + 1; }, true);
+/** Whether the system has sent such an event since. Ask for it before the hand is asked. */
+const came = (e: string) => { const was = raw[e] ?? 0; return () => (raw[e] ?? 0) === was && `the system sent no ${e}`; };
+if (auto) {
+  // A screen that stands still. A second only counts when the page itself was free to draw, so an engine that hangs is not excused.
+  // Nor is anything else to lie over the page before it asks to be left.
+  let still = 0, away = 0, over = false;
+  const run = () => { still = 0; requestAnimationFrame(run); };
+  requestAnimationFrame(run);
+  setInterval(() => { if (document.hidden) { still = 0; away++; } else { still++; away = 0; } if (!over && (still > 30 || (away > 30 && !leaves))) { over = true; tell({ broke: still ? 'the browser draws no pictures' : 'the page is not on the screen' }); } }, 1000);
+}
+/** A sound card of its own, which begins with the same touches. */
+let bare: AudioContext | null = null;
+if (auto) for (const e of ['touchend', 'click']) addEventListener(e, () => { bare ??= new Plain(); if (bare.state !== 'running') bare.resume().catch(() => {}); }, true);
+/** Whether its clock goes on within so long, from now. */
+const deaf = (ms: number) => {
+  const c = bare, at = c?.currentTime ?? 0;
+  void c?.resume().catch(() => {});
+  const ok = c && until(() => c.currentTime > at + 0.05, ms).then((ok) => { if (ok) void c.suspend().catch(() => {}); return ok; });
+  return async () => !!c && !(await ok) && `the sound card stands still (${c.state} at ${c.currentTime})`;
+};
+/**
+ * How long this device stood still: every second a thread of its own asks the server for what it answers at once. An
+ * engine that keeps the page busy does not hold that up, nor does one that uses up all connections, as it goes to
+ * another name of the server.
+ */
+const stalls: [number, number][] = [];
+if (auto) new Worker(URL.createObjectURL(new Blob([`(async () => { for (let was = Date.now(); ;) {
+  try { await fetch('http://127.0.0.1:${location.port}/next', { mode: 'no-cors', cache: 'no-store' }); } catch { return; }
+  await new Promise((f) => setTimeout(f, 1000));
+  const now = Date.now(); postMessage(now - was - 1000); was = now;
+} })()`], { type: 'text/javascript' }))).onmessage = (e) => { stalls.push([Date.now(), e.data]); };
+/** Whether it did so for that long since now. */
+const stood = (ms: number) => {
+  const from = Date.now();
+  return async () => { await wait(1500); const most = Math.max(0, ...stalls.filter(([at]) => at > from).map(([, took]) => took)); return most > ms && `the device stood still for ${(most / 1000).toFixed(1)} s`; };
+};
 addEventListener('error', (e) => note('no errors', false, `${e.message} ${e.filename}:${e.lineno}`));
 addEventListener('unhandledrejection', (e) => note('no errors', false, String(e.reason)));
 
 // Every sound of the engine goes through one of these, so that one can see whether it is awake.
 const sounds: AudioContext[] = [];
-const Plain = window.AudioContext;
 window.AudioContext = class extends Plain { constructor(o?: AudioContextOptions) { super(o); sounds.push(this); } };
 
 // Safari on a computer without a graphics card, as those of GitHub are, draws but cannot read back what it drew, not even on a
@@ -88,7 +140,7 @@ q('#on').onclick = () => { wake(); shell.resume(); };
 // ---- what is said to the player ----
 const say = (en: string, cn: string) => { q('#say').textContent = zh ? cn : en; };
 /** For the machine, what it is to do now. */
-const ask = (what: string) => tell({ ask: what });
+const ask = (what: string) => { if (what === 'leave') leaves = true; tell({ ask: what }); };
 /** A button for what only works in a press. `f` runs in it. */
 const press = <T>(name: string, cn: string, f: () => T) => new Promise<T>((done) => { const b = q('#do'); b.textContent = zh ? cn : name; b.setAttribute('aria-label', name); b.hidden = false; ask(`press ${name}`); b.onclick = () => { b.hidden = true; done(f()); }; });
 /** Something only a person can tell. */
@@ -186,11 +238,12 @@ async function all(): Promise<void> {
     clips = new Clips({ land: a.sound('land') });
     return [a.picture('hopper').every((p) => p.naturalWidth > 1) && a.sound('land').length === 2 && a.sound('jump')[0].duration > 0.1 && told.length === 5 && told[4] === 1, [told.length, a.sound('jump')[0]?.duration]];
   });
-  if (auto) await attempt('a picture that gets no answer is asked for again', async () => {
-    const a = new Assets({ pictures: { a: 'hang.png' } }, () => {}, 1);
+  // More than the six that a browser asks one server for at once. The patience is for a machine so busy that an answer takes seconds.
+  if (auto) await attempt('pictures that get no answer are asked for again', async () => {
+    const a = new Assets({ pictures: { all: Array.from({ length: 8 }, (_, i) => `hang.png?${i}`) } }, () => {}, 8);
     await a.load();
-    return [a.picture('a').naturalWidth > 0];
-  });
+    return [a.picture('all').every((p) => p.naturalWidth > 0)];
+  }, stood(4000));
   await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
     const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
     t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);
@@ -202,7 +255,7 @@ async function all(): Promise<void> {
     const b = newBody(10, 0, 10, 10);
     for (let i = 0; i < 120; i++) moveBody([{ x: 0, y: 100, w: 100, h: 20 }], b, 1 / 60, { gravity: 900, fall: 600 });
     return [b.on === 0 && Math.abs(b.y - 100) < 0.01, [b.x, b.y, b.on]];
-  });
+  }, stood(4000));
   await attempt('a mod plays in its frame, and one that is wrong is told with its line', async () => {
     const box = document.body.appendChild(document.createElement('div')), said: unknown[] = [], wrong: { mod: string; line?: number; text: string }[] = [];
     box.style.cssText = 'position:fixed;width:20px;height:20px';
@@ -212,7 +265,7 @@ async function all(): Promise<void> {
     f.stop(); box.remove();
     const line = (n: string) => wrong.find((w) => w.mod === n)?.line;
     return [String(said[0]) === '7,' && line('typo.js') === 2 && line('late.js') === 2, { said, wrong }];
-  });
+  }, stood(4000));
   await attempt('a mod that the host picks is played by both, each in a frame', async () => {
     const about = { game: 'check', version: 1, meet: meetTabs('syndroo-check-mods'), seats: 2 };
     const host = await Room.open(about), guest = await Room.join(host.code, about), rooms = [host, guest];
@@ -233,12 +286,14 @@ async function all(): Promise<void> {
   // ---- fingers ----
   if (!('ontouchstart' in window)) note('touch', null, 'this device has none');
   else {
-    say('Tap the yellow button.', '点一下黄色按钮。'); ask('press Jump');
-    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, HAND); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
-    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 8000), sounds.map((c) => c.state)]);
-    await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; });
-    say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); ask('push Stick');
-    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, HAND), seen.far]);
+    say('Tap the yellow button.', '点一下黄色按钮。'); const hand = came('touchstart'); ask('press Jump');
+    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, HAND); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; }, hand);
+    let card = deaf(8000);
+    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 8000), sounds.map((c) => c.state)], card);
+    card = deaf(5000);
+    await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; }, card);
+    say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); const push = came('touchmove'); ask('push Stick');
+    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, HAND), seen.far], push);
     await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : HAND), controls.move]);
     if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
@@ -248,57 +303,63 @@ async function all(): Promise<void> {
   say('Press the button, type hey and send it.', '点按钮，输入 hey，然后发送。');
   await press('Write', '打字', () => line.open());
   await attempt('the line opens in the press', async () => [typing && document.activeElement === q('input'), String(document.activeElement?.tagName)]);
-  ask('type hey');
+  const keys = came('input'); ask('type hey');
   const [jumps, zoom] = [seen.jumps, visualViewport?.scale ?? 1];
-  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, HAND); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; });
+  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, HAND); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; }, keys);
   await attempt('the keyboard leaves the page as it was', async () => { await wait(1200); const r = canvas.getBoundingClientRect(); return [Math.abs((visualViewport?.scale ?? 1) - zoom) < 0.01 && Math.abs(r.top) < 2 && Math.abs(r.height - innerHeight) < 2 && !scrollY, [zoom, visualViewport?.scale, r.top, r.height, innerHeight, scrollY]]; });
 
   if ('ontouchstart' in window) {
     // ---- on its side ----
     const wide = () => innerWidth > innerHeight, was = wide();
     say('Turn the phone on its side. If nothing happens, unlock its rotation.', '把手机横过来。没反应的话，先关掉系统的方向锁定。');
-    ask('turn');
-    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; });
+    let turned = came('resize'); ask('turn');
+    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; }, turned);
     say('And back.', '再转回来。');
-    ask('turn back');
-    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; });
+    turned = came('resize'); ask('turn back');
+    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; }, turned);
 
     // ---- away and back ----
     let gone = false, back = false;
     document.addEventListener('visibilitychange', () => { if (document.hidden) gone = true; else if (gone) back = true; });
     seen.most = 0;
     say('Go to the home screen, wait three seconds and come back here.', '回到手机主屏幕，等三秒，再切回这里。');
-    ask('leave');
-    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, HAND); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
+    const left = came('visibilitychange'); ask('leave');
+    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, HAND); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; }, left);
     await attempt('and it is paused', async () => [shell.now === 'paused' && !q('#paused').hidden, shell.now]);
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
-    ask('press Go on');
-    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, HAND), shell.now]);
+    let tap = came('touchstart'); ask('press Go on');
+    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, HAND), shell.now], tap);
     const n = seen.jumps, b = beats;
-    say('Tap the yellow button once more.', '再点一下黄色按钮。'); ask('press Jump');
+    say('Tap the yellow button once more.', '再点一下黄色按钮。'); tap = came('touchstart'); ask('press Jump');
     await attempt('and the sound comes back with the next tap', async () => {
       const ok = await until(() => seen.jumps > n, HAND), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
       return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)) && (await until(() => beats > b + 1, 5000)), [...sounds.map((c) => c.state), b, beats]];
-    });
+    }, async () => tap() || deaf(5000)());
     say('Now leave the phone alone for half a minute.', '现在半分钟不要碰手机。');
     await attempt('after a long silence the sound begins again without a touch', async () => {
       const calm = sounds.filter((c) => c.state !== 'closed'), rested = await until(() => calm.filter((c) => c.state === 'suspended').length > 1, 40000), was = calm.map((c) => c.state);
       const at = calm.map((c) => c.currentTime);
       synth.play('jump'); stereo.play('left'); clips?.play('land');
       return [rested && (await until(() => calm.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 5000)), [was, calm.map((c) => c.state)]];
-    });
+    }, () => deaf(5000)());
   }
 
   music.stop();
 
   // ---- moving the device ----
-  const motion = new Motion();
+  const motion = new Motion(), touched = came('touchstart');
+  // A question of the system that nobody could answer is no mistake of the engine.
+  let open = 0;
+  for (const E of [window.DeviceMotionEvent, window.DeviceOrientationEvent] as unknown as { requestPermission?: () => Promise<string> }[]) {
+    const real = E?.requestPermission;
+    if (auto && real) E.requestPermission = () => { open++; return real.call(E).finally(() => { open--; }); };
+  }
   say('Hold the phone as you play, then press the button and allow it.', '像玩游戏那样拿好手机，点按钮，再允许使用传感器。');
   await attempt('the sensors answer', async () => {
     try { await (await press('Sensors', '打开传感器', () => ({ p: motion.open() }))).p; } catch (e) { return [why(e) === 'denied' || (why(e) === 'none' && !auto && /iPhone|Android/.test(navigator.userAgent)) ? false : null, why(e)]; }
     return [motion.live];
-  });
+  }, () => (open > 0 && 'the question of the system got no answer') || touched());
   if (!auto && motion.live) {
     for (const [en, cn, name, ok] of [
       ['Lower the right edge of the phone.', '把手机右边往下压。', 'right edge down is right', () => motion.tilt.x > 0.6 && Math.abs(motion.tilt.y) < 0.7],

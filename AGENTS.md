@@ -50,6 +50,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 - **手指按下时 iPhone 不让出声，抬起才行。** 从摇杆开始的游戏曾一直没有声音。新的声音类要经过 `src/wake.ts` 或 `src/quiet.ts`，不要只自己调 `resume()`。（`test/repo.mjs`）
 - **安静时要让声卡休息。** 开着的声卡没声音也费电。短音效用 `Quiet`，它会自己休息和醒来。
+- **不要因为声卡的 `state` 是 `running` 就不叫醒它。** Safari 里刚被叫停的声卡还会说自己在响，那一刻放的声音会丢，直到再点一下。（`test/heard.mjs`）
 - 几处声音代码会被几个 PR 同时改：`src/synth.ts`、`src/clips.ts`、`src/stereo.ts`。冲突时两边的意思都要留，再跑 `test/heard.mjs`。
 
 ### 画面
@@ -63,7 +64,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### Safari 和手机
 
 - 点按钮不会让它得到焦点，不要靠 `document.activeElement` 判断点了什么。
-- 没有回应的图片，再要同一个地址会并到还在等的那次。重试要换 `fetch` 取，见 `src/assets.ts`。
+- **自己网站的图片用能中断的 `fetch` 取，不要只靠 `Image`。** Safari 里放弃了的 `Image` 还占着连接，每个服务器只有六条；八张图没回应之后，整页的请求都卡住了。见 `src/assets.ts`。（`test/phone/page.ts` 里的八张图，要在真 Safari 上跑）
 - 没有地址的脚本出错时只给 “Script error.”，看不到原因，所以 Mod 用 `data:` 地址。
 - Mod 里的死循环会让整张网页停住，引擎发现不了，文档里要写明。
 - iPhone 的加速度正负号和安卓相反。传感器的门槛要按真机数据定，不要猜：第一版挥拍在真机上，往上挥 3 下漏了 2 下。
