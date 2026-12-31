@@ -41,31 +41,37 @@ export class Synth<N extends string> {
     this.c = this.air = null;
     this.last = {};
   }
-  private note(c: AudioContext, [wave, from, to, secs, loudness, wait = 0]: Note | Hiss, loud: number): void {
-    const t = c.currentTime + wait;
-    const g = c.createGain();
-    let s: AudioScheduledSourceNode;
-    if (wave === 'hiss') {
-      const b = c.createBufferSource();
-      const f = c.createBiquadFilter();
-      b.buffer = this.air ??= air(c);
-      f.type = 'lowpass';
-      f.frequency.setValueAtTime(from, t);
-      f.frequency.exponentialRampToValueAtTime(to, t + secs);
-      b.connect(f).connect(g);
-      s = b;
-    } else {
-      const o = c.createOscillator();
-      o.type = wave;
-      o.frequency.setValueAtTime(from, t);
-      o.frequency.exponentialRampToValueAtTime(to, t + secs);
-      o.connect(g);
-      s = o;
-    }
-    g.gain.setValueAtTime(loudness * loud, t);
-    g.gain.exponentialRampToValueAtTime(this.end, t + secs);
-    g.connect(c.destination);
-    s.start(t);
-    s.stop(t + secs);
+  private note(c: AudioContext, n: Note | Hiss, loud: number): void {
+    if (n[0] === 'hiss') this.air ??= air(c);
+    sing(c, c.destination, this.air, n, c.currentTime, loud, this.end);
   }
+}
+
+/** One note, begun at `at`. `soft` is how many seconds it takes to come up, so that a tone does not click. */
+export function sing(c: BaseAudioContext, to: AudioNode, air: AudioBuffer | null, [wave, from, till, secs, loudness, wait = 0]: Note | Hiss, at: number, loud = 1, end = 0.0001, soft = 0): void {
+  const t = at + wait, g = c.createGain();
+  let s: AudioScheduledSourceNode;
+  if (wave === 'hiss') {
+    const b = c.createBufferSource();
+    const f = c.createBiquadFilter();
+    b.buffer = air;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(till, t + secs);
+    b.connect(f).connect(g);
+    s = b;
+  } else {
+    const o = c.createOscillator();
+    o.type = wave;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(till, t + secs);
+    o.connect(g);
+    s = o;
+  }
+  g.gain.setValueAtTime(soft ? 0 : loudness * loud, t);
+  if (soft) g.gain.linearRampToValueAtTime(loudness * loud, t + Math.min(soft, secs / 2));
+  g.gain.exponentialRampToValueAtTime(end, t + secs);
+  g.connect(to);
+  s.start(t);
+  s.stop(t + secs);
 }
