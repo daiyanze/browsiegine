@@ -3,10 +3,15 @@ on: { push: { branches: [claude/webkit-probe] } }
 jobs:
   probe:
     runs-on: macos-26
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
       - run: |
-          npm install --silent --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install webkit
-          node probe/run.mjs "$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          id=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id"
+          bun probe/hang.mjs mac || true
+          xcrun simctl bootstatus "$id" -b | tail -1
+          bun probe/hang.mjs iphone
