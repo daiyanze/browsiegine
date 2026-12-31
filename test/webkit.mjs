@@ -1,7 +1,8 @@
 // Lets the other tests run in WebKit, the engine of Safari, though they ask for Chrome:
 //   PLAYWRIGHT=$PWD/test/webkit.mjs PLAYWRIGHT_AT=<where playwright is>/index.mjs bun test/typing.mjs
 // It is not Safari itself, see phone/run.mjs for that. Tests that need Chrome's made up microphone, camera,
-// sensors or WebGPU cannot run in it.
+// sensors or WebGPU cannot run in it, and neither can those that play together: other than in Safari, no
+// connection ever comes about in it.
 const { webkit } = await import(process.env.PLAYWRIGHT_AT);
 
 /** Chrome's own way to touch with several fingers. Here a script makes the touches, so only what the engine does with them is tried. */
@@ -17,9 +18,10 @@ const touches = (page) => {
       await page.evaluate(([type, changed, left]) => {
         const held = (window.__held ??= new Map());
         for (const p of changed) if (type === 'touchstart') held.set(p.id, document.elementFromPoint(p.x, p.y) ?? document.body);
-        const make = (p) => new Touch({ identifier: p.id, target: held.get(p.id), clientX: p.x, clientY: p.y, pageX: p.x + scrollX, pageY: p.y + scrollY });
+        // On a computer WebKit makes no real ones.
+        const make = (p) => ({ identifier: p.id, target: held.get(p.id), clientX: p.x, clientY: p.y, pageX: p.x + scrollX, pageY: p.y + scrollY });
         const [c, l] = [changed.map(make), left.map(make)];
-        for (const target of new Set(c.map((t) => t.target))) target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: l, changedTouches: c.filter((t) => t.target === target), targetTouches: l.filter((t) => t.target === target) }));
+        for (const target of new Set(c.map((t) => t.target))) target.dispatchEvent(Object.assign(new UIEvent(type, { bubbles: true, cancelable: true, composed: true }), { touches: l, changedTouches: c.filter((t) => t.target === target), targetTouches: l.filter((t) => t.target === target) }));
         if (type === 'touchend') for (const p of changed) held.delete(p.id);
       }, [type.toLowerCase(), changed, left]);
       last = left;

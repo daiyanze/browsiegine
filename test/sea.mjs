@@ -1,11 +1,11 @@
 // A wide world: the sea, the sky, and copies of one thing that stand, turn and belong together.
 import { build } from 'esbuild';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
 const page = `
 import { Copies, Sea, Stage } from './src/solid';
-const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 const canvas = document.querySelector('canvas'), stage = new Stage(canvas);
 stage.resize(400, 300);
 stage.light({ sky: '#fff', ground: '#fff', soft: 3, sun: '#fff', hard: 0, from: [0, 9, 0], over: [0, 0], reach: 20 });

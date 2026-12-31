@@ -10,12 +10,14 @@ import { createServer } from 'node:http';
 const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, url = `http://localhost:${PORT}/check.html?auto`;
 const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+const CHROME = 'com.android.chrome/com.google.android.apps.chrome.Main';
 const adb = (...a) => execFileSync('adb', ['shell', ...a], { encoding: 'utf8' });
 mkdirSync(out, { recursive: true });
 
 // ---- the page, and what it says ----
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
 const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
+const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
 let failures = 0, passes = 0, n = 0, now = '', ended = false, told = Date.now();
 const asked = [];
 const hear = (r) => {
@@ -30,7 +32,7 @@ const server = createServer((q, a) => {
   if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); hear(JSON.parse(b)); }); return; }
   if (at === '/next') { a.end(now); return; }
   if (at === '/demos.json') { a.end(JSON.stringify(readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)))); return; }
-  try { let b = readFileSync(`docs/out${at}`); if (q.url.endsWith('?heard')) b = EAR + b; a.writeHead(200, { 'content-type': types[at.split('.').pop()] ?? 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
+  try { let b = readFileSync(`docs/out${at}`); if (q.url.includes('?heard')) b = `<!doctype html>${EAR}${q.url.endsWith('&blind') ? BLIND : ''}${b}`; a.writeHead(200, { 'content-type': types[at.split('.').pop()] ?? 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
 }).listen(PORT);
 
 // ---- hands ----
@@ -50,19 +52,28 @@ const hands = {
     return { ...(await fingers(page)), type: (t) => page.keyboard.type(t), turn: (on) => page.setViewportSize(on ? { width: 780, height: 390 } : { width: 390, height: 780 }), async leave() { await see(true); await wait(500); await see(false); }, shot: (name) => page.screenshot({ path: `${out}/${name}.png` }), close: () => browser.close() };
   },
   async android() {
-    const { _android } = await playwright(), [device] = await _android.devices();
-    if (!device) throw new Error('adb knows no device');
-    console.log(`      ${device.model()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
+    console.log(`      ${adb('getprop', 'ro.product.model').trim()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
     execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
     adb('settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('settings', 'put', 'system', 'user_rotation', '0');
-    const context = await device.launchBrowser(), page = await context.newPage();
+    // Otherwise a new Chrome asks its own questions over the page.
+    adb('am', 'set-debug-app', '--persistent', 'com.android.chrome');
+    adb(`echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line`);
+    adb('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS');
+    adb('am', 'force-stop', 'com.android.chrome');
+    adb('am', 'start', '-n', CHROME, '-a', 'android.intent.action.VIEW', '-d', 'about:blank');
+    execFileSync('adb', ['forward', 'tcp:8096', 'localabstract:chrome_devtools_remote']);
+    const { chromium } = await playwright();
+    let browser;
+    // `noDefaults`, or the page would believe that it is always looked at.
+    for (let i = 0; !browser; i++) try { browser = await chromium.connectOverCDP('http://localhost:8096', { noDefaults: true }); } catch (e) { if (i > 30) throw e; await wait(1000); }
+    const context = browser.contexts()[0], page = context.pages()[0] ?? await context.newPage();
     await page.goto(url);
     return {
       ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
       turn: async (on) => { adb('settings', 'put', 'system', 'user_rotation', on ? '1' : '0'); },
-      async leave() { adb('input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', 'com.android.chrome/com.google.android.apps.chrome.Main'); },
-      shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => context.close(),
+      async leave() { adb('input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', CHROME); },
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => browser.close(),
     };
   },
   async safari() {

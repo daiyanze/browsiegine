@@ -1,5 +1,6 @@
 // Stereo with recordings: which one is played, how late, how dull, and that notes still work beside them.
 import { build } from 'esbuild';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
@@ -7,7 +8,6 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const wav = (secs) => { const n = secs * 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return `data:audio/wav;base64,${b.toString('base64')}`; };
 const page = `
 import { Stereo } from './src';
-const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 globalThis.log = [];
 const start = AudioBufferSourceNode.prototype.start;
 AudioBufferSourceNode.prototype.start = function (t = 0) { log.push({ secs: +this.buffer.duration.toFixed(2), late: t - this.context.currentTime, rate: this.playbackRate.value }); return start.call(this, t); };

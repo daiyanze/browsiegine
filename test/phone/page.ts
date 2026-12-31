@@ -26,6 +26,15 @@ const sounds: AudioContext[] = [];
 const Plain = window.AudioContext;
 window.AudioContext = class extends Plain { constructor(o?: AudioContextOptions) { super(o); sounds.push(this); } };
 
+// Safari on a computer without a graphics card, as those of GitHub are, draws but cannot read back what it drew, not even on a
+// plain page. There every flat canvas is kept in memory instead. `run.mjs` does the same to the examples. Nobody else gets this.
+const plain = () => { try { const c = document.createElement('canvas').getContext('2d')!; c.fillRect(0, 0, 9, 9); return c.getImageData(1, 1, 1, 1).data[3] === 255; } catch { return false; } };
+const blind = auto && !plain();
+if (blind) {
+  const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, how?: object) => unknown;
+  (HTMLCanvasElement.prototype as { getContext: unknown }).getContext = function (this: HTMLCanvasElement, kind: string, how?: object) { return real.call(this, kind, kind === '2d' ? { ...how, willReadFrequently: true } : how); };
+}
+
 // ---- the game that is touched ----
 const canvas = q<HTMLCanvasElement>('canvas'), g = canvas.getContext('2d')!;
 let k = fillWindow(canvas);
@@ -87,6 +96,7 @@ const right = (p: number[]) => p[0] > 120 && p[2] < 90 && p[6] > 120 && p[4] < 9
 
 async function all(): Promise<void> {
   tell({ about: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio], secure: isSecureContext });
+  if (blind) note('a plain page can read back what it drew', null, `no, with canvases in memory: ${plain()}`);
   say('Wait a moment…', '请稍等…');
 
   // ---- nobody is needed ----
@@ -230,7 +240,7 @@ async function tour(): Promise<void> {
     const wrong: string[] = [];
     const hear = (e: MessageEvent) => { if (e.data?.wrong) wrong.push(e.data.wrong); };
     addEventListener('message', hear);
-    await new Promise((f) => { box.onload = f; box.src = `demos/${d}.en.html?heard`; });
+    await new Promise((f) => { box.onload = f; box.src = `demos/${d}.en.html?heard${blind ? '&blind' : ''}`; });
     // Only a flat canvas can be read at any time. Some examples show nothing for a moment.
     const c = box.contentDocument!.querySelector('canvas'), g2 = c?.getContext('2d'), colors = new Set<number>();
     for (let i = 0; i < 6; i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }

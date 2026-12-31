@@ -47,7 +47,7 @@ jobs:
         run: |
           export PLAYWRIGHT_AT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
           bad=
-          for t in hop sea heard docs pad controls typing handover back; do
+          for t in hop sea heard docs pad controls typing; do
             echo "::group::$t"
             bun "test/$t.mjs" || bad="$bad $t"
             echo "::endgroup::"
