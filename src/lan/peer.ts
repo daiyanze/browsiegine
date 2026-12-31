@@ -34,8 +34,20 @@ async function allowed(): Promise<PermissionStatus | null> {
   try { return await navigator.permissions.query({ name: 'local-network' as PermissionName }); } catch { return null; }
 }
 
+/** What a `Room` needs of a connection: a `Peer` to another device, or a `Wire` to a server. */
+export interface Way {
+  readonly ready: Promise<void>;
+  heard: (data: string | ArrayBuffer, fast: boolean) => void;
+  lost: () => void;
+  shaky: (on: boolean) => void;
+  offer(): Promise<void>;
+  take(s: Signal): Promise<void>;
+  send(data: string | ArrayBuffer, fast: boolean): void;
+  close(): void;
+}
+
 /** One direct connection inside the local network: a line that loses nothing and one that never waits. */
-export class Peer {
+export class Peer implements Way {
   private pc: RTCPeerConnection;
   private sure: RTCDataChannel;
   private quick: RTCDataChannel;

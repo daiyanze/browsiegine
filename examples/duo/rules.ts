@@ -7,6 +7,8 @@ export const GOAL = 10;
 const DT = 1 / 60;
 
 export interface Act { x: number; y: number; dash: boolean }
+/** Others can send anything, so only what makes sense goes on to the rules. */
+export const legal = (a: any): Act | null => (a && Number.isFinite(a.x) && Number.isFinite(a.y) ? { x: Math.max(-1, Math.min(1, a.x)), y: Math.max(-1, Math.min(1, a.y)), dash: a.dash === true } : null);
 export interface Player { id: number; x: number; y: number; vx: number; vy: number; score: number; rest: number }
 export interface State { players: Player[]; stars: { id: number; x: number; y: number }[]; next: number; won: number; /** Where chance stands, for the one who follows a host that is gone. */ chance: number }
 export type Event = { kind: 'star' | 'dash' | 'won'; by: number; x: number; y: number };
