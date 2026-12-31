@@ -32,6 +32,8 @@ npm 包里是 JavaScript 和类型说明，由游戏自己的打包工具（esbu
 
 ## 改引擎
 
+动手前先读 [AGENTS.md](AGENTS.md)：怎么做一项改动，以及踩过的坑。
+
 ```bash
 bun install
 bun run test   # 类型检查、各部分的单独检查、样例能玩能复原、文档里的代码和例子都对
@@ -41,6 +43,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - 至少两款游戏真的要用的东西才放进来。每个文件只做一件事。例外是 `src/lan/`：联机是引擎对外的功能，先做好接口，游戏再一款一款接上。
 - 发布新版后，游戏再换到新的版本号，换之前不受影响，随时能退回去。
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
+- `test/repo.mjs` 检查仓库自己的规矩：有没有漏跑的测试、不能改的名字、更新说明是不是两种语言。不用浏览器，一秒跑完。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。

@@ -189,6 +189,7 @@ The water is at a height of 0 and only a picture of waves, so what floats has to
 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
 - Only `Shapes` and `Copies` throw shadows. Those of `Shapes` are worked out only when they change. With `Copies` it is off unless you ask for it, and then it happens for every picture. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
+- Several `Shapes` that look exactly the same, such as crates, are drawn at once from four on, by themselves. For hundreds that move, `Copies` is still less work. One that you give a `glow` is drawn by itself from then on.
 - Put your pictures on the same `Atlas` where you can.
 - Call `stage.warm()` once when everything is on the stage and the player still waits. It draws all of it once, hidden things too, so that nothing stutters when it first shows in the middle of the game.
 - When a level ends, call `dispose` on what you no longer need.

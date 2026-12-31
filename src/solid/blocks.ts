@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { send } from './send';
 import type { Stage } from './stage';
 
 /**
@@ -15,6 +16,11 @@ export class Blocks {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private known = new Map<string, THREE.Color>();
+  /** The colour each place has on the graphics card, or will have with the next picture. Most keep theirs from one picture to the next, and then none are sent. */
+  private was: string[] = [];
+  private repainted = false;
+  /** The most there have ever been. */
+  private peak = 0;
   private up = new THREE.Vector3(0, 0, 1);
   /** Where the next ones belong to, if they belong to something. */
   private base: THREE.Matrix4 | null = null;
@@ -55,8 +61,15 @@ export class Blocks {
   /** A box by its middle and size, turned around the upright axis: `turn` goes to the left, unlike the `yaw` of a `frame`. More than there is room for are left out. */
   put(x: number, y: number, z: number, w: number, h: number, d: number, color: string, turn = 0, fade = 1): void {
     if (this.n >= this.most) return;
-    this.m.compose(this.a.set(x, y, z), this.q.setFromEuler(this.e.set(0, turn, 0)), this.s.set(w, h, d));
-    this.keep(color, fade);
+    // Written down at once and not by way of an angle, a quaternion and a matrix, which took longer than all the rest.
+    const c = Math.cos(turn), s = Math.sin(turn);
+    if (this.base) { this.m.set(c * w, 0, s * d, x, 0, h, 0, y, -s * w, 0, c * d, z, 0, 0, 0, 1); this.keep(color, fade); return; }
+    const to = this.mesh.instanceMatrix.array, i = this.n * 16;
+    to[i] = c * w; to[i + 1] = 0; to[i + 2] = -s * w; to[i + 3] = 0;
+    to[i + 4] = 0; to[i + 5] = h; to[i + 6] = 0; to[i + 7] = 0;
+    to[i + 8] = s * d; to[i + 9] = 0; to[i + 10] = c * d; to[i + 11] = 0;
+    to[i + 12] = x; to[i + 13] = y; to[i + 14] = z; to[i + 15] = 1;
+    this.paint(color, fade);
   }
   /** A beam from one place to another. It follows a `frame` too. */
   beam(x: number, y: number, z: number, x2: number, y2: number, z2: number, thick: number, color: string, fade = 1): void {
@@ -70,18 +83,28 @@ export class Blocks {
   private keep(color: string, fade: number): void {
     if (this.base) this.m.premultiply(this.base);
     this.mesh.setMatrixAt(this.n, this.m);
+    this.paint(color, fade);
+  }
+  private paint(color: string, fade: number): void {
+    const i = this.n++;
+    if (this.fades) this.fades.array[i] = fade;
+    if (this.was[i] === color) return;
     let c = this.known.get(color);
     if (!c) this.known.set(color, (c = new THREE.Color(color)));
-    this.fades?.setX(this.n, fade);
-    this.mesh.setColorAt(this.n++, c);
+    this.mesh.setColorAt(i, c);
+    this.was[i] = color;
+    this.repainted = true;
   }
   end(): void {
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor!.needsUpdate = true;
-    if (this.fades) this.fades.needsUpdate = true;
+    this.peak = Math.max(this.peak, this.n);
+    send(this.mesh.instanceMatrix, this.n);
+    // Up to the most there have been, as a change of before may still wait to be sent.
+    if (this.repainted) send(this.mesh.instanceColor!, this.peak);
+    this.repainted = false;
+    if (this.fades) send(this.fades, this.n);
   }
   /** `hides` is whether one still covers what is behind it, so that a heap of them is no denser than one. */
   veil(opacity: number, hides = opacity === 1): void {

@@ -13,6 +13,8 @@ mkdirSync('test/out', { recursive: true });
 
 for (const [name, args] of [['WebGL and WebGPU', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader']], ['WebGL alone', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']]]) {
   const browser = await chromium.launch({ args }), wrong = [];
+  // The WebKit of the tests has no WebGPU.
+  if (args.length > 3 && browser.browserType().name() === 'webkit') { await browser.close(); continue; }
   const page = await (await browser.newContext({ viewport: { width: 390, height: 780 }, locale: 'zh-CN' })).newPage();
   if (name === 'WebGL alone') await page.addInitScript(() => { Object.defineProperty(navigator, 'gpu', { value: undefined }); });
   page.on('pageerror', (e) => wrong.push(String(e)));
