@@ -1,9 +1,9 @@
 // The engine on its own: it imports nothing from outside, and the sample built on it can
 // walk, jump, break and put back pages it has never seen. Needs
 // `bun examples/hop/build.mjs` and `bun test/make-fixtures.mjs`.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => {
@@ -33,7 +33,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 mkdirSync('test/out', { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+const browser = await chromium.launch();
 
 for (const url of Object.keys(pages)) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

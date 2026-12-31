@@ -1,0 +1,120 @@
+// Opens `page.ts` in a real browser, does what it asks for and prints what it found. Build the docs first.
+//   bun test/phone/run.mjs chrome    Chrome on this computer, made to look like a phone; for working on the page itself
+//   bun test/phone/run.mjs safari    Safari on this Mac, through safaridriver
+//   bun test/phone/run.mjs iphone    Safari in the simulator that is booted; Xcode does the touching, see ios/
+//   bun test/phone/run.mjs android   Chrome in the emulator or on the phone that adb knows
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+
+const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, url = `http://localhost:${PORT}/check.html?auto`;
+const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
+const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+const adb = (...a) => execFileSync('adb', ['shell', ...a], { encoding: 'utf8' });
+mkdirSync(out, { recursive: true });
+
+// ---- the page, and what it says ----
+const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
+let failures = 0, passes = 0, n = 0, now = '', ended = false, told = Date.now();
+const asked = [];
+const hear = (r) => {
+  told = Date.now();
+  if (r.about) console.log(`ON    ${r.about}  ${r.size.join(' ')}${r.secure ? '' : '  not secure'}`);
+  else if (r.ask) { console.log(`      ${r.ask}`); n++; now = `${n} ${r.ask}`; asked.push(r.ask); }
+  else if (r.done) { ended = true; now = `${++n} done`; }
+  else { if (r.ok === false) failures++; else if (r.ok) passes++; console.log(`${r.ok === null ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.more ? `  ${r.more}` : ''}`); }
+};
+const server = createServer((q, a) => {
+  const at = new URL(q.url, 'http://x').pathname;
+  if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); hear(JSON.parse(b)); }); return; }
+  if (at === '/next') { a.end(now); return; }
+  if (at === '/demos.json') { a.end(JSON.stringify(readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)))); return; }
+  try { let b = readFileSync(`docs/out${at}`); if (q.url.endsWith('?heard')) b = EAR + b; a.writeHead(200, { 'content-type': types[at.split('.').pop()] ?? 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
+}).listen(PORT);
+
+// ---- hands ----
+/** Touches that go through the browser as a finger's do, so that it may scroll, zoom or click by itself. */
+async function fingers(page) {
+  const cdp = await page.context().newCDPSession(page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+  const middle = async (name) => { const b = await page.getByLabel(name, { exact: true }).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const press = async (name) => { const at = await middle(name); await send('touchStart', at); await wait(60); await send('touchEnd'); };
+  return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); } };
+}
+const hands = {
+  async chrome() {
+    const { chromium } = await playwright(), browser = await chromium.launch();
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })).newPage();
+    await page.goto(url);
+    const see = (state) => page.evaluate((state) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+    return { ...(await fingers(page)), type: (t) => page.keyboard.type(t), turn: (on) => page.setViewportSize(on ? { width: 780, height: 390 } : { width: 390, height: 780 }), async leave() { await see(true); await wait(500); await see(false); }, shot: (name) => page.screenshot({ path: `${out}/${name}.png` }), close: () => browser.close() };
+  },
+  async android() {
+    const { _android } = await playwright(), [device] = await _android.devices();
+    if (!device) throw new Error('adb knows no device');
+    console.log(`      ${device.model()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
+    execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
+    adb('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    adb('settings', 'put', 'system', 'user_rotation', '0');
+    const context = await device.launchBrowser(), page = await context.newPage();
+    await page.goto(url);
+    return {
+      ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
+      turn: async (on) => { adb('settings', 'put', 'system', 'user_rotation', on ? '1' : '0'); },
+      async leave() { adb('input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', 'com.android.chrome/com.google.android.apps.chrome.Main'); },
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => context.close(),
+    };
+  },
+  async safari() {
+    const driver = spawn('safaridriver', ['-p', '8097'], { stdio: 'inherit' }), base = 'http://localhost:8097/session';
+    const call = async (method, path, body) => { const r = await (await fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json(); if (r.value?.error) throw new Error(`${path}: ${r.value.message}`); return r.value; };
+    let s;
+    for (let i = 0; !s; i++) try { s = `/${(await call('POST', '', { capabilities: { alwaysMatch: { browserName: 'safari' } } })).sessionId}`; } catch (e) { if (i > 10) throw e; await wait(1000); }
+    await call('POST', `${s}/url`, { url });
+    return {
+      async press(name) { const e = Object.values(await call('POST', `${s}/element`, { using: 'css selector', value: `[aria-label="${name}"]` }))[0]; await call('POST', `${s}/element/${e}/click`, {}); },
+      type: (t) => call('POST', `${s}/actions`, { actions: [{ type: 'key', id: 'k', actions: [...t].flatMap((c) => [{ type: 'keyDown', value: c }, { type: 'keyUp', value: c }]) }] }),
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, Buffer.from(await call('GET', `${s}/screenshot`), 'base64')),
+      async close() { await call('DELETE', s).catch(() => {}); driver.kill(); },
+    };
+  },
+  /** The test in ios/ looks at `/next` by itself. */
+  async iphone() {
+    const id = Object.values(JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'])).devices).flat()[0]?.udid;
+    if (!id) throw new Error('no simulator is booted');
+    execFileSync('xcodegen', ['-q'], { cwd: 'test/phone/ios' });
+    const log = `${process.cwd()}/${out}/xcode.log`, x = spawn('sh', ['-c', `xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${out}/iphone-${Date.now()}.xcresult CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
+    let over = false;
+    x.on('exit', () => { over = true; });
+    return { alone: true, over: () => over, async close() { for (let i = 0; i < 60 && !over; i++) await wait(1000); console.log(readFileSync(log, 'utf8').split('\n').filter((l) => /NOTE|error:|failed/.test(l)).slice(0, 30).join('\n')); } };
+  },
+};
+
+let hand, why = '';
+try {
+  hand = await hands[how]();
+  told = Date.now();
+  // The simulator has to build and begin first.
+  while (!ended && !why) {
+    await wait(50);
+    if (Date.now() - told > (hand.alone && !n ? 600000 : 120000)) why = 'the page says nothing any more';
+    if (hand.alone) { if (hand.over() && !ended) { await wait(1000); if (!ended) why = 'Xcode ended before the page did'; } continue; }
+    const next = asked.shift();
+    if (!next) continue;
+    await wait(300);
+    const [what, ...rest] = next.split(' '), name = rest.join(' ');
+    await hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}`);
+    if (what === 'press') await hand.press(name);
+    else if (what === 'push') await hand.push(name);
+    else if (what === 'type') { await hand.type(name); await wait(400); await hand.shot(`${how}-${n}-typed`); await hand.press('Send'); }
+    else if (what === 'turn') await hand.turn(name !== 'back');
+    else if (what === 'leave') await hand.leave();
+  }
+} catch (e) { why = String(e.stack ?? e); }
+await hand?.shot?.(`${how}-end`).catch(() => {});
+await hand?.close().catch((e) => console.log(String(e)));
+server.close();
+if (why) console.log(`BROKE  ${why}`);
+console.log(`${how}: ${passes} passed, ${failures} failed`);
+// 2 tells a machine that did not work from an engine that does not.
+process.exit(failures ? 1 : why ? 2 : 0);
