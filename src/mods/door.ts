@@ -4,9 +4,10 @@ import { badLine } from './file';
 import type { ModKind, ModOf } from './kind';
 import type { Shape } from './shape';
 
-interface Given { data: unknown; mods: ModFile[]; now: number }
+interface Given { data: unknown; mods: ModFile[]; code: ((() => void) | undefined)[] }
 
-const lineIn = (stack: unknown): number | undefined => Number(/syndroo-mod-\d+\.js:(\d+)/.exec(String(stack))?.[1]) || undefined;
+/** In Safari the whole text of the mod stands between its name and the line. */
+const lineIn = (stack: unknown): number | undefined => Number(/syndroo-mod-\d+\.js.*?:(\d+):\d+/.exec(String(stack))?.[1]) || undefined;
 
 /** Null when this is not a frame made by `ModFrame`, so one and the same script can be the page and the game. */
 export function enter<Data = unknown>(): Door<Data> | null {
@@ -40,7 +41,7 @@ export class Door<Data = unknown> {
     if (this.given.mods.some((m) => m.script)) Object.defineProperty(globalThis, kind.call, { value: Object.freeze({ mod: (def: unknown) => void found.push(def) }) });
     this.given.mods.forEach((file, n) => {
       found = [];
-      if (!(file.script ? this.start(file, n) : this.parse(file, n, found))) return;
+      if (!(file.script ? this.start(n) : this.parse(file, n, found))) return;
       if (found.length !== 1) return this.wrong(n, '', found.length ? `${kind.call}.mod() was called more than once` : `${kind.call}.mod() was not called`);
       const mod = found[0] as ModOf<ModKind<P>>;
       // Looking at it can already run code of the mod.
@@ -75,20 +76,14 @@ export class Door<Data = unknown> {
   private wrong(n: number, at: string, text: string, line?: number): void {
     parent.postMessage({ syndroo: 'problem', why: 'mod', mod: this.given.mods[n]?.name ?? '', at, text, line }, '*');
   }
-  /** The frame itself tells what goes wrong here, with the line. */
-  private start(file: ModFile, n: number): boolean {
-    let ok = true;
-    const failed = () => { ok = false; };
-    addEventListener('error', failed);
-    this.given.now = n;
-    const s = document.createElement('script');
-    // In a function, so that two mods can use the same names. On one line, so that lines are counted right.
-    s.textContent = `(function () { ${file.text}\n})();\n//# sourceURL=syndroo-mod-${n}.js`;
-    document.head.append(s);
-    s.remove();
-    this.given.now = -1;
-    removeEventListener('error', failed);
-    return ok;
+  /** One that cannot even be read is not there, and the frame has told why. */
+  private start(n: number): boolean {
+    const run = this.given.code[n];
+    if (!run) return false;
+    try { run(); return true; } catch (e) {
+      this.wrong(n, '', String(e), lineIn(e instanceof Error && e.stack));
+      return false;
+    }
   }
   private parse(file: ModFile, n: number, found: unknown[]): boolean {
     try { found.push(JSON.parse(file.text)); return true; } catch (e) {

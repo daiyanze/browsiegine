@@ -74,18 +74,21 @@ const server = createServer((q, a) => {
 const base = `http://localhost:${server.address().port}`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const eye = await browser.newPage();
+/** How many colours a picture has. One that stayed empty has only one. */
+const colors = (png) => eye.evaluate(async (src) => { const m = new Image(); m.src = src; await m.decode(); const g = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }).getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0); return new Set(new Uint32Array(g.getImageData(0, 0, m.width, m.height).data.buffer)).size; }, `data:image/png;base64,${png.toString('base64')}`);
 let wrong = [];
 page.on('pageerror', (e) => wrong.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
 for (const d of readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3))) {
   wrong = [];
   await page.goto(`${base}/demos/${d}.en.html`);
-  await page.waitForTimeout(250);
-  const seen = await page.screenshot({ clip: { x: 90, y: 40, width: 500, height: 240 } });
+  let n = 0;
+  // Some show nothing for a moment.
+  for (let i = 0; i < 10 && n < 2; i++) { await page.waitForTimeout(250); n = await colors(await page.screenshot({ clip: { x: 90, y: 40, width: 500, height: 240 } })); }
   await page.mouse.click(380, 150);
   for (const k of ['KeyD', 'Space']) await page.keyboard.press(k, { delay: 60 });
-  // A picture of one colour is a very small file.
-  check(`the example ${d} runs`, !wrong.length && seen.length > 1100, `${wrong.join(' | ')} ${seen.length}`);
+  check(`the example ${d} runs`, !wrong.length && n > 1, `${wrong.join(' | ')} ${n} colours`);
 }
 await page.setViewportSize({ width: 390, height: 800 });
 {

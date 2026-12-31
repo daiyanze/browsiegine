@@ -139,4 +139,4 @@ const shell = new Shell({ title, paused, done, upgrade }, {}, {
 - 和 [`Input`](page.md#input) 一起用时，要在它的 `attach` 之前建好 `Shell`；有 `Typing` 时，先建 `Typing`。
 - 网页还开着而游戏结束时，调用 `close`。
 
-只在 Chrome 里用真的按键、模拟的触屏和模拟的手柄测过，Safari、真手机和真手柄还没有试过。
+在 Chrome 和 Safari 里用真的按键、模拟的触屏和模拟的手柄测过，也在手机模拟器里试过切走再回来。真手机和真手柄还没有试过。

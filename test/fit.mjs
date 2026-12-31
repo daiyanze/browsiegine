@@ -29,7 +29,8 @@ const browser = await chromium.launch(), wrong = [];
 const open = async (how, make) => {
   const page = await (await browser.newContext(how)).newPage();
   page.setDefaultTimeout(5000);
-  page.on('pageerror', (e) => wrong.push(String(e)));
+  // Not an error: something changed its size once more and is looked at in the next picture.
+  page.on('pageerror', (e) => { if (!/ResizeObserver loop/.test(e)) wrong.push(String(e)); });
   await page.route('http://game.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.goto('http://game.test/');
   await page.addScriptTag({ content: code });
