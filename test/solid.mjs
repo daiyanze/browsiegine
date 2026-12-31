@@ -55,6 +55,14 @@ const open = async (args) => {
   await page.waitForFunction(() => window.shoot);
   return { browser, page, wrong };
 };
+/** How far two pictures are from each other: on the whole, in how many of 100 places by much, and how many colours the first has. */
+const differ = (page, a, b) => page.evaluate(async (urls) => {
+  const [a, b] = await Promise.all(urls.map(async (u) => { const m = new Image(); m.src = u; await m.decode(); const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; const g = c.getContext('2d'); g.drawImage(m, 0, 0); return g.getImageData(0, 0, m.width, m.height).data; }));
+  let sum = 0, far = 0; const seen = new Set();
+  for (let i = 0; i < a.length; i += 4) { const k = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); sum += k; if (k > 24) far++; seen.add(a[i] << 16 | a[i + 1] << 8 | a[i + 2]); }
+  const n = a.length / 4;
+  return { mean: +(sum / n).toFixed(2), far: +(far / n * 100).toFixed(2), colors: seen.size };
+}, [a, b]);
 mkdirSync('test/out', { recursive: true });
 {
   // The software card needs all four to show a canvas.
@@ -67,15 +75,17 @@ mkdirSync('test/out', { recursive: true });
     for (const [i, name] of ['from above', 'through eyes', 'after a change'].entries()) {
       for (const [api, s] of [['webgl', gl], ['webgpu', gpu]]) writeFileSync(`test/out/solid-${crisp ? 'crisp' : 'smooth'}-${i}-${api}.png`, Buffer.from(s.shots[i].split(',')[1], 'base64'));
       // Rims are smoothed a little differently, so a few pixels may be off, but not many and not by much on the whole.
-      const d = await page.evaluate(async (urls) => {
-        const [a, b] = await Promise.all(urls.map(async (u) => { const m = new Image(); m.src = u; await m.decode(); const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; const g = c.getContext('2d'); g.drawImage(m, 0, 0); return g.getImageData(0, 0, m.width, m.height).data; }));
-        let sum = 0, far = 0; const seen = new Set();
-        for (let i = 0; i < a.length; i += 4) { const k = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); sum += k; if (k > 24) far++; seen.add(a[i] << 16 | a[i + 1] << 8 | a[i + 2]); }
-        const n = a.length / 4;
-        return { mean: +(sum / n).toFixed(2), far: +(far / n * 100).toFixed(2), colors: seen.size };
-      }, [gl.shots[i], gpu.shots[i]]);
+      const d = await differ(page, gl.shots[i], gpu.shots[i]);
       check(`both draw the same ${name}, ${crisp ? 'crisp' : 'smooth'}`, d.mean < 1.5 && d.far < 1.5 && d.colors > 200, JSON.stringify(d));
     }
+  }
+  for (const api of ['webgl', 'webgpu']) {
+    const [once, single] = [await page.evaluate((a) => window.alike(a, false), api), await page.evaluate((a) => window.alike(a, true), api)];
+    for (const [i, name] of ['a few', 'many', 'more, of two kinds', 'moved and hidden', 'changed, gone and glowing', 'most gone', 'all gone'].entries()) {
+      const d = await differ(page, once.shots[i], single.shots[i]);
+      check(`those alike look the same drawn at once, ${name}, ${api}`, d.mean < 0.1 && d.far < 0.1 && d.colors > (i === 6 ? 0 : 50), JSON.stringify(d));
+    }
+    check(`and take far fewer calls, ${api}`, once.calls[2] < 10 && single.calls[2] > 80, JSON.stringify([once.calls, single.calls]));
   }
   check('and nothing is complained about', !wrong.length, wrong.slice(0, 5).join(' | '));
   await browser.close();

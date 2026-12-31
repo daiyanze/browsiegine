@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Atlas } from './atlas';
 import { Faces } from './faces';
+import { send } from './send';
 import type { Stage } from './stage';
 
 /**
@@ -19,6 +20,10 @@ export class Copies extends Faces {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private tints = new Map<string, THREE.Color>();
+  /** As in `Blocks`. */
+  private was: string[] = [];
+  private repainted = false;
+  private peak = 0;
 
   /** With `shade` they throw shadows and show those of others, and the shadows are worked out anew for every picture. */
   constructor(private stage: Stage, atlas: Atlas | null, private most: number, private shade = false) {
@@ -40,9 +45,13 @@ export class Copies extends Faces {
     if (this.n >= this.most) return;
     this.pose(this.m, x, y, z, yaw, pitch, roll, size);
     if (this.base) this.m.premultiply(this.base);
-    let c = this.tints.get(tint);
-    if (!c) this.tints.set(tint, (c = new THREE.Color(tint)));
-    this.mesh.setColorAt(this.n, c);
+    if (this.was[this.n] !== tint) {
+      let c = this.tints.get(tint);
+      if (!c) this.tints.set(tint, (c = new THREE.Color(tint)));
+      this.mesh.setColorAt(this.n, c);
+      this.was[this.n] = tint;
+      this.repainted = true;
+    }
     this.mesh.setMatrixAt(this.n++, this.m);
   }
   private pose(m: THREE.Matrix4, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number): THREE.Matrix4 {
@@ -52,7 +61,12 @@ export class Copies extends Faces {
     const { mesh } = this, was = mesh.count;
     mesh.count = this.n;
     mesh.visible = this.n > 0;
-    if (this.n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+    if (this.n) {
+      this.peak = Math.max(this.peak, this.n);
+      send(mesh.instanceMatrix, this.n);
+      if (this.repainted) send(mesh.instanceColor!, this.peak);
+      this.repainted = false;
+    }
     if (this.shade && (this.n || was)) this.stage.shadowsChanged();
   }
   dispose(): void { this.stage.scene.remove(this.mesh); this.mesh.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Atlas } from './atlas';
 import { WebGLPainter } from './painter';
 import type { Painter } from './painter';
+import { Same } from './same';
 import { picture } from '../picture';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
@@ -27,6 +28,7 @@ export interface Light {
  */
 export class Stage {
   /** @internal */ readonly scene = new THREE.Scene();
+  /** @internal */ readonly same = new Same(this.scene);
   /** @internal */ readonly held = new THREE.Group();
   /** @internal */ readonly painter: Painter;
   private hands = new THREE.Scene();
@@ -151,13 +153,14 @@ export class Stage {
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
 
-  render(): void { this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  render(): void { this.same.ready(); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
   /**
    * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
    * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
    * is on the stage and the player still waits.
    */
   warm(): void {
+    this.same.ready();
     const back: (() => void)[] = [];
     for (const all of [this.scene, this.hands]) all.traverse((o) => {
       const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;
