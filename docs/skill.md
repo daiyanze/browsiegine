@@ -28,3 +28,4 @@ The engine is young and its API changes between versions, so do not write it fro
 - **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
 - **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
 - **Playing alone but shipping everything.** Import 3D only from `syndroo/solid`, LAN play only from `syndroo/lan` and mods only from `syndroo/mods`; the main entrance has none of them.
+- **Mods in a room without `SharedMods`.** Everybody needs the same ones, so begin only when `ready` is true, and only with its `files`.

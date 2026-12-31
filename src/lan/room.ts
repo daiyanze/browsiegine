@@ -44,8 +44,9 @@ interface Events {
   door: (open: boolean) => void;
 }
 
-/** What else uses the room, by the kind of its notes: `Voice` and `Chat`. */
-type Part = 'call' | 'chat';
+/** What else uses the room, by the kind of its notes: `Voice`, `Chat` and `SharedMods`. */
+type Part = 'call' | 'chat' | 'mods';
+const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods';
 interface Hearer { heard(from: number, data: any): void; over(): void }
 /** Between the engine's own parts. */
 type Note = { k: string; [key: string]: unknown };
@@ -317,7 +318,7 @@ export class Room {
       }
       this.send(g.id, { ...this.word('hello'), you: g.id, key: this.keys[g.id] });
       this.tellSeats();
-    } else if (m.k === 'say' || m.k === 'call' || m.k === 'chat' || m.k === 'mesh') { m.from = g.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || isPart(m.k) || m.k === 'mesh') { m.from = g.id; this.pass(m, fast); }
     else if (m.k === 'pong') { if (seat) seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (seat && seat.away !== !!m.on) { seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g, false, m.page === true);
@@ -328,7 +329,7 @@ export class Room {
     for (const g of this.links.values()) if (g.in && g.id !== m.from && (m.to === undefined || m.to === g.id)) this.send(g.id, m, fast);
     if (m.from !== this.me && (m.to === undefined || m.to === this.me)) this.got(m);
   }
-  private got(m: Note): void { if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (m.k === 'call' || m.k === 'chat') this.parts.get(m.k)?.heard(Number(m.from), m.d); }
+  private got(m: Note): void { if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (isPart(m.k)) this.parts.get(m.k)?.heard(Number(m.from), m.d); }
   /** `lost` is one who says nothing any more, `page` one whose page was closed and may be loaded again. */
   private drop(g: Link, lost = false, page = false): void {
     if (this.links.get(g.id) !== g) return;
@@ -403,7 +404,7 @@ export class Room {
 
   private fromHost(m: Note): void {
     if (m.k === 'seats') { this.seated(m); this.emit('seats', this.all); this.weigh(); }
-    else if (m.k === 'say' || m.k === 'call' || m.k === 'chat') this.got(m);
+    else if (m.k === 'say' || isPart(m.k)) this.got(m);
     else if (m.k === 'ping') this.send(this.at, { k: 'pong' });
     else if (m.k === 'mesh') this.meshed(m);
     else if (m.k === 'bye') {
@@ -660,9 +661,9 @@ export class Room {
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
-  /** `Voice` or `Chat` begins to listen, or stops with null. @internal */
+  /** `Voice`, `Chat` or `SharedMods` begins to listen, or stops with null. @internal */
   answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
-  /** For `Voice` and `Chat`: to everybody else or to one seat, by way of the host. @internal */
+  /** For `Voice`, `Chat` and `SharedMods`: to everybody else or to one seat, by way of the host. @internal */
   call(part: Part, data: unknown, to?: number): void {
     const note: Note = { k: part, from: this.me, to, d: data };
     if (this.host) this.pass(note, false); else this.send(this.at, note);

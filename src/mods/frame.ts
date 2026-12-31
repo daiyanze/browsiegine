@@ -83,6 +83,8 @@ export class ModFrame {
   private asked = 0;
   private told = 0;
   private stopped = false;
+  /** For `shareRoom`: what the frame says to the room, and null when it stops. @internal */
+  onRoom: ((m: object | null) => void) | null = null;
 
   constructor(box: HTMLElement, private o: FrameOptions) {
     lock(o.frames ?? []);
@@ -116,9 +118,11 @@ export class ModFrame {
     removeEventListener('message', this.hear);
     removeEventListener('focus', this.focus);
     this.element.remove();
+    this.onRoom?.(null);
   }
 
-  private post(m: object): void { this.element.contentWindow?.postMessage(m, '*'); }
+  /** @internal */
+  post(m: object): void { this.element.contentWindow?.postMessage(m, '*'); }
   /** Not while the player is typing somewhere else on the page. */
   private focus = (): void => { const a = document.activeElement; if (!a || a === document.body || a === this.element) this.element.focus(); };
   /** By the count of questions, not by the clock: if the page itself stood still, nobody could have answered. */
@@ -132,6 +136,7 @@ export class ModFrame {
     const m = e.data as Record<string, unknown> | null;
     if (e.source !== this.element.contentWindow || typeof m !== 'object' || !m) return;
     if (m.syndroo === 'here') this.asked = 0;
+    else if (m.syndroo === 'room') { if (m.m && typeof m.m === 'object') this.onRoom?.(m.m); }
     else if (m.syndroo === 'say') this.o.onSay?.(m.said);
     else if (m.syndroo === 'problem') {
       const s = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : '');

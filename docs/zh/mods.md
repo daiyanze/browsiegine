@@ -101,6 +101,91 @@ door?.say({ score: 30 });                                 // 交给网页的 onS
 - 框里存不了东西，`keep` 关掉就忘。成绩用 `door.say` 交给网页去存。
 - 图片、声音和字体不能从网址加载。网页先取好，用 `data` 传 `Blob` 进来。
 
+## 和朋友一起玩 Mod
+
+[局域网联机](lan.md)时，规则只在房主上跑，但每个人的画面和预测也要用到 Mod，所以大家的 Mod 必须完全一样。`SharedMods` 负责把它发给每个人、问过每个人，并在开局前核对。现在只支持 `.json` 的 Mod，脚本不能一起玩。
+
+进了房间就建一个，每台设备都要建：
+
+<!-- given: import type { Room } from 'syndroo/lan'; import type { ModFile, ModKind } from 'syndroo/mods'; declare const room: Room, STARS: ModKind<{}>, picked: ModFile[], start: HTMLButtonElement; declare function ask(names: string, answer: (yes: boolean) => void): void; declare function show(text: string): void; declare function begin(): void; -->
+```ts
+import { SharedMods, SharedModsError, textIn } from 'syndroo/mods';
+
+const mods = new SharedMods(room, { kind: STARS, alone: ['levels'] });   // levels 这部分只能单机用
+
+if (room.host) {
+  try { mods.set(picked); }                          // 房主选好的文件，[] 是不用 Mod
+  catch (e) { if (e instanceof SharedModsError) show(e.message); }
+}
+mods.on('change', () => {
+  if (mods.mine === 'asked') {
+    ask(mods.list.map((m) => `${textIn(m.name, 'zh')} ${m.version}`).join('、'), (yes) => (yes ? mods.agree() : mods.refuse()));
+  }
+  for (const s of room.seats) if (mods.of(s.id) === 'no') show(`玩家 ${s.id} 不想用这个 Mod`);
+  start.disabled = !room.host || !mods.ready;        // 每个人都有同一份才能开始
+});
+start.onclick = begin;
+```
+
+| `SharedMods` 的属性和方法 | 做什么 |
+|---|---|
+| `set(files)` | 只有房主能用，而且不能在一局中间换。有问题会抛出 `SharedModsError`，`problems` 里是位置和原因 |
+| `list`、`files` | 选了哪些 Mod，问人时用来显示；交给 `ModFrame` 的文件，同意之前是空的 |
+| `mine`、`of(id)` | 自己和某个座位的答复：`asked` 还没回答，`yes`，`no`，`bad` 用不了 |
+| `agree`、`refuse` | 同意；不同意。不同意的人留在房间里，之后还能改口 |
+| `ready` | 在场的人是不是都有同一份。掉线的人不等 |
+| `stamp` | 这套 Mod 的指纹，内容一样就一样 |
+| `problems` | 自己是 `bad` 时，哪里不对 |
+
+- 中途进来的人也会被问。掉线回来、刷新网页的人，Mod 没变就不会再问一次。
+- 开了 `handover` 时，新房主手里已经有同一份，由他继续发给后来的人。
+- 有人不同意时，房主可以换一个、用 `set([])` 不用 Mod，或者用 `room.remove(id)` 请他离开。
+- `list` 里的文字是别人写的，用 `textContent` 显示。
+
+### 每个人自己先装好
+
+不想由房主发，就给每台设备传 `own`。大家的 Mod 必须一样，不一样的人进来后会马上被请出去，并知道差在哪里。不用问，也不能用 `set`。
+
+<!-- given: import type { Room } from 'syndroo/lan'; import { type ModFile, type ModKind, SharedMods } from 'syndroo/mods'; declare const room: Room, STARS: ModKind<{}>, installed: ModFile[]; declare function show(text: string): void; -->
+```ts
+const mods = new SharedMods(room, { kind: STARS, own: installed });
+
+const WHY = { missing: '你没有装', extra: '你多装了', version: '版本不同', changed: '内容不同' };
+room.on('ended', () => {
+  for (const d of mods.differs) show(`${d.name}：${WHY[d.why]} ${d.mine ?? ''} ${d.theirs ?? ''}`);
+});
+```
+
+比较的是内容。文件名、空格、键的先后和安装的先后都不影响。
+
+### 在框里联机
+
+游戏和 Mod 在隔离的框里，房间留在网页上。网页用 `shareRoom` 把房间借给框里的游戏，游戏用 `sharedRoom` 拿到它，直接交给 `Match`。
+
+<!-- given: import type { Room, Rules } from 'syndroo/lan'; import type { SharedMods, ModKind } from 'syndroo/mods'; type Act = { x: number }; type State = { t: number }; declare const room: Room, mods: SharedMods<ModKind<{}>>, STARS: ModKind<{}>, box: HTMLElement, script: string, rules: Rules<State, Act>; -->
+```ts
+import { Match } from 'syndroo/lan';
+import { enter, ModFrame, sharedRoom, shareRoom } from 'syndroo/mods';
+
+// 网页：大家都 ready 以后，每台设备各开一个框
+function begin(round: number) {
+  const frame = new ModFrame(box, { script, mods: mods.files, data: { round } });
+  shareRoom(frame, room);                            // 框关掉时自动收回
+}
+
+// 游戏：在框里
+async function play() {
+  const door = enter<{ round: number }>()!;
+  const [mod] = door.load(STARS);
+  const match = new Match<State, Act>(await sharedRoom(door), rules, door.data.round);
+}
+```
+
+- 框里的游戏只能传送一局的状态和操作，不能踢人、关房间或冒充聊天。
+- `sharedRoom` 给的房间有 `me`、`host`、`lead`、`seats`、`round` 和 `on`，换房主和重连照常触发。
+- 多绕这一步，来回不到 1 毫秒。
+- 有 Mod 的一局不能算进排行榜，也不要发奖励。
+
 ## 版本
 
 改了接口，旧的 Mod 不能用了，就把 `api` 加一。旧的还能用时，写上 `since`，例如 `api: 3, since: 2` 收第 2 版和第 3 版。版本不对时，只告诉作者是 Mod 太旧还是游戏太旧。

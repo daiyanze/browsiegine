@@ -9,3 +9,6 @@ export { ModFileError, modFile, readModFile } from './file';
 export type { FrameOptions, Problem } from './frame';
 export { ModFrame } from './frame';
 export { Door, enter } from './door';
+export type { ModAnswer, ModDiffers, ModRoom, SharedModsOptions } from './together';
+export { SharedMods, SharedModsError } from './together';
+export { FrameRoom, shareRoom, sharedRoom } from './relay';

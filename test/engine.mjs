@@ -9,11 +9,12 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const files = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join('src', f));
 {
   const odd = [], solid = [], lan = [];
-  for (const f of files) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']*)'/g)) {
+  for (const f of files) for (const [all, m] of readFileSync(f, 'utf8').matchAll(/(?:^import type [^']*|from|import)\s*\(?\s*'([^']*)'/gm)) {
     const inner = f.startsWith('src/solid/');
     if (/^three(\/(webgpu|tsl))?$/.test(m) ? !inner : !m.startsWith('.') || relative('src', join(dirname(f), m)).startsWith('..')) odd.push(`${f}: ${m}`);
     if (!inner && /solid/.test(m)) solid.push(`${f}: ${m}`);
-    if (!f.startsWith('src/lan/') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
+    // What is only a type brings no code along.
+    if (!f.startsWith('src/lan/') && !all.startsWith('import type ') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
   }
   check('nothing comes from outside, and only the solid part knows three.js', files.length > 20 && !odd.length, odd.join(' | '));
   check('the flat part does not bring the solid one along', !solid.length, solid.join(' | '));

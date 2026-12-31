@@ -25,7 +25,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
-| Content that players bring themselves | [ModKind, ModFrame](mods.md) |
+| Content that players bring themselves, also when playing together | [ModKind, ModFrame, SharedMods](mods.md) |
 | Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
 | Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
 | Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
