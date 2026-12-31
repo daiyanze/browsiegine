@@ -25,7 +25,7 @@ sound.play('coin', 0.4);   // less loud, for what others do
 
 - **Browsers let sound begin only from a press.** Call `wake` where you handle a click, a touch or a key, as often as you like. Until then `play` does nothing.
 - The same sound plays once within 0.045 seconds, so a shot that hits ten enemies does not hurt. The second argument changes that.
-- `sound.muted = true` mutes it.
+- `sound.muted = true` mutes it. To let players set how loud it is, use [Settings](settings.md).
 - Call `close` when the game ends but its page stays open.
 - The waves are `sine` (round), `triangle` (soft), `square` (like an old console) and `sawtooth` (harsh). A frequency must not be 0.
 

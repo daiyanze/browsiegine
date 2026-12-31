@@ -24,6 +24,7 @@ export class Stereo<N extends string> {
   private last = new Map<string, number>();
   private takes = new Map<N, AudioBuffer[]>();
   muted = false;
+  private share = 1;
 
   /**
    * A sound is made of notes, or it is a recording, or several of which one is taken each time. Recordings
@@ -31,13 +32,17 @@ export class Stereo<N extends string> {
    */
   constructor(private notes: Record<N, (Note | Hiss)[] | string | AudioBuffer | (string | AudioBuffer)[]>, private gap = 0.03, private volume = 0.8) {}
 
+  /** How loud the player wants it, 0 to 1. `Settings` sets it; `mute` is for the game. */
+  get level(): number { return this.share; }
+  set level(v: number) { this.share = v; this.turn(); }
+
   /** Browsers only let sound begin from a press: call it in there. */
   wake(): void {
     if (!this.c) {
       try {
         const c = (this.c = new AudioContext());
         this.out = c.createGain();
-        this.out.gain.value = this.muted ? 0 : this.volume;
+        this.turn();
         // Many at once are pressed together rather than torn.
         this.out.connect(c.createDynamicsCompressor()).connect(c.destination);
         this.air = air(c);
@@ -50,14 +55,15 @@ export class Stereo<N extends string> {
     }
     if (this.c.state !== 'running') this.c.resume().catch(() => {});
   }
-  mute(on: boolean): void { this.muted = on; if (this.out) this.out.gain.value = on ? 0 : this.volume; }
+  mute(on: boolean): void { this.muted = on; this.turn(); }
+  private turn(): void { if (this.out) this.out.gain.value = this.muted ? 0 : this.volume * this.share; }
 
   /** `loud` is 0 to 1, `side` from -1 left to 1 right, `wall` whether something stands between, `tune` makes it higher or lower. */
   play(name: N, loud = 1, side = 0, wall = false, tune = 1): void { this.hear(name, { loud, side, tune, dull: wall ? 900 : 20000 }); }
   /** The same for a wide world, in which sounds come late and dull from afar. */
   hear(name: N, { loud = 1, side = 0, dull = 20000, tune = 1, wait: late = 0 }: Heard = {}): void {
     const c = this.c;
-    if (!c || this.muted || c.state !== 'running' || loud < 0.03) return;
+    if (!c || this.muted || !this.share || c.state !== 'running' || loud < 0.03) return;
     const now = c.currentTime + late, key = name + tune, takes = this.takes.get(name);
     if (Math.abs(now - (this.last.get(key) ?? -1)) < this.gap || (takes && !takes.length)) return;
     // Each tune is remembered by itself, and with ever new ones that would never end.

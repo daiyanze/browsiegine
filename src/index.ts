@@ -18,6 +18,8 @@ export { Menu, ahead } from './menu';
 export type { Screen } from './shell';
 export { Shell } from './shell';
 export { Fit, base } from './fit';
+export type { Host, Setting } from './settings';
+export { Settings } from './settings';
 export { Nudges } from './nudges';
 export { Assets, AssetsError } from './assets';
 export type { Hiss, Note } from './synth';
