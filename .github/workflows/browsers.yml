@@ -49,7 +49,8 @@ jobs:
           bad=
           for t in hop sea heard assets docs dark pad controls shell typing mods; do
             echo "::group::$t"
-            bun "test/$t.mjs" || bad="$bad $t"
+            # A Mac has no timeout. One that hangs must not take the others with it.
+            perl -e 'alarm 180; exec @ARGV' bun "test/$t.mjs" || bad="$bad $t"
             echo "::endgroup::"
           done
           [ -z "$bad" ] || { echo "failed:$bad"; exit 1; }

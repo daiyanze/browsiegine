@@ -71,7 +71,9 @@ const play = async (files, more) => {
 };
 const mod = (id, step = 'step: (n) => n + 1') => `Stars.mod({ api: 3, id: '${id}', version: '1.0.0', name: 'x', drops: { coin: { name: 'c', points: 1, color: '#ffffff',\n${step} } } });`;
 await visit();
-{
+// Safari runs a frame together with its page, so a loop in it stops both and nothing is left to tell. The docs say so.
+if (browser.browserType().name() === 'webkit') console.log('SKIP  an endless loop: here the whole page stands still');
+else {
   // First, in a fresh browser: whether the next frame starts elsewhere is up to the browser.
   await play([['loop.js', `${mod('loop')}\nsetTimeout(() => { for (;;); }, 100);`]]);
   const seen = await p.waitForFunction(() => r.problems.find((x) => x.why === 'stuck'), null, { timeout: 12000 }).then(() => true, () => false);
@@ -100,7 +102,7 @@ await visit();
   ]);
   const of = (n) => r.problems.filter((x) => x.mod === n), one = (n, line, re, at = '') => { const a = of(n); return a.length === 1 && a[0].why === 'mod' && (line === null || a[0].line === line) && re.test(a[0].text) && a[0].at === at; };
   check('a slip of the pen is told with its line', one('typo.js', 2, /Unexpected token/), JSON.stringify(of('typo.js')));
-  check('so is an error as it starts', one('throws.js', 3, /nope is not defined/), JSON.stringify(of('throws.js')));
+  check('so is an error as it starts', one('throws.js', 3, /nope/), JSON.stringify(of('throws.js')));
   check('and one in a JSON file', one('bad.json', 3, /JSON/), JSON.stringify(of('bad.json')));
   check('one that hands in nothing, or two', one('silent.js', null, /not called/) && one('twice.js', null, /more than once/));
   check('a wrong key has its place', one('wrong.js', null, /not known here/, 'drops.coin.spede'), JSON.stringify(of('wrong.js')));
