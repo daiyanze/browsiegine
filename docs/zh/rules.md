@@ -24,6 +24,7 @@ loop.start();
 | `between` | 画面处在最后两步之间的哪里，0 到 1 |
 | `rest` | 暂停结束时调用，暂停的时间不算 |
 | `reset` | 新开一局时调用，不留上一局的零头 |
+| `due(moves)` | 这一帧要不要重画，见[省电](#省电) |
 
 不需要固定步长的游戏可以只用 `dt`，不调用 `steps`。
 
@@ -34,6 +35,22 @@ loop.start();
 ::demo between 上面没有补间，下面有补间
 
 做法是每一步开始时记下旧位置，画的时候取 `旧 + (新 - 旧) * loop.between`。代价是画面比规则晚不到一步，60 步时约 17 毫秒。
+
+## 省电
+
+暂停页后面的画面不动，但每帧照样重画一遍的话，和正在玩一样费电。用 `due` 问一声这一帧要不要画：
+
+<!-- given: import { Loop } from 'syndroo'; declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; declare const playing: boolean; -->
+```ts
+const loop = new Loop((dt) => {
+  if (playing) loop.steps(dt, () => { sim.step(read()); });
+  if (loop.due(playing)) draw(loop.between, dt);
+});
+```
+
+参数是现在有没有东西在动。不动以后它还会说半秒“要画”，窗口变了、玩家按了什么，也再画半秒，所以改窗口大小不会留下空画布。标题后面有演示、联机时别人还在玩，都算在动。
+
+声音不用管：`Synth`、`Clips` 和 `Stereo` 安静 20 秒后自己关掉声卡，下一个声音再打开。
 
 ## 一条约定
 
