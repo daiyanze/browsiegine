@@ -37,7 +37,7 @@ const html = `<!doctype html><section id="title"><button id="gear">Settings</but
 <p data-if="muted"><button id="mute" data-set="muted">Mute</button><i id="v-muted" data-set="muted"></i></p>
 <p data-if="rumble"><input id="rumble" type="checkbox" data-set="rumble"></p>
 <p data-if="lang"><button id="next" data-set="lang" data-by="1">next</button><b id="v-lang" data-set="lang"></b><button id="zh" data-set="lang" data-to="zh">中</button><select id="select" data-set="lang"></select></p>
-<div data-if="keys"><button id="k-jump" data-ask="jump"></button><button id="p-jump" data-ask="jump" data-on="pad"></button><button id="k-fire" data-ask="fire"></button><button id="k-left" data-ask="left"></button><button id="k-down" data-ask="down"></button></div>
+<div data-if="keys"><button id="k-jump" data-ask="jump"></button><button id="p-jump" data-ask="jump" data-on="pad" data-if="pad"></button><button id="k-fire" data-ask="fire"></button><button id="k-left" data-ask="left"></button><button id="k-down" data-ask="down"></button></div>
 <button id="reset" data-do="reset">Reset</button><button id="close" data-do="close">Close</button></section>`;
 
 const browser = await chromium.launch(), wrong = [];
@@ -58,7 +58,7 @@ const hear = () => run(() => { window.began.length = 0; window.sound.play('a'); 
 
 is('it begins with everything on and the language of the browser', await look(), { sound: 1, music: 1, muted: false, lang: 'de', front: null, level: '1,1,1,1', log: '' });
 await page.click('#gear'); await page.waitForTimeout(100);
-is('it opens in front of the title, with the focus in it', await look(), { front: 'settings', focus: 'less', now: 'title', said: '100%,100%,on,Deutsch', keys: 'Space J A –', pads: 'A', slide: '20', select: 'de', hidden: 'rumble' });
+is('it opens in front of the title, with the focus in it', await look(), { front: 'settings', focus: 'less', now: 'title', said: '100%,100%,on,Deutsch', keys: 'Space J A –', pads: 'A', slide: '20', select: 'de', hidden: 'rumble,pad' });
 
 // ---- how loud ----
 check('a sound is as strong as the game made it', await hear() === 0.5);
@@ -109,17 +109,17 @@ await run(() => localStorage.setItem('game-set', '{"sound":7,"music":"x","muted"
 // ---- a page around the game ----
 await page.click('#gear'); for (let i = 0; i < 5; i++) await page.click('#less'); await look();
 await run(() => window.settings.host({ volume: 0.5, rumble: false, lang: 'en-GB', keys: { left: 'KeyJ', down: 'KeyK', nothing: 'KeyL' } }));
-is('it makes all softer, and chooses the language and the keys', await look(), { sound: 0.5, lang: 'en', still: true, level: '0.063,0.063,0.063,0.25', keys: 'Space A J –', log: 'keys,lang,sound,music,rumble', hidden: 'rumble,lang' });
+is('it makes all softer, and chooses the language and the keys', await look(), { sound: 0.5, lang: 'en', still: true, level: '0.063,0.063,0.063,0.25', keys: 'Space A J –', log: 'keys,lang,sound,music,rumble', hidden: 'rumble,lang,pad' });
 await page.click('#k-jump'); await keyboard.press('KeyJ'); is('the player may still have others here', await look(), { keys: 'J A Space –' });
 await run(() => window.settings.host({ keys: { left: 'KeyQ' } })); is('which go before what the page says later', await look(), { keys: 'J Q Space –', lang: 'de', sound: 0.5, level: '0.25,0.25,0.25,1' });
 await page.click('#reset'); is('and back it goes to those of the page', await look(), { keys: 'Space J Q –' });
 await run(() => window.settings.host({})); is('without the page it is as before', await look(), { keys: 'Space J A –' });
-await run(() => window.settings.host({ muted: true })); is('it can silence the game, and then the rows are gone', await look(), { level: '0,0,0,0', hidden: 'sound,music,muted,rumble' });
+await run(() => window.settings.host({ muted: true })); is('it can silence the game, and then the rows are gone', await look(), { level: '0,0,0,0', hidden: 'sound,music,muted,rumble,pad' });
 check('none of this is kept', !/en|0\.5/.test(await run(() => localStorage.getItem('game-set'))), await run(() => localStorage.getItem('game-set')));
 
 // ---- a phone ----
 const phone = await open({ hasTouch: true, isMobile: true, locale: 'fr' });
-await phone.tap('#gear'); is('a phone has no keys to set, but may shake', await look(phone), { lang: 'en', front: 'settings', focus: 'gear', hidden: 'keys' });
+await phone.tap('#gear'); is('a phone has no keys to set, but may shake', await look(phone), { lang: 'en', front: 'settings', focus: 'gear', hidden: 'keys,pad' });
 await phone.evaluate(() => { window.shell.controls.rumble(1, 0.1); }); await phone.tap('#rumble');
 check('or not', await phone.evaluate(() => { window.shell.controls.rumble(1, 0.1); return window.buzzed; }) === 1);
 

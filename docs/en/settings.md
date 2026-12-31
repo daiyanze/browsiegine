@@ -58,7 +58,7 @@ It is made of ordinary buttons and sliders with a few attributes, and works with
   <p>Mute <input type="checkbox" data-set="muted" aria-label="Mute"></p>
   <p data-if="rumble">Rumble <button data-set="rumble">Rumble</button></p>
   <p data-if="lang">Language <button data-set="lang" data-to="en">English</button> <button data-set="lang" data-to="zh">中文</button></p>
-  <p data-if="keys">Jump <button data-ask="jump"></button> <button data-ask="jump" data-on="pad"></button></p>
+  <p data-if="keys">Jump <button data-ask="jump"></button> <button data-ask="jump" data-on="pad" data-if="pad"></button></p>
   <button data-do="reset">Reset</button> <button data-do="close">Done</button>
 </div>
 ```
@@ -74,6 +74,7 @@ It is made of ordinary buttons and sliders with a few attributes, and works with
 | `data-ask="jump"` with `data-on="pad"` | The same for the button of a gamepad |
 | `data-do="reset"`, `data-do="close"` | Resets, closes |
 | `data-if="rumble"` | Hides the whole row where that setting is of no use |
+| `data-if="pad"` | Hidden while there is no gamepad, for the button that changes one of its buttons |
 
 - A gamepad cannot move a slider, so use plus and minus buttons for the volumes, or have both.
 - While it waits for a key, Escape or a press elsewhere leaves everything as it was. While it waits for a gamepad button every button counts, so these two are the only ways out. If the new key had another use, the two actions change places.

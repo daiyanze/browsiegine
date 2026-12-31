@@ -58,7 +58,7 @@ gear.onclick = () => settings.open();
   <p>静音 <input type="checkbox" data-set="muted" aria-label="静音"></p>
   <p data-if="rumble">震动 <button data-set="rumble">震动</button></p>
   <p data-if="lang">语言 <button data-set="lang" data-to="zh">中文</button> <button data-set="lang" data-to="en">English</button></p>
-  <p data-if="keys">跳 <button data-ask="jump"></button> <button data-ask="jump" data-on="pad"></button></p>
+  <p data-if="keys">跳 <button data-ask="jump"></button> <button data-ask="jump" data-on="pad" data-if="pad"></button></p>
   <button data-do="reset">恢复默认</button> <button data-do="close">好了</button>
 </div>
 ```
@@ -74,6 +74,7 @@ gear.onclick = () => settings.open();
 | `data-ask="jump"` 加 `data-on="pad"` | 同样，改的是手柄按钮 |
 | `data-do="reset"`、`data-do="close"` | 恢复默认、关掉 |
 | `data-if="rumble"` | 这个设置在这里没用时，整行藏起来 |
+| `data-if="pad"` | 没有手柄时藏起来，适合改手柄按钮的那一格 |
 
 - 手柄移动不了滑块，所以音量要用加减按钮，或者两样都放。
 - 改键时按 Esc 或点别处就是不改；改手柄按钮时，按钮本身都算数，所以只有这两种办法。新的键原来有别的用处时，两个动作对调。

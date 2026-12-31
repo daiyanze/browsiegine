@@ -28,7 +28,8 @@ const share = (v: unknown, or: number): number => (typeof v === 'number' && v >=
  * In the panel, `data-set` names a setting. A slider or a tick box just works. A button with `data-by="1"` or `"-1"` goes a
  * step, one with `data-to="de"` chooses that, and one with neither turns on and off. Anything else shows the value, and has it
  * as `--at` from 0 to 1 for the styles. `data-ask="jump"` is a button that asks for another key for that action, with `data-on="pad"` for one of the
- * gamepad. `data-do` is `reset` or `close`. A row with `data-if` and a setting is hidden where that setting is of no use.
+ * gamepad. `data-do` is `reset` or `close`. A row with `data-if` and a setting is hidden where
+ * that setting is of no use, and anything with `data-if="pad"` while there is no gamepad.
  */
 export class Settings<L extends string = never> {
   private v: Values;
@@ -152,7 +153,7 @@ export class Settings<L extends string = never> {
   show(): void {
     const { root } = this;
     if (!root) return;
-    for (const el of all(root, '[data-if]')) el.hidden = !this.useful(el.dataset.if as Setting);
+    for (const el of all(root, '[data-if]')) el.hidden = !this.useful(el.dataset.if!);
     for (const el of all(root, '[data-set]')) this.fill(el, el.dataset.set as keyof Values);
     for (const el of all(root, '[data-ask]')) {
       const wait = el === this.waiting;
@@ -189,13 +190,14 @@ export class Settings<L extends string = never> {
     try { return new Intl.DisplayNames([now], { type: 'language' }).of(now) ?? now; } catch { return now; }
   }
   /** Whether it does anything here. */
-  private useful(what: Setting): boolean {
+  private useful(what: string): boolean {
     const { how, over, controls } = this, touch = controls?.device === 'touch';
     if (what === 'lang') return (how.langs?.length ?? 0) > 1 && !this.known(over.lang);
     if (what === 'sound' || what === 'music') return !over.muted;
     if (what === 'muted') return !over.muted;
     if (what === 'rumble') return over.rumble !== false && ((touch && 'vibrate' in navigator) || padded());
     if (what === 'keys') return !!controls && !touch;
+    if (what === 'pad') return padded();
     return true;
   }
 
