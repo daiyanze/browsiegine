@@ -25,7 +25,7 @@ mkdirSync(out, { recursive: true });
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
 const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
 const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
-let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = false, told = Date.now();
+let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = new Set(), told = Date.now();
 const asked = [];
 let last = 0;
 const hear = (r) => {
@@ -42,7 +42,8 @@ const server = createServer((q, a) => {
   const at = new URL(q.url, 'http://x').pathname;
   // A page that an earlier run left open still talks.
   if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); if (q.url.endsWith(me)) hear(JSON.parse(b)); }); return; }
-  if (at === '/hang.png' && !hung) { hung = true; return; }
+  // Each of them gets no answer the first time.
+  if (at === '/hang.png' && !hung.has(q.url)) { hung.add(q.url); return; }
   if (at === '/start') { a.writeHead(302, { location: url }); a.end(); return; }
   if (at === '/next') { a.end(now); return; }
   if (at === '/demos.json') { a.end(JSON.stringify(readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)))); return; }
