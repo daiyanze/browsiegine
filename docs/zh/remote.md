@@ -106,4 +106,4 @@ document.querySelector<HTMLElement>('#level')!.onclick = () => motion.level();
 - 两边要在同一个 Wi-Fi，连不上时见[局域网联机](lan.md#连不上时)。
 - iPhone 的网页不能震，声音可以用 `say` 让手机自己放。
 
-自动检查只在 Chrome 里跑，传感器是模拟的。真手机、Safari 和真 Wi-Fi 还没有试过。
+自动检查只在 Chrome 里跑，传感器是模拟的。真机只试过一部 iPhone（Safari）配 Mac 上的 Chrome，走真 Wi-Fi。安卓手机还没有试过。

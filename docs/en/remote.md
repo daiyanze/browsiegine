@@ -106,4 +106,4 @@ A phone is no player of a room: it takes no seat in a `Room` and never becomes i
 - Both have to be on the same Wi-Fi. If they cannot connect, see [LAN play](lan.md#when-it-does-not-connect).
 - Pages on an iPhone cannot shake it. For a sound, use `say` and let the phone play it.
 
-The automatic checks run in Chrome only, with made up sensors. Real phones, Safari and a real Wi-Fi have not been tried yet.
+The automatic checks run in Chrome only, with made up sensors. For real, only one iPhone (Safari) with Chrome on a Mac was tried, on a real Wi-Fi. No Android phone has been tried yet.
