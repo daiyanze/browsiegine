@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, me = `?auto&run=${process.pid}`, url = `http://localhost:${PORT}/check.html${me}`;
+const how = process.argv[2] ?? 'chrome', out = `test/out/phone${process.argv[3] === 'again' ? '/again' : ''}`, PORT = 8098, me = `?auto&run=${process.pid}`, url = `http://localhost:${PORT}/check.html${me}`;
 const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const CHROME = 'com.android.chrome/com.google.android.apps.chrome.Main';
@@ -25,7 +25,7 @@ mkdirSync(out, { recursive: true });
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
 const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
 const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
-let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = new Set(), told = Date.now();
+let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = new Set(), hangs = [], born = Date.now(), told = Date.now();
 const asked = [];
 let last = 0;
 const hear = (r) => {
@@ -43,6 +43,7 @@ const server = createServer((q, a) => {
   // A page that an earlier run left open still talks.
   if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); if (q.url.endsWith(me)) hear(JSON.parse(b)); }); return; }
   // Each of them gets no answer the first time.
+  if (at === '/hang.png') { const say = (what) => hangs.push(`${what}${q.url.split('?')[1]} ${((Date.now() - born) / 1000).toFixed(1)}`); say(hung.has(q.url) ? 'again ' : 'asked '); q.socket.once('close', () => say('let go ')); }
   if (at === '/hang.png' && !hung.has(q.url)) { hung.add(q.url); return; }
   if (at === '/start') { a.writeHead(302, { location: url }); a.end(); return; }
   if (at === '/next') { a.end(now); return; }
@@ -63,6 +64,12 @@ async function sure(act, done, secs = 40) {
   for (let i = 0; i < secs; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
   throw new Error(`the device does not obey: ${act}`);
 }
+/** Android says that it has begun long before it is done with it. Until then it may cover the page, or close the browser. */
+async function calm() {
+  const at = Date.now(), busy = () => { const t = adb('cat', '/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number); return { idle: t[3] + t[4], all: t.reduce((a, b) => a + b) }; };
+  for (let quiet = 0, was = busy(); quiet < 4 && Date.now() - at < 180000;) { await wait(2500); const is = busy(); quiet = (is.idle - was.idle) / (is.all - was.all) > 0.6 ? quiet + 1 : 0; was = is; }
+  console.log(`      waited ${Math.round((Date.now() - at) / 1000)} s for the device to calm down`);
+}
 const hands = {
   async chrome() {
     const { chromium } = await playwright(), browser = await chromium.launch();
@@ -72,6 +79,7 @@ const hands = {
     return { ...(await fingers(page)), type: (t) => page.keyboard.type(t), turn: (on) => page.setViewportSize(on ? { width: 780, height: 390 } : { width: 390, height: 780 }), async leave() { await see(true); await wait(500); await see(false); }, shot: (name) => page.screenshot({ path: `${out}/${name}.png` }), close: () => browser.close() };
   },
   async android() {
+    await calm();
     console.log(`      ${adb('getprop', 'ro.product.model').trim()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
     sh('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
     adb('settings', 'put', 'system', 'accelerometer_rotation', '0');
@@ -158,12 +166,12 @@ const fresh = {
 /** Not longer than that, and not after the page has given up. */
 const within = (ms, what) => { let t; return Promise.race([what, new Promise((_, no) => { const end = Date.now() + ms; t = setInterval(() => { if (why) no(why); else if (Date.now() > end) no(new Error('the device does not answer')); }, 200); })]).finally(() => clearInterval(t)); };
 // Whatever else may hang.
-setTimeout(() => { console.log(`BROKE  ${why || 'nothing goes on any more'}`); process.exit(2); }, process.argv[3] === 'again' ? 1300000 : 800000).unref();
+setTimeout(() => { console.log(`BROKE  ${why || 'nothing goes on any more'}`); process.exit(2); }, process.argv[3] === 'again' ? 1450000 : 1000000).unref();
 
 let hand;
 try {
   if (process.argv[3] === 'again') { console.log('      a fresh start'); await fresh[how]?.(); }
-  hand = await within(180000, hands[how]());
+  hand = await within(360000, hands[how]());
   told = Date.now();
   const begun = Date.now();
   // The simulator has to build and begin first.
@@ -193,8 +201,11 @@ try {
 // Even these may hang on one that is broken.
 const enough = (ms, what) => Promise.race([what, wait(ms)]);
 await enough(30000, hand?.shot?.(`${how}-end`).catch(() => {}));
+if (why && how === 'android') try { writeFileSync(`${out}/logcat.txt`, sh('adb', ['logcat', '-d', '-t', '5000'], 30000, { maxBuffer: 1 << 26 })); } catch { /* It does not even tell that. */ }
 await enough(150000, hand?.close().catch((e) => console.log(String(e))));
 server.close();
+// Whether they were asked for again, and when, tells a slow machine from a browser that keeps its connections.
+if (failures) console.log(`      ${hangs.join(', ')}`);
 if (why) console.log(`BROKE  ${why}`);
 console.log(`${how}: ${passes} passed, ${failures} failed`);
 // 2 tells a machine that did not work from an engine that does not.

@@ -9,8 +9,9 @@ const again = (): void => {
  * end, and a game that asks at the start would stay silent. So it is asked once more when the finger leaves.
  */
 export function awake(c: AudioContext, begin = (): void => { c.resume().catch(() => {}); }): void {
+  // Even one that says it runs: it may just have been told to stop.
+  begin();
   if (c.state === 'running') return;
   for (const e of ['touchend', 'click']) addEventListener(e, again, true);
   asleep.set(c, begin);
-  begin();
 }

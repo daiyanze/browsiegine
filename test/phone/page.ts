@@ -45,15 +45,17 @@ const Plain = window.AudioContext;
 
 // ---- what the machine does, seen without the engine ----
 const raw: Record<string, number> = {};
+let leaves = false;
 for (const e of ['touchstart', 'touchmove', 'input', 'resize', 'visibilitychange']) addEventListener(e, () => { raw[e] = (raw[e] ?? 0) + 1; }, true);
 /** Whether the system has sent such an event since. Ask for it before the hand is asked. */
 const came = (e: string) => { const was = raw[e] ?? 0; return () => (raw[e] ?? 0) === was && `the system sent no ${e}`; };
 if (auto) {
   // A screen that stands still. A second only counts when the page itself was free to draw, so an engine that hangs is not excused.
-  let still = 0, over = false;
+  // Nor is anything else to lie over the page before it asks to be left.
+  let still = 0, away = 0, over = false;
   const run = () => { still = 0; requestAnimationFrame(run); };
   requestAnimationFrame(run);
-  setInterval(() => { if (document.hidden) still = 0; else if (++still > 30 && !over) { over = true; tell({ broke: 'the browser draws no pictures' }); } }, 1000);
+  setInterval(() => { if (document.hidden) { still = 0; away++; } else { still++; away = 0; } if (!over && (still > 30 || (away > 30 && !leaves))) { over = true; tell({ broke: still ? 'the browser draws no pictures' : 'the page is not on the screen' }); } }, 1000);
 }
 /** A sound card of its own, which begins with the same touches. */
 let bare: AudioContext | null = null;
@@ -121,7 +123,7 @@ q('#on').onclick = () => { wake(); shell.resume(); };
 // ---- what is said to the player ----
 const say = (en: string, cn: string) => { q('#say').textContent = zh ? cn : en; };
 /** For the machine, what it is to do now. */
-const ask = (what: string) => tell({ ask: what });
+const ask = (what: string) => { if (what === 'leave') leaves = true; tell({ ask: what }); };
 /** A button for what only works in a press. `f` runs in it. */
 const press = <T>(name: string, cn: string, f: () => T) => new Promise<T>((done) => { const b = q('#do'); b.textContent = zh ? cn : name; b.setAttribute('aria-label', name); b.hidden = false; ask(`press ${name}`); b.onclick = () => { b.hidden = true; done(f()); }; });
 /** Something only a person can tell. */
