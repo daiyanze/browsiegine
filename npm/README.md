@@ -17,6 +17,8 @@ import { Room, Match, Voice, Chat } from 'syndroo/lan'; // LAN play, voice and t
 
 Each part comes along only when you import it. The package holds ES modules and their types, for a bundler such as esbuild or Vite.
 
+Working with an AI assistant? Run `npx skills sync` in your game, or have it read `node_modules/syndroo/skills/syndroo/SKILL.md`: the docs of this very version, with every signature and whole examples.
+
 What changed in each version: https://github.com/daiyanze/syndroo/releases
 
 MIT. The 3D part uses three.js, which is MIT as well, so keep its notice when you ship it.
