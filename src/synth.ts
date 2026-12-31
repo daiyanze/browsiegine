@@ -18,6 +18,8 @@ export class Synth<N extends string> {
   private air: AudioBuffer | null = null;
   private last: Partial<Record<N, number>> = {};
   muted = false;
+  /** How loud the player wants it, 0 to 1. `Settings` sets it; `muted` is for the game. */
+  level = 1;
 
   /** A sound is one note or several. The same sound is not played again within `gap` seconds. `end` is how quiet it has become when it stops. */
   constructor(private notes: Record<N, Note | Hiss | (Note | Hiss)[]>, private gap = 0.045, private end = 0.0001) {}
@@ -29,9 +31,10 @@ export class Synth<N extends string> {
   /** `loud` is 1 for what the player does or gets, less for the rest of the crowd. */
   play(name: N, loud = 1): void {
     const c = this.c;
-    if (!c || this.muted || c.state !== 'running' || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
+    if (!c || this.muted || !this.level || c.state !== 'running' || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
     this.last[name] = c.currentTime;
     const notes = this.notes[name];
+    loud *= this.level;
     if (Array.isArray(notes[0])) for (const n of notes as (Note | Hiss)[]) this.note(c, n, loud);
     else this.note(c, notes as Note | Hiss, loud);
   }

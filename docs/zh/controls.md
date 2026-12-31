@@ -70,7 +70,10 @@ button.onclick = async () => {
 - 按 Esc 不改，这时得到假；`cancel()` 也一样。
 - 键盘和手柄各改各的，按的是哪种就改哪种。鼠标按钮和触屏按钮不能改。
 - `cap('jump', 'keys')` 和 `cap('jump', 'pad')` 分别给出两种设备上的名字，适合设置页。
-- `reset()` 恢复成游戏原来的。
+- `ask('jump', 'pad')` 只等手柄，`ask('jump', 'keys')` 只等键盘。
+- `suggest({ left: 'KeyJ' })` 换掉一开始的键，例如玩家给所有游戏统一设好的。玩家在这个游戏里改过的优先。
+- `reset()` 恢复成一开始的。
+- 整个设置页可以交给 [`Settings`](settings.md)。
 - 写了 `save` 就会记住。这个名字发布后不要改。
 
 ### 震动
