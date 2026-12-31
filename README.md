@@ -54,9 +54,10 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 
 https://syndroo.com ，中文和英文，每个部分都有能直接运行的例子和源码。
 
-- 正文在 `docs/zh` 和 `docs/en`，两种语言要一起改，加新页要在 `docs/build.mjs` 开头登记。
+- 正文在 `docs/zh` 和 `docs/en`，两种语言要一起改。
 - 例子在 `docs/demos`，每个都是完整的小程序，页面上运行的和显示的源码是同一个文件。
 - 接口一览由源码里的注释自动生成，不用手写。
+- 给 AI 看的版本也自动生成：网站上的 `llms.txt` 和每页的 `.md`，以及 npm 包里的 `skills/syndroo`。只有 `docs/skill.md`（写法步骤和常见错误）是手写的。新页在 `docs/markdown.mjs` 开头和 `docs/build.mjs` 的 `GROUPS` 里登记。
 - `bun run docs` 生成到 `docs/out`，打开前要起一个静态服务器，例如 `bunx esbuild --servedir=docs/out`。
 - 文档里的 `ts` 代码会做类型检查。片段里缺的变量写在代码前一行的 `<!-- given: … -->` 里，页面上不显示。
 - GitHub 按分支自动发布到 Cloudflare，流程在 `.github/workflows/deploy.yml`，设置在 `wrangler.jsonc`：
