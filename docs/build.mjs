@@ -12,7 +12,7 @@ const root = join(here, '..'), out = join(here, 'out');
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 12], ['一起玩', 12, 13], ['查阅', 13, 15]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 12], ['Together', 12, 13], ['Look up', 13, 15]] };
+const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 13], ['一起玩', 13, 14], ['查阅', 14, 16]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 13], ['Together', 13, 14], ['Look up', 14, 16]] };
 const UI = {
   zh: { lang: 'zh-CN', other: 'en', switch: 'English', dark: '深色模式', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
   en: { lang: 'en', other: 'zh', switch: '中文', dark: 'Dark mode', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
@@ -148,6 +148,7 @@ ${body.trim()}
 await build({ ...bundle, entryPoints: [join(here, 'site.ts'), join(here, 'eye.ts')], outdir: out });
 await build({ ...bundle, entryPoints: [join(root, 'examples/hop/main.ts')], outfile: join(out, 'hop.js') });
 cpSync(join(here, 'style.css'), join(out, 'style.css'));
+cpSync(join(here, 'demos/files'), join(out, 'demos/files'), { recursive: true });
 cpSync(join(here, 'icon'), out, { recursive: true });
 writeFileSync(join(out, 'index.html'), `<!doctype html>
 <html lang="en">

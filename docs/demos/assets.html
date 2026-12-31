@@ -1,0 +1,20 @@
+<canvas></canvas>
+<div id="panel">
+  <p id="says" role="status">{{Two pictures and three sounds|两张图，三段声音}}</p>
+  <progress id="bar" max="1" value="0" aria-label="{{Loaded|已加载}}"></progress>
+  <button id="go">{{Load|开始加载}}</button>
+</div>
+<p id="hint" hidden>{{Tap to jump|点一下，跳起来}}</p>
+<template id="missing">{{Files missing: |还缺文件：}}</template>
+<template id="again">{{Try again|重试}}</template>
+<style>
+  body { background: #4c5f9e; color: #fff; font: 600 17px system-ui; }
+  #panel { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+  #panel[hidden] { display: none; }
+  p { margin: 0; }
+  progress { width: min(260px, 70vw); height: 14px; accent-color: #ffd23d; }
+  button { font: inherit; min-height: 48px; padding: 0 22px; border: 0; border-radius: 8px; background: #fff; color: #131a33; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible { outline: 3px solid #ffd23d; outline-offset: 3px; }
+  #hint { position: fixed; top: 16px; width: 100%; text-align: center; pointer-events: none; }
+</style>

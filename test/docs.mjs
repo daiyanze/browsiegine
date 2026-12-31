@@ -61,7 +61,7 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f
   const list = readFileSync('docs/out/llms.txt', 'utf8');
   for (const f of readdirSync('docs/en')) if (!list.includes(`/en/${f})`)) odd.push(`${f} is not in llms.txt`);
   const all = readFileSync('docs/out/llms-full.txt', 'utf8');
-  for (const f of readdirSync('docs/demos')) if (!all.includes(`\`${f}\`:`)) odd.push(`${f} is not shown`);
+  for (const f of readdirSync('docs/demos').filter((f) => f.includes('.'))) if (!all.includes(`\`${f}\`:`)) odd.push(`${f} is not shown`);
   check('the docs for AI assistants are whole and their links lead somewhere', files.length > 30 && !odd.length, odd.join(' | '));
 }
 

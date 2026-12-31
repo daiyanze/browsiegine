@@ -14,7 +14,7 @@ export const REPO = 'https://github.com/daiyanze/syndroo';
 export const SITE = 'https://syndroo.com';
 
 /** Every page, in the order of the menu. */
-export const PAGES = ['index', 'start', 'rules', 'controls', 'sense', 'sound', 'save', 'draw', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
+export const PAGES = ['index', 'start', 'rules', 'controls', 'sense', 'sound', 'assets', 'save', 'draw', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
 
 /** The files of an example, with its words in one language. */
 export const demoFiles = (name, lang) => readdirSync(join(here, 'demos')).filter((f) => f.startsWith(`${name}.`)).sort().reverse()
