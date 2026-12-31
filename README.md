@@ -66,6 +66,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/fit.mjs`、`test/settings.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/together.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 - 每个 PR 都会在 GitHub 上跑 `.github/workflows/browsers.yml`：Chrome 跑全部测试，WebKit 跑它能跑的，再在 Mac 的 Safari、iPhone 模拟器和安卓模拟器里打开 `test/phone/page.ts` 真的点一遍。做法和命令写在 `test/phone/run.mjs` 开头。加了新功能，在 `page.ts` 里也加一项；文档的例子会自动跟着试。
 - 真手机打开 https://staging.syndroo.com/check.html ，照着提示点，最后把结果复制下来。传感器、麦克风、摄像头和声音好不好听，只有这样才试得到。
+- 量真手机有多快，打开 https://staging.syndroo.com/speed.html ：反复画 2D 和 3D 的场景 10 分钟，看发热后会不会变慢，最后复制结果。代码在 `test/phone/speed.ts`；`test/speed.mjs` 只检查这一页能从头走到尾，不看快慢。
 
 ## 文档
 
