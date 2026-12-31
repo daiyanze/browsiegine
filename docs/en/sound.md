@@ -42,7 +42,7 @@ real.play('hit', 0.3);        // a gentle touch
 real.play('rail', 1, 0.9);    // a little slower and lower
 ```
 
-- The recordings are read at the first `wake`. Until they are there, `play` does nothing.
+- The recordings are read at the first `wake`. Until they are there, `play` does nothing. To have them before the game begins, use [Assets](assets.md).
 - With several recordings of a sound, one is picked each time. The pitch also differs a little, so that it does not sound repeated.
 - The quieter it is, the less of its upper end is left, as with real things.
 - Use WAV. MP3 begins with a short silence and comes late.

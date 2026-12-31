@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { skill } from '../docs/markdown.mjs';
 
 const out = 'dist/npm';
 rmSync(out, { recursive: true, force: true });
@@ -29,9 +30,13 @@ writeFileSync(join(out, 'package.json'), JSON.stringify({
     const to = f.replace('./src/', './dist/').replace(/\.ts$/, '');
     return [k, { types: `${to}.d.ts`, default: `${to}.js` }];
   })),
-  files: ['dist'],
+  files: ['dist', 'skills'],
   dependencies,
   publishConfig: { access: 'public' },
 }, null, 2) + '\n');
 cpSync('LICENSE', join(out, 'LICENSE'));
 cpSync('npm/README.md', join(out, 'README.md'));
+
+// The docs of this very version, where an AI assistant that works on a game finds them.
+mkdirSync(join(out, 'skills/syndroo/references'), { recursive: true });
+for (const [f, text] of skill(version)) writeFileSync(join(out, 'skills/syndroo', f), text);

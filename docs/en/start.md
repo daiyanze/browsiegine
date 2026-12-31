@@ -79,3 +79,15 @@ The package brings its types, so your editor knows every part of the engine. You
   }
 }
 ```
+
+## Writing with an AI assistant
+
+These docs come inside the package, so an assistant can look up how your very version works. Run this once in your game, and Claude Code, Cursor and others find them by themselves:
+
+```bash
+npx skills sync
+```
+
+It only links to the installed package, so after an update the assistant reads the new docs. Without that command you can tell it to read `node_modules/syndroo/skills/syndroo/SKILL.md` first.
+
+An assistant that only sees the web starts at [llms.txt](https://syndroo.com/llms.txt). Every page here is there as Markdown as well: put `.md` where the address has `.html`, or at its end. If you install from GitHub, use this too, because the package from there holds only the source.
