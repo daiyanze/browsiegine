@@ -90,6 +90,8 @@ const controls = new Controls({ jump: { keys: ['Space'] } }, {
 input.attach();   // 在建好 Controls 之后
 ```
 
+`more` 里的 `acts` 给出现在按着的动作名，按钮就能从别处来，例如[另一部手机](remote.md)：`acts: () => remote.take()`。
+
 ### 哪些设备能用
 
 - 键盘、鼠标、触屏，以及浏览器认得的手柄，见[浏览器的限制](#浏览器的限制)。

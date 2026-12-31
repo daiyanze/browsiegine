@@ -7,10 +7,23 @@ const FULL = 25;
 const JOLT = 13;
 const BACK = 500;
 const DEG = Math.PI / 180;
+/** A swing is measured over this many milliseconds, because single events come too unevenly. One is over at this share of its top speed. */
+const SPAN = 24;
+const PAST = 0.85;
 
 type Vec = [x: number, y: number, z: number];
 /** The axes of the ground, east, north and up, as the device sees them. */
 type Frame = [Vec, Vec, Vec];
+/** A swing with the device in hand, like that of a racket. */
+export interface Swing {
+  /** Which way its upper edge went, with a length of 1: right and down are positive, seen from where it pointed at `level`. */
+  x: number; y: number;
+  /** How fast it turned at its fastest, in degrees a second. A flick of the wrist has about 400, a hard swing 1000 and more. */
+  speed: number;
+  /** How many milliseconds ago that was. Judge the swing by where things were then, not by where they are now. */
+  ago: number;
+}
+
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const asin = (v: number) => Math.asin(Math.max(-1, Math.min(1, v))) / DEG;
 
@@ -26,7 +39,23 @@ export class Motion {
   push = { x: 0, y: 0, z: 0 };
   /** Where the player looks past the screen, in degrees clockwise from north, or null where there is no compass. */
   heading: number | null = null;
+  /**
+   * Where the upper edge points, in degrees from where it pointed at `level`: right and down are positive. For a phone
+   * that is held like a pointer or a racket. It stays 0 without a gyroscope, and drifts, so call `level` now and then.
+   */
+  point = { x: 0, y: 0 };
+  /** From how many degrees a second on it is a swing. */
+  brisk = 250;
   private frame: Frame | null = null;
+  /** Where the upper edge pointed lately, as east, north and up. */
+  private tips: { v: Vec; t: number }[] = [];
+  /** What was straight ahead at `level`, as east and north, and how steeply the upper edge pointed up. */
+  private ahead: [number, number] = [0, 1];
+  private steep = 0;
+  /** The swing that is on, and the last one while it has not quite ended. */
+  private top: { x: number; y: number; speed: number; t: number } | null = null;
+  private spent: { x: number; y: number } | null = null;
+  private swing: { x: number; y: number; speed: number; t: number } | null = null;
   private up: Vec | null = null;
   private at = 0;
   private gravity: Vec | null = null;
@@ -89,11 +118,24 @@ export class Motion {
     this.roll = asin(-x);
     this.pitch = Math.atan2(y, z);
     this.lay();
+    if (!this.frame) return;
+    // Held upright, what is ahead is behind the screen.
+    const [east, north, up] = this.frame, axis = Math.abs(up[1]) < 0.87 ? 1 : 2, k = axis === 1 ? 1 : -1;
+    const d = Math.hypot(east[axis], north[axis]) || 1;
+    this.ahead = [(east[axis] * k) / d, (north[axis] * k) / d];
+    this.steep = asin(up[1]);
+    this.aim([east[1], north[1], up[1]]);
   }
   /** How far the device was turned since the last time, in degrees: to the right and down. For aiming and looking around. */
   turned(): [dx: number, dy: number] { const m = this.moved; this.moved = [0, 0]; return m; }
   /** Whether it was shaken since the last time. */
   shaken(): boolean { const s = this.shook; this.shook = false; return s; }
+  /** The last swing since the last time, or null. It is told as soon as it slows down, see `brisk`. Needs a gyroscope. */
+  swung(): Swing | null {
+    const s = this.swing;
+    this.swing = null;
+    return s && { x: s.x, y: s.y, speed: s.speed, ago: Math.max(0, performance.now() - s.t) };
+  }
 
   private listen(type: string, fn: (e: Event) => void): void {
     addEventListener(type, fn);
@@ -105,6 +147,10 @@ export class Motion {
     this.frame = this.up = this.gravity = this.jolt = this.felt = this.heading = null;
     this.levelled = this.shook = false;
     this.moved = [0, 0];
+    this.tips = [];
+    this.top = this.swing = null;
+    this.spent = null;
+    this.point = { x: 0, y: 0 };
     this.tilt = { x: 0, y: 0 };
     this.push = { x: 0, y: 0, z: 0 };
   }
@@ -115,6 +161,7 @@ export class Motion {
     this.frame = now;
     this.at = e.timeStamp;
     this.hold(now[2]);
+    this.sweep([now[0][1], now[1][1], now[2][1]], e.timeStamp);
     // iPhones have a compass of their own, for the upper edge of the device.
     const north = (e as { webkitCompassHeading?: number }).webkitCompassHeading;
     if (typeof north === 'number' && north >= 0) this.heading = (north + this.angle + 360) % 360;
@@ -129,6 +176,30 @@ export class Motion {
     // Looking around goes about whatever is upright, so it does not matter how the device is held.
     this.moved[0] -= dot(turn, now[2]);
     this.moved[1] -= this.seen(turn)[0];
+  }
+  /** `tip` is where the upper edge points, as east, north and up. */
+  private aim(tip: Vec): void {
+    const [e, n] = this.ahead;
+    this.point = { x: Math.atan2(tip[0] * n - tip[1] * e, tip[0] * e + tip[1] * n) / DEG, y: this.steep - asin(tip[2]) };
+  }
+  /** Looks for a swing. How the device is turned about its own length does not matter, so any grip will do. */
+  private sweep(tip: Vec, t: number): void {
+    this.aim(tip);
+    const { tips, top } = this;
+    if (tips.length && t - tips[tips.length - 1].t > 500) { tips.length = 0; this.top = null; this.spent = null; }
+    tips.push({ v: tip, t });
+    // The newest that is old enough, and nothing older.
+    while (tips.length > 1 && t - tips[1].t >= SPAN) tips.shift();
+    const old = tips[0], gap = t - old.t;
+    if (gap < SPAN || gap > 150) return;
+    const [e, n] = this.ahead, d = tip.map((v, i) => v - old.v[i]) as Vec;
+    const x = d[0] * n - d[1] * e, y = -d[2], far = Math.hypot(x, y) || 1;
+    const speed = (2 * asin(Math.hypot(...d) / 2)) / (gap / 1000);
+    const { spent } = this;
+    // It ends when it is slow, or goes the other way: whoever draws back does not wait before the swing itself.
+    if (spent) { if (speed >= this.brisk * 0.6 && x * spent.x + y * spent.y >= 0) return; this.spent = null; }
+    if (top ? speed > top.speed : speed >= this.brisk) this.top = { x: x / far, y: y / far, speed, t: t - gap / 2 };
+    else if (top && speed < top.speed * PAST) { this.swing = top; this.top = null; this.spent = top; }
   }
   private north(e: DeviceOrientationEvent): void {
     if (e.alpha === null || e.beta === null || e.gamma === null) return;

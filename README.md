@@ -91,6 +91,8 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 
 用法见文档的[局域网联机](https://syndroo.com/zh/lan)。完整的例子是 `examples/duo/`（2 到 4 人抢星星），`bun run duo` 生成，用 `?meet=tabs` 打开就能在两个标签页之间试。玩家靠 `services/meet/` 里的小服务找到彼此，怎么部署见那里的 README。
 
+手机也可以当手柄，画面留在电脑上，见[手机当手柄](https://syndroo.com/zh/remote)。例子是 `examples/swing/`（拿手机当球拍），`bun run swing` 生成。
+
 ## 许可
 
 MIT，见 `LICENSE`。3D 部分用到的 three.js 也是 MIT，打包时要保留它的声明。

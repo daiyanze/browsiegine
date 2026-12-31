@@ -82,9 +82,10 @@ export class Controls<A extends string> {
    * Actions only count while `on` says so, and what is held is let go when it stops. `change` runs when the
    * hints on the screen may be out of date, with true if the gamepad in use has gone. `save` is the
    * name under which the choices of the player are kept. `names` are your own words for keys in the hints, by their code. `more` are other sources for `move` and `aim`, such as
-   * the stick of an `Input` or how a phone is tilted, each with a length from 0 to 1, or null.
+   * the stick of an `Input` or how a phone is tilted, each with a length from 0 to 1, or null. Its `acts` gives the
+   * actions that something else holds down or has pressed since the last time, such as the buttons of a `Remote`.
    */
-  constructor(acts: Record<A, Bound>, private how: { on: () => boolean; thumbs?: Thumbs<any>; change?: (lost: boolean) => void; save?: string; names?: Record<string, string>; more?: { move?: () => Point | null; aim?: () => Point | null } }) {
+  constructor(acts: Record<A, Bound>, private how: { on: () => boolean; thumbs?: Thumbs<any>; change?: (lost: boolean) => void; save?: string; names?: Record<string, string>; more?: { move?: () => Point | null; aim?: () => Point | null; acts?: () => Iterable<string> } }) {
     const given = Object.entries(acts) as [string, Bound][];
     const all = (kind: 'keys' | 'pad') => new Set<string>(given.flatMap(([, b]) => b[kind] ?? []));
     const keys = all('keys'), pad = all('pad');
@@ -172,7 +173,7 @@ export class Controls<A extends string> {
     if (this.asked) { const b = pad.take()[0]; if (b) this.answer(b, 'pad'); }
     else for (const [b, run] of [...this.runs]) if (pad.pressed(b)) run();
 
-    const buttons = thumbs?.take() ?? new Set<string>();
+    const buttons = new Set<string>([...(thumbs?.take() ?? []), ...(more?.acts?.() ?? [])]);
     for (const b of buttons) {
       if (this.under.has(b)) continue;
       const act = this.acts.get(b);
