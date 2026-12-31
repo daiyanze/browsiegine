@@ -3,7 +3,7 @@
 The 3D part is imported by itself, so a flat game does not carry it:
 
 ```ts
-import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
+import { Blocks, Shapes, Stage } from 'syndroo/solid';
 ```
 
 ::demo solid The button at the lower left switches between a raised view and a pair of eyes
@@ -17,7 +17,7 @@ x goes right, z towards the camera and y up, the same as in [Grid](grid.md), so 
 The scene, its light, its haze and its camera. A game has one.
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
+import { Stage } from 'syndroo/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -49,8 +49,8 @@ stage.render();
 There are both, and you choose. `new Stage(canvas)` draws with WebGL and `await openWebGPU(canvas)` with WebGPU. Either gives you a `Stage`, and everything after that is written the same:
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const canvas = document.querySelector('canvas')!;
 // WebGPU, or WebGL where the browser has none
@@ -70,7 +70,7 @@ console.log(stage.api);   // 'webgpu' or 'webgl'
 - When in doubt, take WebGL. WebGPU is not always faster: where shadows or too many pixels make a picture slow, there is just as much to draw with either. Compare them on the devices you care about.
 - Both look the same, but for single pixels at the rims of things and of shadows.
 - A canvas that was drawn on with one can not change to the other. To let players switch, load the page anew or take a new canvas.
-- The code for WebGPU is only packed into your game when you import `@syndroo/engine/solid/webgpu`.
+- The code for WebGPU is only packed into your game when you import `syndroo/solid/webgpu`.
 
 ## Putting things in
 
@@ -88,7 +88,7 @@ console.log(stage.api);   // 'webgpu' or 'webgl'
 
 To put things anew, call `begin`, then `put` for each, then `end`:
 
-<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true for pixel art, 8 is the gap between pictures
 const spot = atlas.add(picture);
@@ -102,7 +102,7 @@ crowd.end();
 
 Balls that roll go like this. The picture is twice as wide as it is high and wraps around once. `roll` takes the spin around the same three axes, x, y and z:
 
-<!-- given: import { Balls } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+<!-- given: import { Balls } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
 ```ts
 const balls = new Balls(stage, 0.5, [skin]);   // a radius of 0.5, one ball for each picture
 
@@ -118,7 +118,7 @@ A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` 
 
 The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:
 
-<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+<!-- given: import { Copies, Sea } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
 ```ts
 stage.reach(1, 3000);                      // from 1 to 3000 units
 const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });

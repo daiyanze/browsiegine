@@ -1,5 +1,5 @@
 # A new version on main gets a GitHub Release, with releases/<version>.md as its text, and goes to npm as
-# @syndroo/engine. What is already out is left alone, so a run that failed halfway can simply run again.
+# syndroo. What is already out is left alone, so a run that failed halfway can simply run again.
 # npm lets this file publish without a token ("trusted publisher" in the settings of the package), so
 # do not rename it. Nothing goes to npm while package.json says "private": true.
 name: Release
@@ -21,7 +21,8 @@ jobs:
       - name: The version has its notes
         id: version
         run: |
-          test -s "releases/$(jq -r .version package.json).md"
+          v=$(jq -r .version package.json)
+          test -s "releases/${v%%-*}.md"
           echo "private=$(jq -r '.private // false' package.json)" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with:

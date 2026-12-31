@@ -1,4 +1,4 @@
-import { Keys, Loop, Thumbs, fillWindow } from '@syndroo/engine';
+import { Keys, Loop, Thumbs, fillWindow } from 'syndroo';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

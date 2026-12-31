@@ -5,14 +5,14 @@ A small web game engine in TypeScript. It runs the loop, input, sound, saving, c
 Docs with examples that run: https://syndroo.com/en/ · 中文文档：https://syndroo.com/zh/
 
 ```bash
-npm install @syndroo/engine
+npm install syndroo
 ```
 
 ```ts
-import { Loop, Keys } from '@syndroo/engine';              // 2D and everything general
-import { Stage, Shapes } from '@syndroo/engine/solid';     // 3D, drawn with WebGL
-import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D drawn with WebGPU instead
-import { Room, Match, Voice, Chat } from '@syndroo/engine/lan'; // LAN play, voice and text chat
+import { Loop, Keys } from 'syndroo';              // 2D and everything general
+import { Stage, Shapes } from 'syndroo/solid';     // 3D, drawn with WebGL
+import { openWebGPU } from 'syndroo/solid/webgpu'; // 3D drawn with WebGPU instead
+import { Room, Match, Voice, Chat } from 'syndroo/lan'; // LAN play, voice and text chat
 ```
 
 Each part comes along only when you import it. The package holds ES modules and their types, for a bundler such as esbuild or Vite.

@@ -9,7 +9,7 @@ On a page of your own, `Keys` reads the keyboard `Thumbs` reads touch and [`Pad`
 It turns keys into actions, and the rules only know the actions. Keys go by their [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), which is a place on the keyboard, so WASD stays in the same place on every layout.
 
 ```ts
-import { Keys } from '@syndroo/engine';
+import { Keys } from 'syndroo';
 
 let playing = true;
 const keys = new Keys({ KeyA: 'left', KeyD: 'right', Space: 'jump' }, () => playing);
@@ -31,7 +31,7 @@ Commands such as pause and mute are not part of the rules. Use `onPress` for the
 
 <!-- given: declare function pause(): void; -->
 ```ts
-import { onPress } from '@syndroo/engine';
+import { onPress } from 'syndroo';
 
 onPress((e) => { if (e.code === 'KeyP') pause(); });
 ```
@@ -50,7 +50,7 @@ The stick begins wherever the left thumb lands. The right one has buttons and ma
 
 <!-- given: declare const sound: { wake(): void }; -->
 ```ts
-import { Thumbs } from '@syndroo/engine';
+import { Thumbs } from 'syndroo';
 
 const thumbs = new Thumbs<'jump' | 'fire'>(
   document.querySelector('#pad')!, document.querySelector('#stick')!,
@@ -85,7 +85,7 @@ Gamepads. It works like `Keys`, turning buttons into actions, and adds the two s
 ::demo pad Connect a gamepad and press any button, and the hints change to it; without one the keyboard works too
 
 ```ts
-import { Pad } from '@syndroo/engine';
+import { Pad } from 'syndroo';
 
 let playing = true;
 const pad = new Pad({ south: 'jump', r2: 'fire' }, () => playing, (lost) => {
@@ -143,9 +143,9 @@ A line to type in during a game, for instance for a [chat](lan.md#writing). The 
 <button id="write">Chat</button>
 ```
 
-<!-- given: import type { Chat } from '@syndroo/engine/lan'; declare const chat: Chat, playing: boolean; -->
+<!-- given: import type { Chat } from 'syndroo/lan'; declare const chat: Chat, playing: boolean; -->
 ```ts
-import { Typing } from '@syndroo/engine';
+import { Typing } from 'syndroo';
 
 const typing = new Typing(document.querySelector<HTMLInputElement>('#chat input')!, {
   on: () => playing,                            // whether Enter may open it now
@@ -167,9 +167,9 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 
 Menus made of ordinary buttons, used with a gamepad. The cross or the left stick moves the focus, one button clicks, and the right stick scrolls. The buttons stay as they are, and their `click` runs as before.
 
-<!-- given: import { Pad } from '@syndroo/engine'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
+<!-- given: import { Pad } from 'syndroo'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
 ```ts
-import { Menu } from '@syndroo/engine';
+import { Menu } from 'syndroo';
 
 const menu = new Menu(pad, () => (panel.hidden ? null : panel), resume);
 

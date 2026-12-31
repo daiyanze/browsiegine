@@ -1,6 +1,6 @@
-import { Loop } from '@syndroo/engine';
-import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Loop } from 'syndroo';
+import { Blocks, Shapes, Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const canvas = document.querySelector('canvas')!, note = document.querySelector('output')!;
 const wanted = location.hash.slice(1) || 'webgl';

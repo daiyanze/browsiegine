@@ -8,7 +8,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = async (o) => (await build({ bundle: true, format: 'esm', minify: true, write: false, ...o })).outputFiles[0].text;
 {
-  const plain = await bundle({ stdin: { contents: "import { Stage, Cards, Blocks } from '@syndroo/engine/solid'; console.log(Stage, Cards, Blocks)", resolveDir: '.' } });
+  const plain = await bundle({ stdin: { contents: "import { Stage, Cards, Blocks } from 'syndroo/solid'; console.log(Stage, Cards, Blocks)", resolveDir: '.' } });
   check('a game that stays with WebGL does not carry WebGPU', !/requestAdapter|WebGPURenderer/.test(plain), `${Math.round(plain.length / 1024)} kB`);
 }
 const script = await bundle({ entryPoints: ['test/solid-scene.ts'] });

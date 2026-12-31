@@ -5,7 +5,7 @@
 ## 存档
 
 ```ts
-import { keep, kept } from '@syndroo/engine';
+import { keep, kept } from 'syndroo';
 
 keep('my-game.v1', { best: 1200, muted: true });
 
@@ -24,7 +24,7 @@ const best = typeof old.best === 'number' ? old.best : 0;
 ## 带种子的随机数
 
 ```ts
-import { Rng, hashStr } from '@syndroo/engine';
+import { Rng, hashStr } from 'syndroo';
 
 const rng = new Rng(hashStr('第 3 关'));
 rng.next();                      // 0 到 1，不含 1
@@ -38,7 +38,7 @@ rng.shuffle([1, 2, 3, 4]);       // 打乱原来的数组
 
 `rng.state` 是它走到了哪里。把它和状态一起存下来，读档后就能接着原来的顺序走：
 
-<!-- given: import { Rng } from '@syndroo/engine'; const rng = new Rng(1); -->
+<!-- given: import { Rng } from 'syndroo'; const rng = new Rng(1); -->
 ```ts
 const saved = rng.state;
 const again = new Rng(0);

@@ -31,4 +31,4 @@ The first button starts a platformer on this very page: headings, buttons and pi
 
 There is no editor, no scene format, no ready-made physics world, animation system or set of interface parts. Each part is a small class that does not need the others, so you may use just one. What you do not use does not end up in your game.
 
-The engine is at 0.1 and its API will still change. So [name the commit you use](start.md#install) in your game, and move on when you want to.
+The engine is still at 0.x and its API will change. Your game [keeps the version it has](start.md#install) until you move on.

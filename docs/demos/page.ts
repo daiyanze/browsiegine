@@ -1,5 +1,5 @@
-import { Input, Loop, PageFx, PageMap, fillWindow } from '@syndroo/engine';
-import type { PageBlock } from '@syndroo/engine';
+import { Input, Loop, PageFx, PageMap, fillWindow } from 'syndroo';
+import type { PageBlock } from 'syndroo';
 
 const NAME = 'demo';
 

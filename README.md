@@ -6,20 +6,26 @@
 
 ## 在游戏里用
 
-`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.2.0`：
-
-```json
-"dependencies": { "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }
+```bash
+npm install syndroo
 ```
 
 ```ts
-import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
-import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
-import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
-import { Room, Match, Voice, Chat } from '@syndroo/engine/lan'; // 局域网联机、语音和文字聊天，单独引入，单机游戏不会带上它
+import { Loop, Keys } from 'syndroo';         // 2D 和通用部分
+import { Stage, Shapes } from 'syndroo/solid'; // 3D，单独引入，2D 游戏不会带上它
+import { openWebGPU } from 'syndroo/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
+import { Room, Match, Voice, Chat } from 'syndroo/lan'; // 局域网联机、语音和文字聊天，单独引入，单机游戏不会带上它
 ```
 
-拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。
+npm 包里是 JavaScript 和类型说明，由游戏自己的打包工具（esbuild）一起打包。
+
+想用还没发布的改动，可以写明 GitHub 上的某一次提交，拿到的是 TypeScript 源码：
+
+```json
+"dependencies": { "syndroo": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }
+```
+
+0.2 和更早的版本叫 `@syndroo/engine`，怎么换过来见 `releases/0.3.0.md`。
 
 想边改引擎边试游戏：在游戏的目录里运行 `npm link ../syndroo`，改完引擎重新构建游戏就生效；试完运行 `npm install` 换回写明的版本。
 
@@ -32,7 +38,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 
 - `src/` 不能引用外面的任何文件，也不能提到某一款游戏；只有 `src/solid/` 能引用 three.js。`test/engine.mjs` 和 `test/hop.mjs` 会检查。
 - 至少两款游戏真的要用的东西才放进来。每个文件只做一件事。例外是 `src/lan/`：联机是引擎对外的功能，先做好接口，游戏再一款一款接上。
-- 改完推送后，游戏再换到新的提交号，换之前不受影响，随时能退回去。
+- 发布新版后，游戏再换到新的版本号，换之前不受影响，随时能退回去。
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
@@ -62,14 +68,14 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 每次发版，网站、GitHub Release 和 npm 包一起更新，全部自动：
 
 1. 在 `develop` 上把 `package.json` 的版本号改成新的，写好 `releases/<版本号>.md`，中文和英文都写，它就是 Release 页的内容。
-2. 从 `develop` 合并到 `main`。`deploy.yml` 更新网站，`release.yml` 建好标签 `v<版本号>` 和 Release，再把 `@syndroo/engine` 发到 npm。
+2. 从 `develop` 合并到 `main`。`deploy.yml` 更新网站，`release.yml` 建好标签 `v<版本号>` 和 Release，再把 `syndroo` 发到 npm。
 
 版本号没变时不建新的 Release，也不发 npm。中途失败了，在 Actions 页重新运行失败的那一步就行，已经发出去的会跳过。
 
 - npm 包由 `npm/build.mjs` 生成到 `dist/npm`：`src/` 编译成 JavaScript，旁边附上类型说明。`bun run package` 生成并检查。直接从 GitHub 安装的人拿到的仍是 `src/`。
 - npm 不用存令牌。它在包的设置里认准这个仓库的 `release.yml`（Trusted Publisher），所以这个文件不能改名。
 - 发到 npm 的版本不能覆盖，也很难撤回。
-- 只有首个版本，或者自动发布坏了时，才在本地手动发：`bun run package`，再 `npm publish ./dist/npm --access public`。不要在仓库根目录直接 `npm publish`。
+- 只有首个版本，或者自动发布坏了时，才在本地手动发：`bun run package`，再 `npm publish ./dist/npm --access public`；`0.3.0-beta.1` 这样的试用版还要加 `--tag beta`。不要在仓库根目录直接 `npm publish`。
 - **现在还没有开始发 npm。** `package.json` 里有 `"private": true` 时会跳过这一步，第一次发布确认之后再去掉。
 
 ## 局域网联机
