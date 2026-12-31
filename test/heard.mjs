@@ -69,6 +69,7 @@ addEventListener('click', () => { for (const s of Object.values(all)) s.wake(); 
   check('and the next press brings it back', await tab.waitForFunction(() => all.synth.c.state === 'running', null, { timeout: 3000 }).then(() => true, () => false));
   await tab.evaluate(() => all.synth.close()); await tab.waitForTimeout(700);
   check('closed, it stays closed, without errors', await tab.evaluate(() => all.synth.c === null) && !wrong.length, wrong.join(' '));
+}
 // Music: what really comes out of it while tracks begin, fade into each other, rest and go on.
 {
   /** Tones one after the other, [Hz, seconds], as a WAV. */
