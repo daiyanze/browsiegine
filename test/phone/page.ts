@@ -233,6 +233,13 @@ async function all(): Promise<void> {
       const ok = await until(() => seen.jumps > n, 60000), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
       return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)) && (await until(() => beats > b + 1, 5000)), [...sounds.map((c) => c.state), b, beats]];
     });
+    say('Now leave the phone alone for half a minute.', '现在半分钟不要碰手机。');
+    await attempt('after a long silence the sound begins again without a touch', async () => {
+      const calm = sounds.filter((c) => c.state !== 'closed'), rested = await until(() => calm.filter((c) => c.state === 'suspended').length > 1, 40000), was = calm.map((c) => c.state);
+      const at = calm.map((c) => c.currentTime);
+      synth.play('jump'); stereo.play('left'); clips?.play('land');
+      return [rested && (await until(() => calm.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 5000)), [was, calm.map((c) => c.state)]];
+    });
   }
 
   music.stop();

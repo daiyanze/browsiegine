@@ -114,6 +114,48 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` and pointed with `aim`. Build it so that it lies towards -z.
 
+## Building a model
+
+A model needs no file. It is a function that is given a `Shapes` or a `Copies` and adds parts to it. The source of a tree, a street lamp, a crate and a car is below, to be copied and given other colours and sizes.
+
+::demo models A street built from parts. The button at the lower left builds another one
+
+| Part | What it is for | How |
+|---|---|---|
+| `block` | Boxes, by their middle | `block(x, y, z, width, height, length, colour)` |
+| `tube` | Cylinders, cones and discs that point anywhere | `tube(from, to, radius, colour, { tip: radius at the other end })`, and `tip: 0` is a cone |
+| `slope` | A slanted face of three or four corners | `slope([corner, corner, corner, corner], colour)` finds out which way it looks |
+| `box` | Boxes, by their lower left corner at the back | Each side is given by itself, which suits maps of cells |
+| `group` | Places, turns and sizes many parts as one | `group({ x, z, yaw, size }, () => { … })` |
+
+A street lamp takes three parts. What shines is welded by itself, so there are two `Shapes`:
+
+<!-- given: import type { Stage } from 'syndroo/solid'; declare const stage: Stage; -->
+```ts
+import { type Faces, Shapes } from 'syndroo/solid';
+
+function lamp(m: Faces, light: Faces) {
+  m.tube([0, 0, 0], [0, 0.1, 0], 0.28, '#25305c');     // a disc to stand on
+  m.tube([0, 0.1, 0], [0, 2.1, 0], 0.05, '#25305c');   // a thin pole
+  light.block(0, 2.25, 0, 0.34, 0.3, 0.34, '#ffe9a8'); // a box that shines
+}
+
+const town = new Shapes(stage, null), glow = new Shapes(stage, null, false, { lit: false });
+for (const x of [-4, 0, 4]) {
+  const at = { x, z: 2, size: 1.2 };
+  town.group(at, () => glow.group(at, () => lamp(town, glow)));
+}
+town.weld();
+glow.weld();
+```
+
+- Let a model stand on the origin with its front towards -z. Then `yaw` means the same as everywhere else: 0 looks up the map, and more turns right.
+- The corners of a `slope` begin at the lower left and go against the clock as seen from the front. If you can not tell, add roughly which way it looks, such as `[0, 1, 0]` for up, and they may go either way around.
+- A `group` may be inside another: build a wheel, then a car, then a row of cars. `size` also takes three numbers for width, height and length. A negative one makes a mirror picture, for a pair of wings.
+- `block` and `tube` are closed on all sides. `null` leaves out what nobody sees, as in `block(…, { bottom: null })` or `tube(…, { start: null })`.
+- Where a colour goes, a picture of the atlas may go too. A `tube` wraps it around once.
+- Do not weld anew for every picture what keeps moving. Use `Copies` for many of a kind, or for a single one a `Shapes` of its own with `at` and `aim`.
+
 ## Wide worlds
 
 The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:

@@ -1,4 +1,4 @@
-import { awake } from './wake';
+import { Quiet } from './quiet';
 
 /** Wave, from Hz, to Hz, seconds, loudness, and how many seconds later it begins. */
 export type Note = [wave: OscillatorType, from: number, to: number, secs: number, loud: number, wait?: number];
@@ -17,30 +17,33 @@ export function air(c: AudioContext): AudioBuffer {
 /** Short sounds made on the spot, nothing to load. */
 export class Synth<N extends string> {
   private c: AudioContext | null = null;
+  private quiet: Quiet | null = null;
   private air: AudioBuffer | null = null;
   private last: Partial<Record<N, number>> = {};
   muted = false;
+  /** How loud the player wants it, 0 to 1. `Settings` sets it; `muted` is for the game. */
+  level = 1;
 
   /** A sound is one note or several. The same sound is not played again within `gap` seconds. `end` is how quiet it has become when it stops. */
   constructor(private notes: Record<N, Note | Hiss | (Note | Hiss)[]>, private gap = 0.045, private end = 0.0001) {}
 
   /** Browsers only let sound begin from a press: call it in there. */
   wake(): void {
-    try { this.c ??= new AudioContext(); awake(this.c); } catch { /* No sound, then. */ }
+    try { this.c ??= new AudioContext(); (this.quiet ??= new Quiet(this.c)).wake(); } catch { /* No sound, then. */ }
   }
   /** `loud` is 1 for what the player does or gets, less for the rest of the crowd. */
   play(name: N, loud = 1): void {
     const c = this.c;
-    if (!c || this.muted || c.state !== 'running' || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
+    if (!c || this.muted || !this.level || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
+    const of = this.notes[name], notes = (Array.isArray(of[0]) ? of : [of]) as (Note | Hiss)[];
+    if (!this.quiet!.play(Math.max(0, ...notes.map((n) => n[3] + (n[5] ?? 0))))) return;
     this.last[name] = c.currentTime;
-    const notes = this.notes[name];
-    if (Array.isArray(notes[0])) for (const n of notes as (Note | Hiss)[]) this.note(c, n, loud);
-    else this.note(c, notes as Note | Hiss, loud);
+    for (const n of notes) this.note(c, n, loud * this.level);
   }
   /** Gives the sound card back. For a game that ends while its page stays open; the next `wake` begins anew. */
   close(): void {
-    this.c?.close().catch(() => {});
-    this.c = this.air = null;
+    this.quiet?.close();
+    this.c = this.quiet = this.air = null;
     this.last = {};
   }
   private note(c: AudioContext, n: Note | Hiss, loud: number): void {

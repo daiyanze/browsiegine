@@ -52,6 +52,8 @@ export class Controls<A extends string> {
 
   private acts = new Map<string, { keys: string[]; pad: PadButton[]; run?: () => void }>();
   private usual = new Map<string, { keys: string[]; pad: PadButton[] }>();
+  /** The same as the game wrote it, without what was suggested. */
+  private given = new Map<string, { keys: string[]; pad: PadButton[] }>();
   /** The actions whose buttons the player has chosen. */
   private own = new Set<string>();
   private keyed = new Map<string, string>();
@@ -69,10 +71,11 @@ export class Controls<A extends string> {
   private nudged = new Set<string>();
   private listened = false;
   private seen: 'keys' | 'touch';
-  private asked: { act: string; done: (changed: boolean) => void } | null = null;
+  private asked: { act: string; kind?: 'keys' | 'pad'; done: (changed: boolean) => void } | null = null;
   /** A key that was an answer must not press a button of the page when it comes up. */
   private muted = '';
   private layout: { get(code: string): string | undefined } | null = null;
+  private listeners = new Set<() => void>();
   private offs: (() => void)[] = [];
 
   /**
@@ -90,17 +93,17 @@ export class Controls<A extends string> {
     const keys = all('keys'), pad = all('pad');
     for (const [a, b] of given) this.acts.set(a, { keys: [...(b.keys ?? [])], pad: [...(b.pad ?? [])], run: b.run });
     for (const w of Object.keys(SIDES) as Side[]) if (!this.acts.has(w)) this.acts.set(w, { keys: SIDES[w].keys.filter((k) => !keys.has(k)), pad: SIDES[w].pad.filter((k) => !pad.has(k)) });
-    for (const [a, b] of this.acts) this.usual.set(a, { keys: [...b.keys], pad: [...b.pad] });
+    for (const [a, b] of this.acts) for (const m of [this.usual, this.given]) m.set(a, { keys: [...b.keys], pad: [...b.pad] });
     if (how.save) this.load(kept(how.save));
     this.index();
 
     this.seen = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys';
     this.listen();
     // Made after listening, so that `seen` is right by the time the gamepad says it is not in use.
-    this.pad = new Pad<any>(this.padded, how.on, (lost) => how.change?.(lost));
+    this.pad = new Pad<any>(this.padded, how.on, (lost) => this.tell(lost));
     this.offs.push(whenTyping(() => this.clear()));
     // What is printed on the keys, where the browser knows.
-    try { (navigator as any).keyboard?.getLayoutMap?.().then((m: any) => { this.layout = m; if (this.offs.length) how.change?.(false); }, () => {}); } catch { /* Then as on an American one. */ }
+    try { (navigator as any).keyboard?.getLayoutMap?.().then((m: any) => { this.layout = m; if (this.offs.length) this.tell(false); }, () => {}); } catch { /* Then as on an American one. */ }
   }
 
   private listen(): void {
@@ -118,7 +121,7 @@ export class Controls<A extends string> {
         e.preventDefault(); e.stopImmediatePropagation();
         if (e.repeat) return;
         this.muted = code;
-        this.answer(code === 'Escape' ? null : code, 'keys');
+        if (code === 'Escape' || this.asked.kind !== 'pad') this.answer(code === 'Escape' ? null : code, 'keys');
         return;
       }
       if (field(e) && !this.how.on()) return;
@@ -159,8 +162,12 @@ export class Controls<A extends string> {
     if (this.seen === d) return;
     this.seen = d;
     // While it is in use, the gamepad hears of this as well and tells.
-    if (!this.pad?.active) this.how.change?.(false);
+    if (!this.pad?.active) this.tell(false);
   }
+
+  private tell(lost: boolean): void { this.how.change?.(lost); for (const fn of [...this.listeners]) fn(); }
+  /** Called whenever the hints may be out of date, like `change`, for parts beside the game. Returns what stops it again. */
+  on(what: 'change', fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
 
   /** What the player used last, for which hints to show. */
   get device(): Device { return this.pad.active ? 'pad' : this.seen; }
@@ -169,7 +176,7 @@ export class Controls<A extends string> {
   read(): void {
     const { pad } = this, { thumbs, more } = this.how;
     pad.read();
-    if (this.asked) { const b = pad.take()[0]; if (b) this.answer(b, 'pad'); }
+    if (this.asked) { const b = pad.take()[0]; if (b) this.asked.kind !== 'keys' ? this.answer(b, 'pad') : b === pad.no && this.cancel(); }
     else for (const [b, run] of [...this.runs]) if (pad.pressed(b)) run();
 
     const buttons = thumbs?.take() ?? new Set<string>();
@@ -218,6 +225,8 @@ export class Controls<A extends string> {
     if (device === 'pad') return b?.pad[0] ? this.pad.cap(b.pad[0]) : '';
     return b?.keys[0] ? this.key(b.keys[0]) : '';
   }
+  /** All keys an action has now, as codes such as `KeyA`, the one in the hints first. The others that the game gave are gone once the player has chosen a key. */
+  keys(a: A | Side): readonly string[] { return [...(this.acts.get(a)?.keys ?? [])]; }
   /** Puts these names into a text such as "{jump} to jump". Other braces stay as they are. */
   fill(text: string): string { return text.replace(/\{(\w+)\}/g, (all, a) => (a === 'move' || this.acts.has(a) ? this.cap(a) : all)); }
   /** Writes the name into every element that asks for one with `data-act="jump"`, and those of the gamepad with `data-cap`. Call it in `change`. */
@@ -238,10 +247,11 @@ export class Controls<A extends string> {
    * The next key or button that is pressed becomes the one for this action, for a page of settings. An action
    * that had it before gets the old one of this action. Gives true when it was changed, and false after Escape,
    * `cancel` or another `ask`. Keep calling `read`, or no gamepad can answer. Mouse buttons stay as they are.
+   * With `kind` only keys or only the gamepad may answer.
    */
-  ask(a: A | Side): Promise<boolean> {
+  ask(a: A | Side, kind?: 'keys' | 'pad'): Promise<boolean> {
     this.cancel();
-    return new Promise((done) => { this.asked = { act: a, done }; });
+    return new Promise((done) => { this.asked = { act: a, kind, done }; });
   }
   cancel(): void { this.answer(null, 'keys'); }
   private answer(code: string | null, kind: 'keys' | 'pad'): void {
@@ -263,20 +273,44 @@ export class Controls<A extends string> {
     this.own.add(act);
     this.renew();
   }
+  /**
+   * Keys to begin with instead of the game's own, by action, such as those that a player has set for many games
+   * at once. What the player chose in this game goes before them, and `reset` leads back to them. An action that had
+   * such a key gets one that is free now, and one that has no key here gets none.
+   */
+  suggest(keys: Partial<Record<A | Side, string>>): void {
+    const mine = Object.fromEntries([...this.own].map((a) => [a, { ...this.acts.get(a)! }]));
+    for (const [a, b] of this.given) this.usual.set(a, { keys: [...b.keys], pad: [...b.pad] });
+    for (const [a, code] of Object.entries(keys) as [string, unknown][]) {
+      const at = this.usual.get(a)?.keys;
+      if (!at || typeof code !== 'string' || !code || at.includes(code)) continue;
+      const i = at.findIndex((c) => !MOUSE.test(c)), old = at[i];
+      // An action that this game does without stays without.
+      if (!old) continue;
+      for (const { keys: k } of this.usual.values()) { const j = k.indexOf(code); if (j >= 0) k.splice(j, 1, old); }
+      at.splice(i, 1, code);
+    }
+    this.again();
+    this.load(mine, true);
+    this.renew(false);
+  }
   /** Back to how the game had it. */
   reset(): void {
-    for (const [a, b] of this.usual) Object.assign(this.acts.get(a)!, { keys: [...b.keys], pad: [...b.pad] });
-    this.own.clear();
+    this.again();
     this.renew();
   }
-  private renew(): void {
-    if (this.how.save) keep(this.how.save, Object.fromEntries([...this.own].map((a) => { const { keys, pad } = this.acts.get(a)!; return [a, { keys, pad }]; })));
+  private again(): void {
+    for (const [a, b] of this.usual) Object.assign(this.acts.get(a)!, { keys: [...b.keys], pad: [...b.pad] });
+    this.own.clear();
+  }
+  private renew(save = true): void {
+    if (save && this.how.save) keep(this.how.save, Object.fromEntries([...this.own].map((a) => { const { keys, pad } = this.acts.get(a)!; return [a, { keys, pad }]; })));
     this.index();
     this.clear();
-    this.how.change?.(false);
+    this.tell(false);
   }
   /** What is kept may be from an older version of the game: actions may have come and gone since. */
-  private load(old: Record<string, unknown>): void {
+  private load(old: Record<string, unknown>, refill = false): void {
     for (const [a, v] of Object.entries(old)) {
       const act = this.acts.get(a), { keys, pad } = (v ?? {}) as Record<string, unknown>;
       if (!act || !Array.isArray(keys) || !Array.isArray(pad)) continue;
@@ -287,7 +321,18 @@ export class Controls<A extends string> {
     // What the player has chosen goes before what a new action would like.
     for (const kind of ['keys', 'pad'] as const) {
       const taken = new Set<string>([...this.own].flatMap((a) => this.acts.get(a)![kind]));
-      for (const [a, b] of this.acts as Map<string, { keys: string[]; pad: string[] }>) if (!this.own.has(a)) b[kind] = b[kind].filter((c) => !taken.has(c));
+      const bare: string[][] = [];
+      for (const [a, b] of this.acts as Map<string, { keys: string[]; pad: string[] }>) {
+        const real = (all: string[]) => all.some((c) => !MOUSE.test(c)), had = real(b[kind]);
+        if (this.own.has(a)) continue;
+        b[kind] = b[kind].filter((c) => !taken.has(c));
+        if (had && !real(b[kind])) bare.push(b[kind]);
+      }
+      if (!refill) continue;
+      // One that is left with nothing gets what somebody else gave up.
+      const used = new Set<string>([...this.acts.values()].flatMap((b) => b[kind] as string[]));
+      const free = [...this.usual.values()].flatMap((b) => b[kind] as string[]).filter((c) => !used.has(c) && !MOUSE.test(c));
+      for (const b of bare) { const c = free.shift(); if (c) b.unshift(c); }
     }
   }
   private index(): void {
@@ -300,11 +345,11 @@ export class Controls<A extends string> {
   /** Shakes the gamepad, or the phone if it is played by touch: 0 to 1 strong, for so many seconds. Many devices cannot, iPhones among them. */
   rumble(strength: number, seconds: number): void {
     if (this.device === 'pad') this.pad.rumble(strength, seconds);
-    else if (this.device === 'touch' && strength > 0) try { navigator.vibrate?.(seconds * 1000); } catch { /* Then it does not. */ }
+    else if (this.device === 'touch' && strength > 0 && !this.pad.still) try { navigator.vibrate?.(seconds * 1000); } catch { /* Then it does not. */ }
   }
 
   /** Stops listening, for a game that ends while its page stays open. */
-  close(): void { this.cancel(); for (const off of this.offs) off(); this.offs = []; this.clear(); this.pad.close(); }
+  close(): void { this.cancel(); for (const off of this.offs) off(); this.offs = []; this.listeners.clear(); this.clear(); this.pad.close(); }
 
   private holds(a: string): boolean {
     if (this.touched.has(a) || this.pad.down(a)) return true;

@@ -36,6 +36,8 @@ export class Pad<A extends string = never> {
   kind: PadKind = 'xbox';
   /** Whether the gamepad is what the player used last, and not the keyboard, the mouse or a finger. */
   active = false;
+  /** The player wants nothing to shake. */
+  still = false;
   private index = -1;
   private values = new Map<PadButton, number>();
   /** Everything that is down, and what went down since the last `read`. */
@@ -130,6 +132,7 @@ export class Pad<A extends string = never> {
   take(): PadButton[] { const all = [...this.fresh]; this.fresh.clear(); for (const b of all) this.eaten.add(b); return all; }
   /** Shakes the gamepad, 0 to 1 strong, for so many seconds. Not every gamepad and browser can. */
   rumble(strength: number, seconds: number): void {
+    if (this.still) return;
     const pad = this.all().find((p) => p.index === this.index), k = Math.max(0, Math.min(1, strength));
     try { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: seconds * 1000, strongMagnitude: k, weakMagnitude: k })?.catch(() => {}); } catch { /* Then it does not. */ }
   }

@@ -1,0 +1,46 @@
+<canvas></canvas>
+<p id="hud"><kbd data-act="jump"></kbd> <span data-t="jump"></span> <button id="hold" data-t="settings"></button></p>
+<div id="title" class="panel">
+  <button id="start" data-t="play" data-first></button>
+  <button class="gear" data-t="settings"></button>
+</div>
+<div id="paused" class="panel" hidden>
+  <h1 data-t="paused"></h1>
+  <button id="on" data-t="on" data-first></button>
+  <button class="gear" data-t="settings"></button>
+</div>
+<div id="done" class="panel" hidden></div>
+<div id="settings" class="panel" hidden>
+  <div class="rows">
+    <b data-t="sound"></b>
+    <p><button data-set="sound" data-by="-1" aria-label="−">−</button> <span class="bar" data-set="sound"></span> <button data-set="sound" data-by="1" aria-label="+">+</button></p>
+    <b data-t="muted"></b>
+    <p><button class="switch" data-set="muted" aria-label="Mute"></button></p>
+    <b data-t="lang" data-if="lang"></b>
+    <p data-if="lang"><button data-set="lang" data-to="en">English</button> <button data-set="lang" data-to="zh">中文</button></p>
+    <b data-t="rumble" data-if="rumble"></b>
+    <p data-if="rumble"><button class="switch" data-set="rumble" aria-label="Rumble"></button></p>
+    <b data-t="jump" data-if="keys"></b>
+    <p data-if="keys"><button data-ask="jump"></button> <button data-ask="jump" data-on="pad" data-if="pad"></button></p>
+  </div>
+  <p><button data-do="reset" data-t="reset"></button> <button data-do="close" data-t="close"></button></p>
+</div>
+<style>
+  body { font: 600 16px system-ui; color: #fff; }
+  #hud { position: fixed; right: 12px; top: 12px; margin: 0; }
+  .panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #131a33e6; }
+  #settings { background: #131a33; }
+  [hidden] { display: none !important; }
+  h1, p { margin: 0; }
+  .rows { display: grid; grid-template-columns: auto auto; gap: 6px 18px; align-items: center; }
+  .rows b { text-align: right; }
+  button { min-width: 44px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; font: inherit; background: #fff; color: #131a33; }
+  button[aria-pressed=true], button[data-waiting] { background: #ffd23d; }
+  button:focus-visible, [data-device=pad] button:focus { outline: 4px solid #7ce0b8; outline-offset: 2px; }
+  .switch:before { content: '○'; } .switch[aria-pressed=true]:before { content: '●'; }
+  /* The part up to --at is filled. */
+  .bar { display: inline-grid; place-items: center; width: 90px; height: 40px; border-radius: 10px; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, #e09a00 calc(var(--at) * 100%), #ffffff30 0); }
+  kbd { font: inherit; padding: 1px 8px; border-radius: 6px; background: #fff; color: #131a33; }
+  kbd:empty { display: none; }
+  body:not([data-screen=play]) #hud { display: none; }
+</style>
