@@ -261,7 +261,7 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 - 输入框放在 `form` 里时，整个 `form` 一起显示和隐藏。点里面别的按钮，手机键盘不会收起。
 - 手机键盘会挡住屏幕下半部分，输入框放在上面。字不要小于 16 像素，否则 iPhone 会放大网页。
 - 和 `Input` 一起用时，要在它的 `attach` 之前建。
-- 在 Chrome、Safari 和手机模拟器里测过，真手机的键盘还没有试过。
+- 在 Chrome、Safari 和手机模拟器里测过，也在一部真 iPhone 上打过英文。真 iPhone 的中文、日文输入法和真的安卓手机还没有试过。
 
 ## Menu
 

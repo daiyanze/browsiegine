@@ -6,7 +6,7 @@
 
 ## 目录
 
-- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机，`src/mods/` 是 Mod，各自单独引入。
+- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，各自单独引入。
 - `docs/zh`、`docs/en`、`docs/demos`：文档和例子。`examples/`：小样例。
 - `test/`：检查。`test/phone/` 是在 Safari 和手机里打开的自检网页。
 - `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包。`releases/`：每版的更新说明。
@@ -43,6 +43,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **给 `Room` 加的新属性，`Match` 都要当作可能没有。** 有的游戏自己写房间交给 `Match`。断线重连加了 `linked`，没有它的房间被当成断线，整局停住。判断写成 `=== false`，不要写 `!room.linked`。（`test/match.mjs` 里的假房间故意只有最早的属性，不要往里补。）
 - **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 的 `version` 也加一。不改的话，新旧版本会连在一起再出错。
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
+- **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
 - **列表里的位置有含义时不要删元素。** 平台碎了标 `gone`，因为人靠列表位置记住脚下是谁。
 
 ### 声音
@@ -111,7 +112,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真手机的倾斜（挥拍在一台真 iPhone 上试过）、麦克风和摄像头，真手柄，两台真手机同一个 Wi-Fi 联机和语音，Safari 里的断线重连和换房主，Firefox。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机和语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），Safari 里的断线重连和换房主，Firefox。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

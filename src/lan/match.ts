@@ -1,8 +1,9 @@
 import { ahead, blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
 import type { Seat } from './room';
 
-/** What a match needs of its room: a `Room`, or the `FrameRoom` of a game with mods. */
+/** What a match needs of its room: a `Room`, the `FrameRoom` of a game with mods, or a `ServerRoom`. */
 export interface MatchRoom {
+  /** The own seat, or -1 for a server, which has none. */
   readonly me: number;
   readonly lead: number;
   readonly host: boolean;
@@ -220,7 +221,8 @@ export class Match<S, I> {
 
   // ---- host ----
   private lead(): void {
-    const inputs: Record<number, I> = { [this.room.me]: this.rules.read() };
+    // A server has no player of its own.
+    const inputs: Record<number, I> = this.room.me < 0 ? {} : { [this.room.me]: this.rules.read() };
     for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id && !s.gone)) this.lines.delete(id);
     for (const [id, l] of this.lines) {
       // Too many waiting: those that say the same as the next one are not missed.
