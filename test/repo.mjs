@@ -24,7 +24,7 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
     webkit: 'is what brings the others there',
     solid: 'needs WebGPU',
     senses: 'needs made up devices',
-    lan: 'no connection comes about', back: 'no connection comes about', handover: 'no connection comes about', together: 'no connection comes about', remote: 'no connection comes about',
+    lan: 'no connection comes about', 'lan-page': 'no connection comes about', back: 'no connection comes about', handover: 'no connection comes about', together: 'no connection comes about', remote: 'no connection comes about',
   };
   const there = /for t in ([\w ]+); do/.exec(read('.github/workflows/browsers.yml'))?.[1].split(' ') ?? [];
   const asks = tests.filter((t) => t !== 'repo' && read(`test/${t}.mjs`).includes('playwright'));

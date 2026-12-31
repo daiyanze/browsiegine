@@ -47,7 +47,7 @@ jobs:
         run: |
           export PLAYWRIGHT_AT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
           bad=
-          for t in hop sea heard assets docs dark pad controls shell fit settings typing mods; do
+          for t in hop sea heard assets docs speed dark pad controls shell fit settings typing mods; do
             echo "::group::$t"
             # A Mac has no timeout. One that hangs must not take the others with it.
             perl -e 'alarm 180; exec @ARGV' bun "test/$t.mjs" || bad="$bad $t"
@@ -65,7 +65,7 @@ jobs:
   iphone:
     name: Safari on an iPhone (simulator)
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -81,14 +81,17 @@ jobs:
           xcrun simctl bootstatus "$id" -b | tail -1
       - name: The page in Safari
         # A simulator that does not get going says nothing about the engine, so that is tried once more.
-        run: bun test/phone/run.mjs iphone || { [ $? = 2 ] && bun test/phone/run.mjs iphone; }
+        run: bun test/phone/run.mjs iphone || { [ $? = 2 ] && bun test/phone/run.mjs iphone again; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone, path: test/out/phone, retention-days: 7, if-no-files-found: ignore }
   android:
     name: Chrome on Android (emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
+    env:
+      # `run.mjs` starts it again with the same when it is broken.
+      EMULATOR: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -107,8 +110,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bun test/phone/run.mjs android || { [ $? = 2 ] && bun test/phone/run.mjs android; }
+          emulator-options: ${{ env.EMULATOR }}
+          script: bun test/phone/run.mjs android || { [ $? = 2 ] && bun test/phone/run.mjs android again; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android, path: test/out/phone, retention-days: 7, if-no-files-found: ignore }

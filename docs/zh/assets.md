@@ -30,7 +30,7 @@ const sound = new Clips({ jump: files.sound('jump'), step: files.sound('step') }
 
 ## 失败和重试
 
-每个文件失败后会自动再试两次。还是不行，`load` 就抛出 `AssetsError`，里面写着缺哪些。再调用一次 `load` 只下载缺的，已经到的不会重来。
+每个文件失败后会自动再试两次。还是不行，`load` 就抛出 `AssetsError`，里面写着缺哪些。再调用一次 `load` 只下载缺的，已经到的不会重来。在 Safari 里，别的服务器上一直没回应的图片会占着连接，所以图片最好放在自己的网站上。
 
 <!-- given: declare const files: import('syndroo').Assets, retry: HTMLButtonElement, begin: () => void; -->
 ```ts
