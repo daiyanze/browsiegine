@@ -67,6 +67,16 @@ const deaf = (ms: number) => {
   const ok = c && until(() => c.currentTime > at + 0.05, ms).then((ok) => { if (ok) void c.suspend().catch(() => {}); return ok; });
   return async () => !!c && !(await ok) && `the sound card stands still (${c.state} at ${c.currentTime})`;
 };
+/**
+ * How long this device takes for an answer that the server gives at once, asked every second until it is read. It goes
+ * to another name of the server, which has connections of its own, so an engine that uses all of them up is not excused.
+ */
+const answers = (most: number) => {
+  let worst = 0, on = true;
+  const ask = async () => { const at = performance.now(); try { await fetch(`http://127.0.0.1:${location.port}/next`, { mode: 'no-cors', cache: 'no-store' }); } catch { return; } worst = Math.max(worst, performance.now() - at); };
+  void (async () => { while (on) { await ask(); await wait(1000); } })();
+  return { end() { on = false; }, late: () => worst > most && `an answer that was given at once took ${(worst / 1000).toFixed(1)} s` };
+};
 addEventListener('error', (e) => note('no errors', false, `${e.message} ${e.filename}:${e.lineno}`));
 addEventListener('unhandledrejection', (e) => note('no errors', false, String(e.reason)));
 
@@ -204,11 +214,13 @@ async function all(): Promise<void> {
     return [a.picture('hopper').every((p) => p.naturalWidth > 1) && a.sound('land').length === 2 && a.sound('jump')[0].duration > 0.1 && told.length === 5 && told[4] === 1, [told.length, a.sound('jump')[0]?.duration]];
   });
   // More than the six that a browser asks one server for at once. The patience is for a machine so busy that an answer takes seconds.
+  const net = auto ? answers(4000) : null;
   if (auto) await attempt('pictures that get no answer are asked for again', async () => {
     const a = new Assets({ pictures: { all: Array.from({ length: 8 }, (_, i) => `hang.png?${i}`) } }, () => {}, 8);
     await a.load();
     return [a.picture('all').every((p) => p.naturalWidth > 0)];
-  });
+  }, () => net!.late());
+  net?.end();
   await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
     const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
     t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);
@@ -313,12 +325,18 @@ async function all(): Promise<void> {
   music.stop();
 
   // ---- moving the device ----
-  const motion = new Motion();
+  const motion = new Motion(), touched = came('touchstart');
+  // A question of the system that nobody could answer is no mistake of the engine.
+  let open = 0;
+  for (const E of [window.DeviceMotionEvent, window.DeviceOrientationEvent] as unknown as { requestPermission?: () => Promise<string> }[]) {
+    const real = E?.requestPermission;
+    if (auto && real) E.requestPermission = () => { open++; return real.call(E).finally(() => { open--; }); };
+  }
   say('Hold the phone as you play, then press the button and allow it.', '像玩游戏那样拿好手机，点按钮，再允许使用传感器。');
   await attempt('the sensors answer', async () => {
     try { await (await press('Sensors', '打开传感器', () => ({ p: motion.open() }))).p; } catch (e) { return [why(e) === 'denied' || (why(e) === 'none' && !auto && /iPhone|Android/.test(navigator.userAgent)) ? false : null, why(e)]; }
     return [motion.live];
-  });
+  }, () => (open > 0 && 'the question of the system got no answer') || touched());
   if (!auto && motion.live) {
     for (const [en, cn, name, ok] of [
       ['Lower the right edge of the phone.', '把手机右边往下压。', 'right edge down is right', () => motion.tilt.x > 0.6 && Math.abs(motion.tilt.y) < 0.7],
