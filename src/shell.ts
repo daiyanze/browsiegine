@@ -1,5 +1,6 @@
 import { Controls } from './controls';
 import type { Bound, Device } from './controls';
+import { Fit, base } from './fit';
 import { Menu, WAYS } from './menu';
 import { FIELD, typed } from './typing';
 
@@ -14,6 +15,9 @@ export type Screen = 'title' | 'play' | 'paused' | 'done';
  *
  * It makes the `Controls` and a `Menu` and reads both: call `read` once for every picture, before the steps, and
  * `controls.flush` after each step. Where there is an `Input`, make this before its `attach`, and a `Typing` before this.
+ *
+ * A panel with `data-fit` is made to fit into the window, see `Fit`. Escape and the back button of a gamepad then
+ * close the part that is open before they do anything else.
  *
  * For the styles, the body says which screen is open in `data-screen` and what the player uses in `data-device`.
  */
@@ -36,6 +40,7 @@ export class Shell<S extends string, A extends string = never> {
   private held = new Set<string>();
   private stale = new Set<string>();
   private offs: (() => void)[] = [];
+  private fits = new Map<HTMLElement, Fit>();
 
   /**
    * `screens` are the panels: `title`, `paused` and `done`, and others with names of your own. `acts` are the
@@ -62,6 +67,8 @@ export class Shell<S extends string, A extends string = never> {
     this.listen();
     document.body.dataset.device = this.device;
     this.controls.caps();
+    base();
+    for (const el of new Set([...document.querySelectorAll<HTMLElement>('[data-fit]'), ...Object.values<HTMLElement>(screens).filter((e) => 'fit' in e.dataset)])) this.fits.set(el, new Fit(el));
   }
 
   private listen(): void {
@@ -77,7 +84,7 @@ export class Shell<S extends string, A extends string = never> {
       this.stale.delete(code);
       this.held.add(code);
       if (typed(e) || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (code === 'Escape') { if (!e.repeat) { if (this.round && !this.how.front?.()) this.pause(); else if (this.at !== 'done' || this.how.front?.()) this.back(); } return; }
+      if (code === 'Escape') { if (!e.repeat && !this.shut()) { if (this.round && !this.how.front?.()) this.pause(); else if (this.at !== 'done' || this.how.front?.()) this.back(); } return; }
       const way = WAYS[code];
       if (way && this.panel && !writes(e.composedPath()[0] as Element) && this.menu.move(way)) e.preventDefault();
     }, false);
@@ -93,7 +100,10 @@ export class Shell<S extends string, A extends string = never> {
   private get panel(): HTMLElement | null { return this.how.front?.() ?? (this.at === 'play' ? null : this.screens[this.at as S]); }
   /** The player is away. */
   private leave(): void { if (this.how.alone?.() !== false) this.pause(); }
+  /** Closes the part of a panel that lies open, if there is one. */
+  private shut(): boolean { const { panel } = this; return !!panel && !!this.fits.get(panel)?.close(); }
   private back(): void {
+    if (this.shut()) return;
     if (!this.how.front?.()) {
       if (this.at === 'paused') return this.resume();
       if (this.at === 'done') return this.show('title');
@@ -113,6 +123,7 @@ export class Shell<S extends string, A extends string = never> {
   /** Opens a screen and closes the one before. What the player held is let go. */
   show(next: S | Screen): void {
     const was = this.at;
+    this.shut();
     this.at = next;
     this.lay();
     this.controls.cancel();
@@ -135,7 +146,7 @@ export class Shell<S extends string, A extends string = never> {
   /** Looks at everything the player does. Call once for every picture, before the steps, with the seconds since the last one. */
   read(dt: number): void { this.controls.read(); this.menu.read(dt); }
   /** Stops listening, for a game that ends while its page stays open. */
-  close(): void { for (const off of this.offs) off(); this.offs = []; this.controls.close(); delete document.body.dataset.screen; delete document.body.dataset.device; }
+  close(): void { for (const off of this.offs) off(); this.offs = []; for (const f of this.fits.values()) f.stop(); this.controls.close(); delete document.body.dataset.screen; delete document.body.dataset.device; }
 }
 
 /** Whether the arrow keys already do something there. */

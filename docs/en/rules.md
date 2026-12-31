@@ -24,6 +24,7 @@ loop.start();
 | `between` | Where the picture is between the last two steps, 0 to 1 |
 | `rest` | After a pause, so that the pause does not count |
 | `reset` | For a new round, so that nothing is left over from the last one |
+| `due(moves)` | Whether this frame needs a picture, see [Saving power](#saving-power) |
 
 A game that needs no fixed steps can use `dt` alone and never call `steps`.
 
@@ -34,6 +35,22 @@ There are only 8 steps a second below. The pink ball is drawn where the last ste
 ::demo between Without drawing in between above, and with it below
 
 To do this, remember the old position at the beginning of each step and draw at `old + (new - old) * loop.between`. The price is that the picture is up to one step behind the rules, about 17 milliseconds at 60 steps.
+
+## Saving power
+
+The picture behind a pause does not move, but drawing it anew for every frame takes as much power as playing. Ask `due` whether this frame needs one:
+
+<!-- given: import { Loop } from 'syndroo'; declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; declare const playing: boolean; -->
+```ts
+const loop = new Loop((dt) => {
+  if (playing) loop.steps(dt, () => { sim.step(read()); });
+  if (loop.due(playing)) draw(loop.between, dt);
+});
+```
+
+You tell it whether anything moves now. After that it still says yes for half a second, and again for half a second when the window changes or the player presses something, so another size of the window leaves no empty canvas. A demo behind the title moves, and so does a round with friends that goes on.
+
+Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again.
 
 ## One convention
 

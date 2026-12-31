@@ -41,6 +41,7 @@ export class Music<N extends string> {
   private held = false;
   private quiet = false;
   private loud: number;
+  private share = 1;
 
   /** `volume` is 0 to 1. */
   constructor(private tracks: Record<N, Track>, volume = 0.6) { this.loud = volume; }
@@ -49,9 +50,12 @@ export class Music<N extends string> {
   get now(): N | null { return this.want; }
   get volume(): number { return this.loud; }
   /** May be set for every picture: it glides there. */
-  set volume(v: number) { if (v !== this.loud) { this.loud = v; this.level(); } }
+  set volume(v: number) { if (v !== this.loud) { this.loud = v; this.turn(); } }
+  /** How loud the player wants it, 0 to 1, on top of `volume`. `Settings` sets it. */
+  get level(): number { return this.share; }
+  set level(v: number) { if (v !== this.share) { this.share = v; this.turn(); } }
   get muted(): boolean { return this.quiet; }
-  set muted(on: boolean) { if (on !== this.quiet) { this.quiet = on; this.level(); } }
+  set muted(on: boolean) { if (on !== this.quiet) { this.quiet = on; this.turn(); } }
 
   /** Browsers only let sound begin from a press: call it in there. What was asked for before begins then. */
   wake(): void {
@@ -101,18 +105,18 @@ export class Music<N extends string> {
   }
 
   private seen = (): void => this.run();
-  private level(): void {
+  private turn(): void {
     if (!this.c) return;
     const g = this.out.gain, t = this.c.currentTime;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(this.quiet || this.held ? 0 : this.loud, t, this.held ? 0.015 : 0.05);
+    g.setTargetAtTime(this.quiet || this.held ? 0 : this.loud * this.share, t, this.held ? 0.015 : 0.05);
   }
   /** Lets the clock of the sound card go or rest, which holds everything on it. */
   private run(): void {
     const c = this.c;
     if (!c) return;
     clearTimeout(this.rest);
-    this.level();
+    this.turn();
     if (document.hidden || this.held) {
       clearInterval(this.timer);
       this.timer = undefined;
