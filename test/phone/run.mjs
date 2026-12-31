@@ -45,6 +45,11 @@ async function fingers(page) {
   const press = async (name) => { const at = await middle(name); await send('touchStart', at); await wait(60); await send('touchEnd'); };
   return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); } };
 }
+/** An emulator that is busy may not do what it is told the first time. */
+async function sure(act, done) {
+  for (let i = 0; i < 40; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
+  throw new Error(`the device does not obey: ${act}`);
+}
 const hands = {
   async chrome() {
     const { chromium } = await playwright(), browser = await chromium.launch();
@@ -73,8 +78,13 @@ const hands = {
     await page.goto(url);
     return {
       ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
-      turn: async (on) => { adb('settings', 'put', 'system', 'user_rotation', on ? '1' : '0'); },
-      async leave() { adb('input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', CHROME); },
+      turn: (on) => sure(() => adb('wm', 'user-rotation', 'lock', on ? '1' : '0'), () => /mCurrentRotation=ROTATION_(\d+)/.exec(adb('dumpsys', 'window', 'displays'))?.[1] === (on ? '90' : '0')),
+      async leave() {
+        const front = () => /ResumedActivity.*com\.android\.chrome/.test(adb('dumpsys', 'activity', 'activities'));
+        await sure(() => adb('input', 'keyevent', 'KEYCODE_HOME'), () => !front());
+        await wait(3000);
+        await sure(() => adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', CHROME), front);
+      },
       shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => browser.close(),
     };
   },
@@ -138,4 +148,4 @@ server.close();
 if (why) console.log(`BROKE  ${why}`);
 console.log(`${how}: ${passes} passed, ${failures} failed`);
 // 2 tells a machine that did not work from an engine that does not.
-process.exit(failures ? 1 : why ? 2 : 0);
+process.exit(why ? 2 : failures ? 1 : 0);
