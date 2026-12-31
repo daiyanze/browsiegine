@@ -42,7 +42,7 @@ try {
   check('the skill for AI assistants is one they accept, and it lists every page', name === 'syndroo' && about.length <= 1024 && !about.includes(': ') && text.split('\n').length < 500 && text.includes(`version: "${root.version}"`)
     && !/^::|\{\{/m.test(text) && links.length === guides - 1 && links.every((f) => existsSync(join(skill, f))), `${links.length} links, ${guides} files`);
   const known = readdirSync(join(skill, 'references')).filter((f) => f.startsWith('api')).map((f) => readFileSync(join(skill, 'references', f), 'utf8')).join('\n');
-  const missing = ['index', 'solid/index', 'solid/webgpu', 'lan/index'].flatMap((f) => [...readFileSync(`src/${f}.ts`, 'utf8').matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()))).filter((n) => !known.includes(`\n## ${n}\n`));
+  const missing = Object.values(root.exports).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()))).filter((n) => !known.includes(`\n## ${n}\n`));
   check('it knows everything the engine exports', !missing.length, missing.join(' '));
 
   const all = Object.keys(root.exports).map((k) => root.name + k.slice(1));
