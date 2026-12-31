@@ -32,7 +32,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) if (!zh) e
 
 // `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one.
 const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
-const about = { game: 'duo', version: 3, seats: 4, handover: true, meet: where === 'tabs' ? meetTabs() : meet(where) };
+const about = { game: 'duo', version: 4, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : meet(where) };
 
 const show = (name: 'start' | 'lobby' | 'play') => {
   document.body.dataset.at = name;
@@ -55,9 +55,14 @@ const nameOf = (id: number) => (id === room?.me ? T('你', 'You') : T(`玩家 ${
 function enter(r: Room): void {
   room = r;
   say('');
+  let gone = new Set<number>();
   const seats = () => {
-    $('seats').replaceChildren(...r.seats.map((s) => { const li = document.createElement('li'); li.style.setProperty('--c', color(s.id)); li.textContent = nameOf(s.id) + (s.id === r.lead ? T('（房主）', ' (host)') : '') + (s.away ? T('，暂时离开', ', away') : ''); return li; }));
-    $<HTMLButtonElement>('begin').disabled = r.seats.length < 2;
+    $('seats').replaceChildren(...r.seats.map((s) => { const li = document.createElement('li'); li.style.setProperty('--c', color(s.id)); li.textContent = nameOf(s.id) + (s.id === r.lead ? T('（房主）', ' (host)') : '') + (s.gone ? T('，正在重连', ', reconnecting') : s.away ? T('，暂时离开', ', away') : ''); return li; }));
+    $<HTMLButtonElement>('begin').disabled = r.seats.filter((s) => !s.gone).length < 2;
+    const now = new Set(r.seats.filter((s) => s.gone).map((s) => s.id));
+    for (const id of now) if (!gone.has(id)) say(T(`${nameOf(id)}掉线了，座位保留一分钟。`, `${nameOf(id)} dropped out. The seat is kept for a minute.`));
+    for (const id of gone) if (!now.has(id)) say(r.seats.some((s) => s.id === id) ? T(`${nameOf(id)}回来了。`, `${nameOf(id)} is back.`) : T(`${nameOf(id)}没有回来。`, `${nameOf(id)} did not come back.`));
+    gone = now;
   };
   r.on('seats', seats);
   seats();
@@ -68,6 +73,8 @@ function enter(r: Room): void {
     // The old one may have gone while it began a round, and not everybody has heard of it.
     if (r.host && match) r.say({ begin: round });
   });
+  // The others may have begun another round meanwhile.
+  r.on('link', (up) => { say(up ? T('重新连上了。', 'Connected again.') : T('连接断了，正在重连……', 'The connection broke. Trying to come back…')); if (up && r.round !== null && !(match && r.round === round)) begin(r.round); });
   r.on('ended', (how) => { quit(); say(how === 'left' ? T('房主离开了，这一局结束。', 'The host left. The round is over.') : T('和房主的连接断了。', 'The connection to the host broke.')); });
   r.on('missed', (why) => say(why === 'blocked' ? WHY.blocked : T('有人想进来，但没连上。', 'Somebody tried to come in but could not connect.')));
   r.on('door', (open) => { hosts(r); say(open ? '' : T('配对服务断开了，正在重连。已经进来的人不受影响。', 'Lost the meeting service, trying again. Whoever is in stays in.')); });
@@ -76,6 +83,8 @@ function enter(r: Room): void {
   talk(r);
   hosts(r);
   show('lobby');
+  // Back after the page was loaded anew.
+  if (r.round !== null) begin(r.round);
 }
 /** What only the host sees in the lobby. */
 function hosts(r: Room): void {
@@ -278,7 +287,7 @@ const loop = new Loop((dt) => {
     for (const p of s.players) {
       g.fillStyle = color(p.id); g.beginPath(); g.arc(p.x, p.y, 22, 0, 7); g.fill();
       if (p.id === room?.me) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); }
-      if (!room?.seats.some((x) => x.id === p.id)) { g.fillStyle = '#2a3348cc'; g.fill(); }
+      if (!room?.seats.some((x) => x.id === p.id && !x.gone)) { g.fillStyle = '#2a3348cc'; g.fill(); }
     }
     bits.draw(g, dt);
     $('score').replaceChildren(...s.players.map((p) => { const b = document.createElement('b'); b.style.setProperty('--c', color(p.id)); b.textContent = `${nameOf(p.id)} ${p.score}/${GOAL}`; return b; }));
@@ -287,12 +296,15 @@ const loop = new Loop((dt) => {
   $('over').hidden = !over;
   if (over) { $('won').textContent = s.won === room?.me ? T('你赢了！', 'You won!') : T(`${nameOf(s.won)} 赢了`, `${nameOf(s.won)} won`); $('again').hidden = !room?.host; }
   const host = room?.seats.find((s) => s.id === room!.lead);
-  $('hold').hidden = over || !match?.waiting;
-  $('hold').textContent = host?.away ? T('房主切到别的地方了，过几秒会换别人当房主。', 'The host is looking at something else. In a few seconds somebody else takes over.') : T('等房主的消息……', 'Waiting for the host…');
+  $('hold').hidden = over || (!match?.waiting && room?.linked !== false);
+  $('hold').textContent = room?.linked === false ? T('连接断了，正在重连……', 'The connection broke. Trying to come back…') : host?.away ? T('房主切到别的地方了，过几秒会换别人当房主。', 'The host is looking at something else. In a few seconds somebody else takes over.') : T('等房主的消息……', 'Waiting for the host…');
 });
 
 const given = location.hash.slice(1);
 show('start');
+const before = Room.before(about);
+// Loaded anew in the middle of it. A link to another room counts more.
+if (before && (!given || given === before)) void busy(() => Room.back(about));
 if (given) { $<HTMLInputElement>('typed').value = given; $('typed').focus(); }
 // For the test, which plays by what is on the screen.
 Object.assign(window, { duo: () => ({ me: room?.me, room, state: match?.state(), voice: () => voice, chat: () => chat }) });

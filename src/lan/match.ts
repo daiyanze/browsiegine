@@ -122,7 +122,7 @@ export class Match<S, I> {
     this.every = rules.every ?? 1;
     this.round = round;
     this.leading = room.host;
-    room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null);
+    room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null, { round, fresh: (id) => this.lines.delete(id) });
     if (room.host && !rules.late) void room.lock();
   }
 
@@ -162,7 +162,7 @@ export class Match<S, I> {
   /** Guests: nothing has come from the host for a second. It may be looking at something else. */
   get waiting(): boolean { return !this.leading && performance.now() - this.at > 1000; }
 
-  step(): void { if (this.room.closed) return; if (this.leading) this.lead(); else this.follow(); }
+  step(): void { if (this.room.closed || (this.leading && !this.room.linked)) return; if (this.leading) this.lead(); else this.follow(); }
 
   /** Only the host: goes to `told` on every device. */
   tell(what: unknown): void {
@@ -202,7 +202,7 @@ export class Match<S, I> {
   // ---- host ----
   private lead(): void {
     const inputs: Record<number, I> = { [this.room.me]: this.rules.read() };
-    for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id)) this.lines.delete(id);
+    for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id && !s.gone)) this.lines.delete(id);
     for (const [id, l] of this.lines) {
       // Too many waiting: those that say the same as the next one are not missed.
       while (l.queue.length > QUEUE && (l.queue.length > 12 || this.idle(l))) l.queue.shift();
@@ -223,7 +223,7 @@ export class Match<S, I> {
     return !!b && (same(a[1], b[1]) || (!!this.rules.hold && same(a[1], this.rules.hold(a[1]))));
   }
   private publish(): void {
-    const guests = this.room.seats.filter((s) => s.id !== this.room.me);
+    const guests = this.room.seats.filter((s) => s.id !== this.room.me && !s.gone);
     if (!guests.length) return;
     const now = copy(this.rules.save());
     this.states.set(this.now, now);

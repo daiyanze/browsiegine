@@ -80,7 +80,8 @@ export class Chat {
   constructor(private room: Room, { channel = 'all', quick = {} }: { channel?: string; quick?: Record<string, string> } = {}) {
     this.at = tidy(channel);
     this.quicks = new Map(Object.entries(quick));
-    this.unhost = room.on('host', () => this.tell('back'));
+    const off = [room.on('host', () => this.tell('back')), room.on('link', (up) => { if (up) this.back(); })];
+    this.unhost = () => { for (const f of off) f(); };
     room.answer('chat', { heard: (from, word) => this.hear(from, word), over: () => this.close() });
     if (room.closed) this.close(); else this.tell('hi');
   }
@@ -127,8 +128,13 @@ export class Chat {
   }
 
   private changed(): void { for (const fn of [...this.listeners.change]) fn(); }
-  private tell(t: 'hi' | 'at' | 'back', to?: number): void { this.room.call('chat', { t, me: this.id, channel: this.at } satisfies Word, to); }
+  private tell(t: 'hi' | 'at' | 'back', to?: number): void { this.room.call('chat', { t, me: this.room.self, channel: this.at } satisfies Word, to); }
 
+  /** Back in the room: asks for what the others said meanwhile, and says again what did not get to them. */
+  private back(): void {
+    this.tell('back');
+    for (const r of this.recent) if (performance.now() - r.at < AGAIN) for (const id of r.to) this.room.call('chat', r.word, id);
+  }
   private send(text: string, quick: string, near: boolean): Said {
     if (this.over) return 'over';
     if (!text) return 'empty';

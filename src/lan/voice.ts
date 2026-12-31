@@ -87,10 +87,19 @@ export class Voice {
     this.timer = setInterval(() => this.listen(), 100) as unknown as number;
     for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true);
     this.wake();
-    const seats = room.on('seats', (seats) => { for (const id of [...this.others.keys()]) if (!seats.some((s) => s.id === id)) this.forget(id); });
+    const seats = room.on('seats', (seats) => { 
+      for (const [id, o] of [...this.others]) {
+        const seat = seats.find((s) => s.id === id);
+        if (!seat) this.forget(id);
+        // It may come back, and then it says where it is. How loud it is here stays as it was.
+        else if (seat.gone && o.is.channel) { o.is.channel = ''; o.is.mic = false; this.link(o); this.changed(); }
+      }
+    });
     // What was said on the way to a host that was gone did not arrive.
     const host = room.on('host', () => this.tell('at'));
-    this.unseat = () => { seats(); host(); };
+    // The others have hung up meanwhile.
+    const link = room.on('link', (up) => { if (!up) return; for (const o of this.others.values()) { this.hang(o); o.tries = 0; } this.tell('hi'); this.changed(); });
+    this.unseat = () => { seats(); host(); link(); };
     room.answer('call', { heard: (from, word) => this.hear(from, word), over: () => this.close() });
     if (room.closed) this.close(); else this.tell('hi');
   }
