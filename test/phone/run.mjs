@@ -111,7 +111,7 @@ const hands = {
     const x = spawn('sh', ['-c', `exec xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${kept} CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
     let over = false;
     x.on('exit', () => { over = true; });
-    return { alone: true, over: () => over, shot: async (name) => { execFileSync('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { stdio: 'ignore' }); }, async close() {
+    return { alone: true, over: () => over, shot: async (name) => { execFileSync('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { stdio: 'ignore', timeout: 20000 }); }, async close() {
       // The test hears that it is over, or what it kept would be lost.
       now = `${++n} done`;
       for (let i = 0; i < 60 && !over; i++) await wait(1000);
@@ -127,10 +127,12 @@ let hand;
 try {
   hand = await hands[how]();
   told = Date.now();
+  const begun = Date.now();
   // The simulator has to build and begin first.
   while (!ended && !why) {
     await wait(50);
     if (Date.now() - told > (hand.alone && !n ? 360000 : 120000)) why = 'the page says nothing any more';
+    if (Date.now() - begun > 660000) why = 'it takes too long';
     if (hand.alone) {
       // Before and after what Xcode does about it.
       const next = asked.shift();
