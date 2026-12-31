@@ -123,6 +123,8 @@ async function all(): Promise<void> {
 
   // ---- nobody is needed ----
   await attempt('the clock runs in even steps', async () => {
+    // One that has only just been switched on may draw nothing for seconds.
+    await until(() => seen.pictures > 20, 30000);
     await frame(); const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
     // A simulator without a graphics card may fall behind, but it is never too fast.
     return [rate > (auto ? 5 : 50) && rate < 70, `${rate.toFixed(1)} a second, ${seen.pictures} pictures`];
