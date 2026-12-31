@@ -46,6 +46,7 @@ export class Guide {
   private list = document.createElement('div');
   private again = document.createElement('button');
   private end = document.createElement('button');
+  private done = label('');
   private controls: Controls<any> | null = null;
   private shell: AnyShell | null = null;
   private waiting = '';
@@ -73,6 +74,7 @@ export class Guide {
     again.onclick = () => { this.controls?.cancel(); this.controls?.reset(); this.how.change?.(); };
     end.onclick = () => this.close();
     list.onclick = (e) => { const act = (e.target as Element).closest<HTMLElement>('[data-ask]')?.dataset.ask; if (act) void this.ask(act); };
+    end.append(this.done);
     foot.append(again, end);
     root.append(head, hint, list, foot);
   }
@@ -144,7 +146,7 @@ export class Guide {
     root.setAttribute('aria-label', t.title);
     write(this.head, t.title);
     write(this.again, t.reset);
-    write(this.end, t.close);
+    write(this.done, t.close);
     const had = list.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ask : undefined;
     const lines = this.how.rows(device).map((r) => this.line(r, device));
     if (opens) lines.push(this.row([device === 'pad' && controls.cap('pause', 'pad'), opens].filter((s) => !!s).map((s) => cap(s as string)), t.open));
@@ -178,7 +180,7 @@ export class Guide {
     const b = document.createElement('button'), name = this.names(act, device) || '–', waits = this.waiting === act;
     b.type = 'button';
     b.dataset.ask = act;
-    b.textContent = waits ? '…' : name;
+    b.append(label(waits ? '…' : name));
     b.setAttribute('aria-label', `${what}: ${name}`);
     b.toggleAttribute('data-waiting', waits);
     return b;
@@ -204,6 +206,8 @@ export class Guide {
 }
 
 const write = (el: HTMLElement, s: string): void => { if (el.textContent !== s) el.textContent = s; };
+/** In an element of its own, so that its colour stays readable where a game writes that of all buttons. */
+const label = (s: string): HTMLElement => { const e = document.createElement('span'); e.textContent = s; return e; };
 const cap = (s: string): HTMLElement => { const k = document.createElement('kbd'); k.textContent = s; return k; };
 /** What stands on the touch button of an action. */
 const printed = (act: string): string => { for (const b of document.querySelectorAll<HTMLElement>('[data-b]')) if (b.dataset.b === act) { const s = b.ariaLabel || b.textContent!.trim(); if (s) return s; } return ''; };
@@ -227,7 +231,8 @@ function look(): void {
 [data-guide] kbd{background:none;box-shadow:inset 0 0 0 1.5px var(--guide-key,#ffffff40)}
 [data-guide] button{cursor:pointer}
 [data-guide] button:hover{filter:brightness(1.3)}
-[data-guide] button[data-waiting],[data-guide-foot]>:last-child{background:var(--guide-on,#ffd23d);color:#12172a}
+[data-guide] button[data-waiting],[data-guide-foot]>:last-child{background:var(--guide-on,#ffd23d)}
+[data-guide] button[data-waiting]>span,[data-guide-foot]>:last-child>span{color:#12172a}
 [data-guide] button:focus-visible,[data-device=pad] [data-guide] button:focus{outline:3px solid var(--guide-ink,#fff);outline-offset:2px}
 [data-guide-foot]{position:sticky;bottom:0;display:flex;justify-content:center;gap:12px;width:100%;padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));background:var(--guide-back,#151b2e)}
 [data-guide-foot] button{min-width:110px;min-height:44px}
