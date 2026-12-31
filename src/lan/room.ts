@@ -1,6 +1,7 @@
 import { type GuestSide, key, LanError, type Meet, tidy, type Why } from './meet';
-import { Peer, type Signal } from './peer';
+import { Peer, type Signal, type Way } from './peer';
 import { find, forget, keep, lay, take } from './ticket';
+import { Wire } from './wire';
 import { roomed } from '../picture';
 
 export interface About {
@@ -45,14 +46,14 @@ interface Events {
 }
 
 /** What else uses the room, by the kind of its notes: `Voice`, `Chat` and `SharedMods`. */
-type Part = 'call' | 'chat' | 'mods';
-const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods';
+export type Part = 'call' | 'chat' | 'mods';
+export const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods';
 interface Hearer { heard(from: number, data: any): void; over(): void }
 /** Between the engine's own parts. */
-type Note = { k: string; [key: string]: unknown };
+export type Note = { k: string; [key: string]: unknown };
 /** What a device has with another one. The host has one with everybody, and with `handover` so have all the others. */
 interface Link {
-  id: number; peer: Peer;
+  id: number; peer: Way;
   /** Whether it is there and may be used. */
   open: boolean;
   /** Only the host: whether its player is in its seat already. */
@@ -64,21 +65,21 @@ interface Link {
   ok: boolean; away: boolean;
 }
 
-const BIG = 65536;
-const SILENT = 15000;
+export const BIG = 65536;
+export const SILENT = 15000;
 /** With `handover`: how long a match waits for its host, and how long a room waits after that for a new one. */
 const WAIT = 5000;
 const LAST = 10000;
 /** Everybody says something every second. After this long, somebody does not at the moment. */
-const FRESH = 3000;
+export const FRESH = 3000;
 /** With `back`: how long a guest hears nothing before it looks for the host by the code, and how long it asks there in vain before it takes over. */
 const SURE = 3000;
 /** How long the host may take to answer at the door, and how long a page that was loaded anew tries at most. */
 const ANSWER = 4000;
 const PAGE = 20000;
 /** What one shows at the door who had a seat before. `t` only comes from a host who finds that another one has its code. */
-interface Pass { id: number; key: string; t?: number }
-const clean = (name: unknown): string => Array.from(String(name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 16).join('');
+export interface Pass { id: number; key: string; t?: number }
+export const clean = (name: unknown): string => Array.from(String(name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 16).join('');
 
 /**
  * People on one local network who play together. One of them is the host; everybody else is connected
@@ -105,6 +106,8 @@ export class Room {
   private shut = false;
   private opening = false;
   private over = false;
+  /** At the other end is a server and no player. */
+  private far = false;
   private timer = 0;
   private ticked = performance.now();
   /** When this device last came back after it had stood still. */
@@ -174,7 +177,6 @@ export class Room {
    */
   static async back(about: About): Promise<Room> {
     if (about.solo) throw new LanError('solo', about.solo);
-    if (typeof RTCPeerConnection === 'undefined') throw new LanError('unsupported');
     const t = about.back ? find(about.game, about.version, about.back) : null;
     if (!t) throw new LanError('unknown');
     const room = new Room(about);
@@ -188,7 +190,9 @@ export class Room {
 
   /** Whether this device is the host. With `handover` that can change, see the event `host`. */
   get host(): boolean { return this.at === this.me; }
-  /** The seat of the host. */
+  /** Whether a server decides, see `ServerRoom`. Then no player is the host, `lead` is -1, and `handover` counts for nothing. */
+  get served(): boolean { return this.far; }
+  /** The seat of the host, or -1 for a server. */
   get lead(): number { return this.at; }
   get seats(): readonly Seat[] { return this.all; }
   get closed(): boolean { return this.over; }
@@ -354,14 +358,14 @@ export class Room {
     let refused!: (e: LanError) => void;
     const no = new Promise<never>((_, f) => { refused = f; });
     no.catch(() => {});
-    let peer: Peer | null = null;
+    let peer: Way | null = null, wire: Wire | null = null;
     let answered = false;
     const again = !!this.adrift, pass: Pass | undefined = again ? { id: this.me, key: this.mine } : undefined;
     const waiting: Signal[] = [];
     const on: GuestSide = {
       heard: (data) => { answered = true; const m = (data ?? {}) as Signal & { no?: Why }; if (m.no) refused(new LanError(m.no)); else if (peer) void peer.take(m); else waiting.push(m); },
-      // Once both sides know each other's addresses it is not needed any more.
-      lost: () => {},
+      // Once both sides know each other's addresses it is not needed any more. To a server there is nothing else.
+      lost: () => wire?.broke(),
     };
     const line = await this.about.meet.join(this.code, on);
     if (this.over) { line.close(); throw new LanError('unknown'); }
@@ -369,7 +373,8 @@ export class Room {
     // The service may not have noticed yet that the host is gone, or the host sleeps.
     if (again) setTimeout(() => { if (!answered) refused(new LanError('unknown')); }, ANSWER);
     let first = true;
-    peer = new Peer((s) => { line.tell(first ? { ...s, game: this.about.game, version: this.about.version, back: pass } : s); first = false; });
+    const tell = (s: unknown) => { line.tell(first ? { ...(s as Signal), game: this.about.game, version: this.about.version, back: pass } : s); first = false; };
+    peer = line.server ? (wire = new Wire(tell, () => line.close(), line.behind)) : new Peer(tell);
     const up = this.link(-1, peer);
     const welcome = new Promise<void>((yes) => {
       up.peer.heard = (data) => {
@@ -377,6 +382,7 @@ export class Room {
         if (m?.k !== 'hello') return;
         const same = this.at === Number(m.id) && this.term === Number(m.t);
         this.me = Number(m.you);
+        this.far = m.server === true;
         if (m.key) this.mine = String(m.key);
         this.links.delete(-1);
         this.links.set((up.id = this.at = Number(m.id)), up);
@@ -397,7 +403,7 @@ export class Room {
     await Promise.race([peer.ready, no]);
     this.send(-1, { k: 'hello', name: this.about.name });
     await Promise.race([welcome, no, new Promise<never>((_, f) => setTimeout(() => f(new LanError('unreachable')), 5000))]);
-    line.close();
+    if (!wire) line.close();
     this.line = null;
     this.looked();
   }
@@ -431,11 +437,11 @@ export class Room {
 
   // ---- who follows when the host is gone ----
   /** Whether the room outlives its host. */
-  private get keeps(): boolean { return !!this.about.handover && (!this.notes || !!this.swap); }
+  private get keeps(): boolean { return !!this.about.handover && !this.far && (!this.notes || !!this.swap); }
   /** Guests: connects to the other guests, by way of the host. Of two, always the one in the lower seat calls. */
   private mesh(): void {
     // Without the host there is nobody to hand it on.
-    if (!this.about.handover || this.host || this.over || this.doubt) return;
+    if (!this.about.handover || this.far || this.host || this.over || this.doubt) return;
     const now = performance.now();
     for (const { id, gone } of this.all) {
       if (gone) continue;
@@ -616,7 +622,7 @@ export class Room {
 
   // ---- both ----
   private seat(id: number): Seat | undefined { return this.all.find((s) => s.id === id); }
-  private link(id: number, peer: Peer): Link {
+  private link(id: number, peer: Way): Link {
     const l: Link = { id, peer, open: false, in: false, n: 0, heard: performance.now(), asked: 0, ok: true, away: false };
     this.links.set(id, l);
     peer.heard = (data, fast) => this.heard(l, data, fast);
@@ -639,7 +645,7 @@ export class Room {
     if (this.host && data.length > BIG) return;
     const m = read(data);
     if (!m) return;
-    if (this.about.handover && (m.k === 'lead' || m.k === 'beat' || m.k === 'ping') && this.news(l, m)) return;
+    if (this.about.handover && !this.far && (m.k === 'lead' || m.k === 'beat' || m.k === 'ping') && this.news(l, m)) return;
     if (this.host) this.fromGuest(l, m, fast);
     else if (l.id === this.at) this.fromHost(m);
     else if (m.k === 'beat') { l.ok = m.ok === true; l.away = m.away === true; this.weigh(); }
@@ -683,7 +689,7 @@ export class Room {
         if (now - g.heard > (g.in ? SILENT : 40000)) this.drop(g, true); else if (g.in) { g.asked = now; this.send(g.id, { k: 'ping', t: this.term, id: this.at }); }
         if (this.over) return;
       }
-    } else if (this.at < 0) return;
+    } else if (this.at < 0 && !this.far) return;
     else if (this.keeps) {
       for (const l of this.links.values()) if (l.id !== this.at && l.open) this.beat(l);
       this.weigh();
@@ -721,6 +727,6 @@ export class Room {
 }
 
 const hidden = (): boolean => document.visibilityState === 'hidden';
-function read(text: string): Note | null {
+export function read(text: string): Note | null {
   try { const m = JSON.parse(text); return m && typeof m.k === 'string' ? m : null; } catch { return null; }
 }

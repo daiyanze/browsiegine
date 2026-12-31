@@ -34,6 +34,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | A 3D world | [Stage and its companions](solid.md) |
 | A web page as the map | [PageMap, PageFx](page.md) |
 | Several players on one Wi-Fi | [Room, Match, Voice](lan.md) |
+| A computer that is only the server and need not play | [ServerRoom](server.md) |
 | A phone as the controller of a game on a computer | [Remotes, Handset](remote.md) |
 
 ## What is not in it

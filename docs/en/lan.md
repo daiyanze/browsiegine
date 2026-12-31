@@ -1,6 +1,6 @@
 # Playing on one network
 
-One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are.
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are. For a computer that is only the server and does not play, see [A server](server.md).
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 

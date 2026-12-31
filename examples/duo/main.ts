@@ -1,8 +1,8 @@
 // A small game for up to four on one Wi-Fi: who gets ten stars first. It shows all that a game has to
 // do for that: open or join a room, wait for the others, and hand its rules to a match.
 import { Bits, fillWindow, Keys, Loop, onPress, star, Synth, Thumbs, Typing } from '../../src';
-import { Chat, LanError, type Line, Match, meet, meetTabs, MicError, type NoMic, qr, Room, Voice, type Why } from '../../src/lan';
-import { type Act, type Event, GOAL, H, Sim, type State, W } from './rules';
+import { Chat, LanError, type Line, Match, meet, meetServer, meetTabs, MicError, type NoMic, qr, Room, Voice, type Why } from '../../src/lan';
+import { type Act, type Event, GOAL, H, legal, Sim, type State, W } from './rules';
 
 const zh = navigator.language.startsWith('zh');
 const T = (a: string, b: string) => (zh ? a : b);
@@ -30,9 +30,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 document.documentElement.lang = zh ? 'zh-CN' : 'en';
 for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) if (!zh) el.textContent = el.dataset.en!;
 
-// `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one.
+// `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one. With `?meet=server`
+// the page came from `server.mjs`, which has the room and the rules.
 const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
-const about = { game: 'duo', version: 4, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : meet(where) };
+const about = { game: 'duo', version: 4, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : where === 'server' ? meetServer(`${location.origin}/room`) : meet(where) };
+$('open').hidden = where === 'server';
 
 const show = (name: 'start' | 'lobby' | 'play') => {
   document.body.dataset.at = name;
@@ -75,7 +77,7 @@ function enter(r: Room): void {
   });
   // The others may have begun another round meanwhile.
   r.on('link', (up) => { say(up ? T('重新连上了。', 'Connected again.') : T('连接断了，正在重连……', 'The connection broke. Trying to come back…')); if (up && r.round !== null && !(match && r.round === round)) begin(r.round); });
-  r.on('ended', (how) => { quit(); say(how === 'left' ? T('房主离开了，这一局结束。', 'The host left. The round is over.') : T('和房主的连接断了。', 'The connection to the host broke.')); });
+  r.on('ended', (how) => { quit(); say(how === 'left' ? T('房间关了，这一局结束。', 'The room was closed. The round is over.') : T('和房主的连接断了。', 'The connection to the host broke.')); });
   r.on('missed', (why) => say(why === 'blocked' ? WHY.blocked : T('有人想进来，但没连上。', 'Somebody tried to come in but could not connect.')));
   r.on('door', (open) => { hosts(r); say(open ? '' : T('配对服务断开了，正在重连。已经进来的人不受影响。', 'Lost the meeting service, trying again. Whoever is in stays in.')); });
   // First, so that a new player in an old seat is known as such before the voice asks who is blocked.
@@ -89,10 +91,13 @@ function enter(r: Room): void {
 /** What only the host sees in the lobby. */
 function hosts(r: Room): void {
   $('code').textContent = r.code;
-  $('begin').hidden = !r.host;
-  $('wait').hidden = r.host;
-  $('invite').hidden = !r.host;
-  if (r.host) picture(`${location.href.split('#')[0]}#${r.code}`);
+  // On a server nobody is the host, and anybody may begin.
+  $('begin').hidden = !r.host && !r.served;
+  $('wait').hidden = r.host || r.served;
+  // The computer with the server may have opened the page by a name that only it knows.
+  const known = r.host || (r.served && location.hostname !== 'localhost');
+  $('invite').hidden = !known;
+  if (known) picture(`${location.href.split('#')[0]}#${r.code}`);
 }
 function picture(link: string): void {
   const cells = qr(link);
@@ -107,9 +112,10 @@ async function busy(what: () => Promise<Room>): Promise<void> {
 }
 $('open').onclick = () => { sound.wake(); void busy(() => Room.open(about)); };
 $('join').onsubmit = (e) => { e.preventDefault(); sound.wake(); void busy(() => Room.join($<HTMLInputElement>('typed').value, about)); };
-$('begin').onclick = () => { round++; room!.say({ begin: round }); begin(round); };
+const start = () => { if (room!.served) return room!.say({ want: 'begin' }, { to: room!.lead }); round++; room!.say({ begin: round }); begin(round); };
+$('begin').onclick = start;
 for (const id of ['leave', 'out']) $(id).onclick = () => { room?.leave(); quit(); };
-$('again').onclick = () => { match?.end(); match = null; round++; room!.say({ begin: round }); begin(round); };
+$('again').onclick = start;
 function quit(): void { match?.end(); match = null; sim = null; room = null; voice = null; chat = null; typing.close(); $('bar').hidden = $('panel').hidden = $('quick').hidden = true; $('lines').replaceChildren(); $('talkers').textContent = ''; loop.stop(); say(''); show('start'); }
 
 // ---- talking ----
@@ -260,8 +266,7 @@ function begin(n: number): void {
       sound.play(e.kind);
       if (e.kind !== 'dash') for (let i = 0; i < 12; i++) bits.add({ kind: 'dot', x: e.x, y: e.y, vx: Math.cos(i * 0.52) * 160, vy: Math.sin(i * 0.52) * 160, drag: 3, t: 0.6, r: 6, color: '#ffc531' });
     },
-    // Others can send anything, so only what makes sense goes on to the rules.
-    check: (a) => (a && Number.isFinite(a.x) && Number.isFinite(a.y) ? { x: Math.max(-1, Math.min(1, a.x)), y: Math.max(-1, Math.min(1, a.y)), dash: a.dash === true } : null),
+    check: legal,
     hold: (a) => ({ ...a, dash: false }),
     glide: ['x', 'y'],
     leap: 200,
@@ -294,10 +299,10 @@ const loop = new Loop((dt) => {
   }
   const over = !!s && s.won >= 0;
   $('over').hidden = !over;
-  if (over) { $('won').textContent = s.won === room?.me ? T('你赢了！', 'You won!') : T(`${nameOf(s.won)} 赢了`, `${nameOf(s.won)} won`); $('again').hidden = !room?.host; }
+  if (over) { $('won').textContent = s.won === room?.me ? T('你赢了！', 'You won!') : T(`${nameOf(s.won)} 赢了`, `${nameOf(s.won)} won`); $('again').hidden = !room?.host && !room?.served; }
   const host = room?.seats.find((s) => s.id === room!.lead);
   $('hold').hidden = over || (!match?.waiting && room?.linked !== false);
-  $('hold').textContent = room?.linked === false ? T('连接断了，正在重连……', 'The connection broke. Trying to come back…') : host?.away ? T('房主切到别的地方了，过几秒会换别人当房主。', 'The host is looking at something else. In a few seconds somebody else takes over.') : T('等房主的消息……', 'Waiting for the host…');
+  $('hold').textContent = room?.linked === false ? T('连接断了，正在重连……', 'The connection broke. Trying to come back…') : host?.away ? T('房主切到别的地方了，过几秒会换别人当房主。', 'The host is looking at something else. In a few seconds somebody else takes over.') : room?.served ? T('等服务器的消息……', 'Waiting for the server…') : T('等房主的消息……', 'Waiting for the host…');
 });
 
 const given = location.hash.slice(1);

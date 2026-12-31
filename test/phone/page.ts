@@ -3,6 +3,7 @@
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
 import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
 import { Match, Room, Voice, meetTabs } from '../../src/lan';
+import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
@@ -159,6 +160,24 @@ async function all(): Promise<void> {
     const played = await until(() => (now()?.n ?? 0) > 20, 10000), whole = String(now()?.long) === String(long);
     clearInterval(steps); guest.leave(); host.leave();
     return [ok && heard === 'hello' && seats === 2 && linked && played && whole, { heard, seats, linked, played, whole }];
+  });
+
+  await attempt('two can play on a server that has no player', async () => {
+    // The server is in this page as well. What is tried is all but the line to it.
+    let x = 0;
+    const server = new ServerRoom({ game: 'check', version: 1, code: 'HERE' }), about = { game: 'check', version: 1, meet: {
+      open: async () => { throw new Error('not here'); },
+      join: async (_: string, on: { heard(d: unknown): void; lost(): void }) => {
+        const later = (fn: () => void) => { setTimeout(fn, 2); }, copy = (d: unknown) => JSON.parse(JSON.stringify(d)), end = server.enter({ send: (d) => { const c = copy(d); later(() => on.heard(c)); }, close: () => later(() => on.lost()) });
+        return { server: true, tell: (d: unknown) => { const c = copy(d); later(() => end.heard(c)); }, close: () => end.lost() };
+      },
+    } };
+    const rooms = [await Room.join('HERE', about), await Room.join('HERE', about)];
+    const played = server.play<{ x: number }, number>({ step: (by) => { x += (by[0] ?? 0) + (by[1] ?? 0); }, save: () => ({ x }) }, { round: 1 });
+    const matches = rooms.map((room) => new Match<{ x: number }, number>(room, { read: () => 1, step: () => {}, save: () => ({ x: 0 }) }, 1)), steps = setInterval(() => { for (const m of matches) m.step(); }, 16);
+    const ok = await until(() => matches.every((m) => (m.state()?.x ?? 0) > 20), 10000), seats = rooms.map((r) => [r.me, r.host, r.served, r.seats.length].join());
+    clearInterval(steps); played.end(); server.close();
+    return [ok && seats.join(' ') === '0,false,true,2 1,false,true,2', { ok, seats, x }];
   });
 
   await attempt('pictures and recordings are loaded and read', async () => {

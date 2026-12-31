@@ -6,7 +6,18 @@ export interface Meet {
    * room is the host now, and those who dropped out look for it under the old code.
    */
   open(on: HostSide, again?: string, key?: string): Promise<{ code: string; tell(guest: number, data: unknown): void; close(): void }>;
-  join(code: string, on: GuestSide): Promise<{ tell(data: unknown): void; close(): void }>;
+  join(code: string, on: GuestSide): Promise<GuestLine>;
+}
+export interface GuestLine {
+  tell(data: unknown): void;
+  close(): void;
+  /**
+   * There is a `ServerRoom` at the other end. Then the line stays, and all of the game goes over it: nothing may get
+   * lost on it or change its order.
+   */
+  server?: boolean;
+  /** With `server`: whether much of what was said has not gone out yet. What may get lost is then left out. */
+  behind?(): boolean;
 }
 export interface HostSide {
   heard(guest: number, data: unknown): void;
@@ -108,5 +119,30 @@ export function meetTabs(name = 'syndroo-lan'): Meet {
         post(line, { t: 'knock', from: me });
       });
     },
+  };
+}
+
+/**
+ * For a game that runs on a server, see `ServerRoom`. The server takes a WebSocket at `url/code` for each device. Its
+ * messages are JSON, one for each word to or from `ServerRoom.enter`.
+ */
+export function meetServer(url: string): Meet {
+  const base = url.replace(/^http/, 'ws').replace(/\/+$/, '');
+  return {
+    // Rooms are the server's own business.
+    open: async () => { throw new LanError('unsupported'); },
+    join: (code, on) => new Promise((done, fail) => {
+      let ws: WebSocket;
+      try { ws = new WebSocket(`${base}/${code}`); } catch { fail(new LanError('offline')); return; }
+      let up = false;
+      const late = setTimeout(() => { fail(new LanError('offline')); ws.close(); }, 10000);
+      ws.onopen = () => {
+        up = true;
+        clearTimeout(late);
+        done({ server: true, tell: (data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); }, close: () => { ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); }, behind: () => ws.bufferedAmount > 65536 });
+      };
+      ws.onmessage = (e) => { let m: unknown; try { m = JSON.parse(String(e.data)); } catch { return; } on.heard(m); };
+      ws.onclose = ws.onerror = () => { clearTimeout(late); if (up) { up = false; on.lost(); } else fail(new LanError('offline')); };
+    }),
   };
 }
