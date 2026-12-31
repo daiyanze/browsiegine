@@ -15,6 +15,10 @@ const STEEP = 0.65;
 /** Going back to where a swing began, within so many milliseconds and slower than this share of it, is no other swing. */
 const RETURN = 700;
 const WEAK = 0.6;
+/** Whoever swings upwards lifts the whole device and hardly turns it, so the way of the hand counts as if it swept along this far away, in m. */
+const ARM = 0.4;
+/** What is known of the speed of the hand fades within so many seconds, because it is added up from pushes and would run away. */
+const FADE = 0.5;
 
 type Vec = [x: number, y: number, z: number];
 /** The axes of the ground, east, north and up, as the device sees them. */
@@ -23,7 +27,7 @@ type Frame = [Vec, Vec, Vec];
 export interface Swing {
   /** Which way its upper edge went, with a length of 1: right and down are positive, seen from where it pointed at `level`. */
   x: number; y: number;
-  /** How fast it turned at its fastest, in degrees a second. A flick of the wrist has about 400, a hard swing 1000 and more. */
+  /** How fast it swept along at its fastest, in degrees a second, with how fast the hand moved counted in. A flick of the wrist has about 400, a hard swing 1000 and more. */
   speed: number;
   /** How many milliseconds ago that was. Judge the swing by where things were then, not by where they are now. */
   ago: number;
@@ -59,6 +63,9 @@ export class Motion {
   private steep = 0;
   /** The swing that is on, and the last one while it has not quite ended. */
   private top: { x: number; y: number; speed: number; t: number } | null = null;
+  /** How fast the hand moves to the east, north and up, in m/s, and when it was last pushed. */
+  private hand: Vec = [0, 0, 0];
+  private pushed = 0;
   private spent: { x: number; y: number } | null = null;
   private swing: { x: number; y: number; speed: number; t: number } | null = null;
   private latest: { x: number; y: number; speed: number; t: number } | null = null;
@@ -158,6 +165,7 @@ export class Motion {
     this.tips = [];
     this.top = this.swing = this.latest = null;
     this.spent = null;
+    this.hand = [0, 0, 0];
     this.point = { x: 0, y: 0 };
     this.tilt = { x: 0, y: 0 };
     this.push = { x: 0, y: 0, z: 0 };
@@ -188,7 +196,9 @@ export class Motion {
   /** `tip` is where the upper edge points, as east, north and up. */
   private aim(tip: Vec): void {
     const [e, n] = this.ahead;
-    this.point = { x: Math.atan2(tip[0] * n - tip[1] * e, tip[0] * e + tip[1] * n) / DEG, y: this.steep - asin(tip[2]) };
+    // Lifted past upright it leans back over the player. That is further up, not behind.
+    const on = tip[0] * e + tip[1] * n, over = on < 0 && Math.abs(tip[2]) > 0.5, high = asin(tip[2]);
+    this.point = { x: Math.atan2(tip[0] * n - tip[1] * e, over ? -on : on) / DEG, y: this.steep - (over ? Math.sign(high) * 180 - high : high) };
   }
   /** Looks for a swing. How the device is turned about its own length does not matter, so any grip will do. */
   private sweep(tip: Vec, t: number): void {
@@ -200,9 +210,15 @@ export class Motion {
     while (tips.length > 1 && t - tips[1].t >= SPAN) tips.shift();
     const old = tips[0], gap = t - old.t;
     if (gap < SPAN || gap > 150) return;
-    const [e, n] = this.ahead, d = tip.map((v, i) => v - old.v[i]) as Vec;
-    const x = d[0] * n - d[1] * e, y = -d[2], far = Math.hypot(x, y) || 1;
-    const speed = (2 * asin(Math.hypot(...d) / 2)) / (gap / 1000);
+    const [e, n] = this.ahead, d = tip.map((v, i) => v - old.v[i]) as Vec, o = old.v;
+    // Sideways is across where it points, or across what is ahead if it points steeply up or down, where that means little.
+    const flat = Math.hypot(o[0], o[1]), own = flat > 0.5 && o[0] * e + o[1] * n > 0, [a, b] = own ? [o[0] / flat, o[1] / flat] : [e, n];
+    // In radians a second: how the edge sweeps along, and how the hand goes sideways, up and down. A stab at the screen is none.
+    // Up is a turn and not a gain in height, which would become a loss as soon as the edge is past upright.
+    const turn = (2 * asin(Math.hypot(...d) / 2) * DEG) / (Math.hypot(...d) || 1) / (gap / 1000), h = this.hand;
+    const x = (d[0] * b - d[1] * a) * turn + (h[0] * n - h[1] * e) / ARM;
+    const y = (o[2] * (d[0] * a + d[1] * b) - (o[0] * a + o[1] * b) * d[2]) * turn - h[2] / ARM;
+    const far = Math.hypot(x, y) || 1, speed = far / DEG;
     const { spent, latest } = this, enough = this.brisk * (STEEP + (1 - STEEP) * Math.abs(x / far));
     // It ends when it is slow, or goes the other way: whoever draws back does not wait before the swing itself.
     if (spent) { if (speed >= enough * 0.6 && x * spent.x + y * spent.y >= 0) return; this.spent = null; }
@@ -234,7 +250,12 @@ export class Motion {
     if (!this.sign) return;
     const a = vec(e.acceleration) ?? g?.map((v, i) => v - 9.81 * this.sign * this.up![i]) as Vec | undefined;
     if (!a) return;
-    const [x, y, z] = this.seen(a.map((v) => v * this.sign) as Vec);
+    const real = a.map((v) => v * this.sign) as Vec, [x, y, z] = this.seen(real);
+    if (this.frame) {
+      const dt = Math.min(0.05, Math.max(0, (e.timeStamp - this.pushed) / 1000)), k = Math.exp(-dt / FADE);
+      this.hand = this.hand.map((v, i) => (v + dot(real, this.frame![i]) * dt) * k) as Vec;
+    }
+    this.pushed = e.timeStamp;
     this.push = { x, y: -y, z };
     if (Math.hypot(x, y, z) < JOLT) return;
     const { jolt } = this;

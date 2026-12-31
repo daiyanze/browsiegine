@@ -191,6 +191,8 @@ for (const [how, where] of [['in tabs', `${at}swing?meet=tabs`], ...(real ? [['w
     await tv.waitForSelector('#result:visible', { timeout: 9000 });
     const text = await tv.locator('#result pre').textContent();
     check('in tabs: the test finds every swing and its way', /noticed: 12 \/ 12/.test(text) && /way: 12 \/ 12/.test(text) && /many: 0, while held still: 0/.test(text), text);
+    const [file] = await Promise.all([tv.waitForEvent('download'), tv.click('#save')]), saved = JSON.parse(readFileSync(await file.path(), 'utf8'));
+    check('in tabs: and what the phone felt can be kept', saved.rows.length > 500 && saved.asks.length === 12 && saved.swings.length === 12, [saved.rows.length, saved.asks.length, saved.swings.length].join());
     if (process.argv[2]) await tv.screenshot({ path: `${process.argv[2]}/result.png` });
     await tv.click('#done');
   }

@@ -65,7 +65,7 @@ function frame(): void {
 
 ### Swings
 
-Use `swung` when the phone is a racket, a sword or a wand. It looks at how fast the upper edge sweeps along, so any grip will do.
+Use `swung` when the phone is a racket, a sword or a wand. It looks at how fast the upper edge sweeps along and how fast the hand moves, so any grip will do, and lifting the whole hand counts too.
 
 <!-- given: import { Motion } from 'syndroo'; declare const motion: Motion, ball: { at(ago: number): number }; declare function hit(power: number): void; -->
 ```ts
@@ -76,7 +76,7 @@ function frame(): void {
 ```
 
 - `x` and `y` tell which way it went, with a length of 1, right and down positive. Left and right are seen from where the upper edge pointed at `level`, so ask the player to point at the screen and press a button, and call `level` there.
-- `speed` is how many degrees a second it turned at its fastest: about 400 for a flick of the wrist, 1000 and more for a hard swing. Anything below `brisk`, 250 unless you change it, does not count. A wrist is slower up and down, so about two thirds of it are enough there.
+- `speed` is how many degrees a second it swept along at its fastest, with the way of the hand counted in: about 400 for a flick of the wrist, 1000 and more for a hard swing. Anything below `brisk`, 250 unless you change it, does not count. A wrist is slower up and down, so about two thirds of it are enough there.
 - How fast a swing was is only known once it slows down, so it always comes a little late. `ago` tells how many milliseconds ago its fastest moment was. Judge a hit by where the ball was then.
 - Drawing back can count as a swing the other way. Do not punish swings that hit nothing, and it does no harm. Going slowly back right after a swing does not count.
 - `point` drifts slowly, so let the player `level` it again now and then. While the phone points straight up, its left and right mean nothing.

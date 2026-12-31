@@ -63,6 +63,15 @@ function phone(code: string): void {
       const handset = await Handset.join(code, { ...about, motion });
       handset.buttons($('phone'));
       handset.say({ device: navigator.userAgent });
+      // For the test: all that the sensors say, to find out afterwards why a swing was not taken for one.
+      let rows: (number | null)[][] | null = null, since = 0;
+      const row = (kind: number, ...all: (number | null | undefined)[]) => { if (rows && rows.length < 20000) rows.push([Math.round(performance.now() - since), kind, ...all.map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : null))]); };
+      addEventListener('deviceorientation', (e) => row(0, e.alpha, e.beta, e.gamma));
+      addEventListener('devicemotion', (e) => row(1, e.acceleration?.x, e.acceleration?.y, e.acceleration?.z, e.accelerationIncludingGravity?.x, e.accelerationIncludingGravity?.y, e.accelerationIncludingGravity?.z));
+      handset.on('said', (m) => {
+        if (m?.record === true) { rows = []; since = performance.now(); }
+        if (m?.record === false && rows) { const all = rows; rows = null; for (let i = 0; i < all.length; i += 150) handset.say({ rows: all.slice(i, i + 150) }); handset.say({ rows: [], end: true }); }
+      });
       handset.on('said', (m) => { if (m?.sound === 'hit' || m?.sound === 'miss') synth.play(m.sound); });
       handset.on('link', (up) => { if (up) ready(); else say(T('连接断了，正在重连……', 'The connection broke. Trying to come back…')); });
       handset.on('ended', () => { for (const id of ['level', 'hit']) $(id).hidden = true; $('join').hidden = false; $<HTMLButtonElement>('join').disabled = false; motion.shut(); say(T('已和大屏幕断开。', 'Disconnected from the screen.')); });
@@ -160,20 +169,25 @@ async function screen(): Promise<void> {
   }
 
   // The test asks for one way after another, and then for no swing at all.
-  let test: { asks: Way[]; at: number; since: number; got: { ask: Way; way: Way | null; late: number; speed: number; more: string[] }[]; idle: number } | null = null;
+  let test: { asks: Way[]; at: number; since: number; begun: number; got: { ask: Way; way: Way | null; late: number; speed: number; more: string[] }[]; idle: number } | null = null;
+  /** What the phone felt during the last test, and what was asked and found meanwhile. */
+  let record: { rows: unknown[]; asks: unknown[]; swings: unknown[] } = { rows: [], asks: [], swings: [] };
   const PAUSE = 1200, ANSWER = 4000, STILL = 5000;
   function begin(): void {
     if (!racket) return;
     ball = null;
     const asks = (['left', 'right', 'up', 'down'] as Way[]).flatMap((w) => [w, w, w]);
     for (let i = asks.length - 1; i > 0; i--) { const j = Math.floor(rng.range(0, i + 1)); [asks[i], asks[j]] = [asks[j], asks[i]]; }
-    test = { asks, at: -1, since: performance.now(), got: [], idle: 0 };
+    racket.say({ record: true });
+    record = { rows: [], asks: [], swings: [] };
+    test = { asks, begun: performance.now(), at: -1, since: performance.now(), got: [], idle: 0 };
     tell(T('看到箭头就往那边挥一下', 'Swing the way the arrow says'), T('每次挥完，慢慢回到对准屏幕的姿势', 'After each one, slowly point at the screen again'));
   }
   function testing(now: number, s: Swing | null): void {
     const t = test!, past = now - t.since, last = t.got[t.at];
     if (s) {
       numbers(s);
+      record.swings.push([Math.round(now - s.ago - t.begun), wayOf(s), +s.x.toFixed(2), +s.y.toFixed(2), Math.round(s.speed)]);
       if (t.at >= t.asks.length) t.idle++;
       else if (last && !last.way) { Object.assign(last, { way: wayOf(s), late: s.ago, speed: s.speed }); t.since = now; synth.play('ok'); tell(NAMES[last.way!]); }
       else if (last) last.more.push(`${NAMES[wayOf(s)]} ${Math.round(s.speed)}`);
@@ -183,6 +197,7 @@ async function screen(): Promise<void> {
     t.at++;
     t.since = now;
     if (t.at === t.asks.length) { tell(T('现在拿着别动', 'Now hold it still'), T('5 秒，看会不会误报', 'For 5 seconds, to see whether it takes nothing for a swing')); return; }
+    record.asks.push([Math.round(now - t.begun), t.asks[t.at]]);
     t.got.push({ ask: t.asks[t.at], way: null, late: 0, speed: 0, more: [] });
     synth.play('ask');
     tell(NAMES[t.asks[t.at]], `${t.at + 1} / ${t.asks.length}`);
@@ -190,6 +205,8 @@ async function screen(): Promise<void> {
   function finish(): void {
     const { got, idle: still } = test!;
     test = null;
+    racket?.say({ record: false });
+    $('save').hidden = true;
     tell('');
     const heard = got.filter((a) => a.way), late = heard.map((a) => a.late);
     document.querySelector('#result pre')!.textContent = [
@@ -207,6 +224,11 @@ async function screen(): Promise<void> {
   $('play').onclick = () => { test = null; $('result').hidden = true; tell(idle); };
   $('test').onclick = () => { $('result').hidden = true; begin(); };
   $('done').onclick = () => { $('result').hidden = true; tell(idle); };
+  $('save').onclick = () => {
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify({ device, result: document.querySelector('#result pre')!.textContent, ...record })], { type: 'application/json' }));
+    a.href = url; a.download = 'swing.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
   $('copy').onclick = () => { void navigator.clipboard?.writeText(document.querySelector('#result pre')!.textContent!).then(() => { $('copy').textContent = T('已复制', 'Copied'); }, () => {}); };
 
   const loop = new Loop(() => {
@@ -267,6 +289,7 @@ async function screen(): Promise<void> {
       if (r.away) { stopped = performance.now(); tell(T('手机暂时离开了', 'The phone is away'), T('点亮手机、回到这个网页就能继续', 'Wake it up and go back to its page')); }
       else { const gap = performance.now() - stopped; if (ball) { ball.from += gap; ball.till += gap; } if (test) test.since += gap; tell(''); }
     });
+    remotes.on('said', (_, m) => { if (Array.isArray(m?.rows) && record.rows.length < 20000) record.rows.push(...m.rows); if (m?.end) $('save').hidden = false; });
     remotes.on('said', (_, m) => { if (typeof m?.device === 'string') device = m.device.slice(0, 300); });
     remotes.on('missed', (why) => { $('door').textContent = why === 'blocked' ? WHY.hostblocked : T('有手机想连，但没连上。', 'A phone tried to connect and could not.'); });
     remotes.on('door', (open) => { $('door').textContent = open ? '' : T('配对服务断开了，正在重连。', 'Lost the meeting service, trying again.'); if (open) invite(); });
