@@ -17,7 +17,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 要做的事 | 用什么 |
 |---|---|
 | 按固定步长跑规则，画面照样顺滑 | [Loop](rules.md) |
-| 标题、暂停、结束画面，切走自动暂停 | [Shell](shell.md) |
+| 标题、暂停、结束画面，切走自动暂停，各种屏幕都放得下 | [Shell](shell.md) |
 | 音量、静音、震动、语言和改键，自动记住 | [Settings](settings.md) |
 | 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
 | 倾斜手机、麦克风、摄像头 | [Motion、Mic、Webcam](sense.md) |

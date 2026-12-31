@@ -24,6 +24,12 @@ async function scene(how: 'webgl' | 'webgpu', crisp: boolean) {
   const town = new Shapes(stage, atlas);
   town.box(-3, 0, -3, 2, 3, 2, brick, brick, brick, brick, '#f7f9ff');
   town.box(3, 0, -4, 2, 2, 2, '#ff7aa8', '#ff7aa8', '#ff7aa8', '#ff7aa8', '#ff7aa8');
+  // A model of every part, once as it is and once small, turned and in a mirror.
+  const model = (): void => {
+    town.tube([0, 0, 0], [0, 2.4, 0], 0.5, brick, { tip: 0.3, end: '#ffd23d' }); town.tube([0, 2.4, 0], [0, 3.4, 0], 0.7, '#2f8f4e', { tip: 0, sides: 6 });
+    town.tube([0.3, 1.2, 0], [1.8, 1.6, 0.6], 0.15, '#556'); town.block(0, 0.1, 0, 2, 0.2, 1.4, brick, { top: '#f7f9ff' }); town.slope([[-1, 0.2, 0.7], [1, 0.2, 0.7], [1, 1, -0.7], [-1, 1, -0.7]], brick);
+  };
+  town.group({ x: 0.4, z: -3.5 }, model); town.group({ x: 6.5, z: 0, yaw: 0.8, roll: 0.15, size: [-0.7, 0.7, 0.7] }, model);
   town.weld();
   const sign = new Shapes(stage, null, false, { lit: false, hazy: false });
   sign.box(-0.5, -0.5, -0.5, 1, 1, 1, '#0f8', '#0f8', '#0f8', '#0f8', '#0f8');
