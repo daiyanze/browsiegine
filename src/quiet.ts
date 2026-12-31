@@ -1,3 +1,5 @@
+import { awake } from './wake';
+
 /** So long nothing has to be heard before the sound card may rest. */
 const QUIET = 20;
 
@@ -18,7 +20,7 @@ export class Quiet {
   /** After a press. */
   wake(): void {
     if (this.rests) return this.rise();
-    if (this.c.state !== 'running') this.c.resume().catch(() => {});
+    awake(this.c, this.begin);
   }
   /** Whether a sound can begin now. `secs` is how long it takes. */
   play(secs: number): boolean {
@@ -29,11 +31,13 @@ export class Quiet {
   }
   close(): void { clearTimeout(this.timer); this.c.close().catch(() => {}); }
 
+  /** A finger that leaves later must not wake what has gone to rest since. */
+  private begin = (): void => { if (!this.rests) this.c.resume().catch(() => {}); };
   private rise(): void {
     this.rests = false;
     // A browser may want another press first. Then the sounds until there are let go, or all of them would come at once.
     this.rises = performance.now() + 1000;
-    this.c.resume().catch(() => {});
+    awake(this.c, this.begin);
     this.look(this.secs);
   }
   private look(secs: number): void {

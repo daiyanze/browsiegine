@@ -293,4 +293,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-The automatic tests only run in Chrome. Safari, real phones, real Wi-Fi and real microphones have not been tried yet.
+Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Real phones, real Wi-Fi and real microphones have not been tried yet.

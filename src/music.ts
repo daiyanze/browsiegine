@@ -1,4 +1,5 @@
 import { bytes } from './assets';
+import { awake } from './wake';
 import type { Hiss, Note } from './synth';
 import { air, sing } from './synth';
 
@@ -69,7 +70,7 @@ export class Music<N extends string> {
         this.due = this.want !== null;
       }
     } catch { return; /* No music, then. */ }
-    this.run();
+    if (this.c.state === 'running') this.run(); else awake(this.c, () => this.run());
   }
   /**
    * Fades over to that track within so many seconds and plays it over and over. Asked for again while it plays, it

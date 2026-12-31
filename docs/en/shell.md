@@ -139,4 +139,4 @@ const shell = new Shell({ title, paused, done, upgrade }, {}, {
 - With an [`Input`](page.md#input), make the `Shell` before its `attach`; with a `Typing`, make the `Typing` first.
 - Call `close` when the game ends while its page stays open.
 
-It was tested only in Chrome, with real keys and simulated touches and gamepads. Safari, real phones and real gamepads have not been tried.
+It was tested in Chrome and Safari, with real keys and simulated touches and gamepads, and in simulated phones by leaving and coming back. Real phones and real gamepads have not been tried.
