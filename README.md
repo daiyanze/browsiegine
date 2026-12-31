@@ -55,6 +55,8 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
 - `test/back.mjs` 会让人断网、刷新或关掉网页，看能不能回到原来的座位，两个房主会不会合成一局，约半分钟。
 - `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- 每个 PR 都会在 GitHub 上跑 `.github/workflows/browsers.yml`：Chrome 跑全部测试，WebKit 跑它能跑的，再在 Mac 的 Safari、iPhone 模拟器和安卓模拟器里打开 `test/phone/page.ts` 真的点一遍。做法和命令写在 `test/phone/run.mjs` 开头。加了新功能，在 `page.ts` 里也加一项；文档的例子会自动跟着试。
+- 真手机打开 https://staging.syndroo.com/check.html ，照着提示点，最后把结果复制下来。传感器、麦克风、摄像头和声音好不好听，只有这样才试得到。
 
 ## 文档
 
