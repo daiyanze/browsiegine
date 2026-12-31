@@ -59,12 +59,18 @@ https://syndroo.com ，中文和英文，每个部分都有能直接运行的例
 
 ## 发版
 
-每次发版都带一个 GitHub Release，由 `.github/workflows/release.yml` 自动建：
+每次发版，网站、GitHub Release 和 npm 包一起更新，全部自动：
 
 1. 在 `develop` 上把 `package.json` 的版本号改成新的，写好 `releases/<版本号>.md`，中文和英文都写，它就是 Release 页的内容。
-2. 从 `develop` 合并到 `main`。网站自动更新，同时建好标签 `v<版本号>` 和 Release。
+2. 从 `develop` 合并到 `main`。`deploy.yml` 更新网站，`release.yml` 建好标签 `v<版本号>` 和 Release，再把 `@syndroo/engine` 发到 npm。
 
-版本号没变时不建新的 Release。这里不发布 npm 包。
+版本号没变时不建新的 Release，也不发 npm。中途失败了，在 Actions 页重新运行失败的那一步就行，已经发出去的会跳过。
+
+- npm 包由 `npm/build.mjs` 生成到 `dist/npm`：`src/` 编译成 JavaScript，旁边附上类型说明。`bun run package` 生成并检查。直接从 GitHub 安装的人拿到的仍是 `src/`。
+- npm 不用存令牌。它在包的设置里认准这个仓库的 `release.yml`（Trusted Publisher），所以这个文件不能改名。
+- 发到 npm 的版本不能覆盖，也很难撤回。
+- 只有首个版本，或者自动发布坏了时，才在本地手动发：`bun run package`，再 `npm publish ./dist/npm --access public`。不要在仓库根目录直接 `npm publish`。
+- **现在还没有开始发 npm。** `package.json` 里有 `"private": true` 时会跳过这一步，第一次发布确认之后再去掉。
 
 ## 局域网联机
 

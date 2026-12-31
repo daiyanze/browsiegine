@@ -1,0 +1,37 @@
+// Makes dist/npm, what goes to npm: every file of src/ as JavaScript with its types beside it. Whoever
+// installs the engine from GitHub still gets src/ itself, so the package.json of the repository stays as it is.
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const out = 'dist/npm';
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+execFileSync('node_modules/.bin/tsc', ['-p', 'npm/tsconfig.json'], { stdio: 'inherit' });
+
+// Node and TypeScript's NodeNext want the ending of a file, which src/ leaves out.
+for (const f of readdirSync(join(out, 'dist'), { recursive: true })) if (/\.(js|d\.ts)$/.test(f)) {
+  const path = join(out, 'dist', f);
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/^((?:import|export)\b[^'"]*?\bfrom |import )(['"])(\.\.?\/[^'"]+)\2/gm, '$1$2$3.js$2'));
+}
+
+const { name, version, license, type, sideEffects, dependencies, exports } = JSON.parse(readFileSync('package.json', 'utf8'));
+writeFileSync(join(out, 'package.json'), JSON.stringify({
+  name, version,
+  description: 'A small web game engine in TypeScript: 2D, 3D with WebGL or WebGPU, sound, input, web pages as maps, and LAN play.',
+  keywords: ['game', 'game-engine', 'canvas', 'webgl', 'webgpu', 'webrtc', 'three', 'typescript'],
+  homepage: 'https://syndroo.com',
+  bugs: 'https://github.com/daiyanze/syndroo/issues',
+  // npm checks this against the repository that publishes.
+  repository: { type: 'git', url: 'git+https://github.com/daiyanze/syndroo.git' },
+  license, type, sideEffects,
+  exports: Object.fromEntries(Object.entries(exports).map(([k, f]) => {
+    const to = f.replace('./src/', './dist/').replace(/\.ts$/, '');
+    return [k, { types: `${to}.d.ts`, default: `${to}.js` }];
+  })),
+  files: ['dist'],
+  dependencies,
+  publishConfig: { access: 'public' },
+}, null, 2) + '\n');
+cpSync('LICENSE', join(out, 'LICENSE'));
+cpSync('npm/README.md', join(out, 'README.md'));
