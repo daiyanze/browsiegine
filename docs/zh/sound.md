@@ -43,7 +43,7 @@ real.play('hit', 0.3);        // 轻轻一碰
 real.play('rail', 1, 0.9);    // 慢一点、低一点
 ```
 
-- 第一次 `wake` 才去读录音，读完之前 `play` 什么都不做。
+- 第一次 `wake` 才去读录音，读完之前 `play` 什么都不做。想在开局前就读好，用 [Assets](assets.md)。
 - 一个声音给几段录音时，每次随机挑一段。每次的高低也略有不同，听起来不像复读。
 - 声音越轻，高音越少，和真东西一样。
 - 用 WAV。MP3 开头带一小段空白，会晚半拍。
@@ -69,3 +69,57 @@ stereo.play('step', 0.7, -0.5, false, 1.1);
 // 从远处来：更轻、更闷，还会晚到，因为声音一秒走 340 米
 stereo.hear('cannon', { loud: 1 / (1 + metres / 300), side: 0.4, dull: 12000 * Math.exp(-metres / 900) + 300, wait: metres / 340 });
 ```
+
+## Music
+
+游戏的背景音乐：一次放一首，不停循环，换曲子时前一首淡出、后一首淡入。
+
+::demo music 点 calm 或 chase 开始，两首之间会慢慢换过去。两首都是现场合成的
+
+```ts
+import { Music } from 'syndroo';
+
+const music = new Music({
+  title: 'title.wav',
+  // 前 4 秒是前奏，只放一次，之后只循环 4 到 20 秒
+  fight: { file: 'fight.wav', from: 4, to: 20 },
+}, 0.5);                      // 音量，0 到 1
+
+addEventListener('pointerdown', () => music.wake());
+addEventListener('keydown', () => music.wake());
+music.play('title');          // 第一次按下时开始
+music.play('fight', 2);       // 用 2 秒换过去
+music.stop(3);                // 用 3 秒淡出
+```
+
+- 同一首再 `play` 一次不会从头来，所以每帧都调用也行。`now` 是现在这一首的名字。
+- **切走标签页时自己停下**，回来从原处接着放。游戏暂停时用 `music.hold(true)`，继续时用 `music.hold(false)`。
+- `volume` 可以随时改，会平滑地变过去，和音效互不影响。静音是 `music.muted = true`。
+- 录音第一次要放时才读，读完之前上一首继续放。读不到就没有音乐，游戏照常。也可以直接给加载好的 `AudioBuffer`。
+- 循环的录音最好用 WAV。MP3 首尾带一小段空白，接头处可能听得出来，可以用 `from` 和 `to` 避开。
+- 录音解开后很占内存，一分钟的立体声大约 20 MB，曲子别太长。
+- 游戏结束而网页还开着时调用 `close`。
+
+曲子也可以现场合成，不用文件。`secs` 是一拍几秒，`beat` 给出第几拍响哪些音，写法和 `Synth` 一样：
+
+```ts
+import { Music } from 'syndroo';
+
+const bass = [110, 110, 131, 98];
+const music = new Music({
+  walk: { secs: 0.5, beat: (n) => [
+    ['triangle', bass[n % 4], bass[n % 4], 0.45, 0.4],
+    ['hiss', 6000, 3000, 0.05, 0.1, 0.25],   // 晚四分之一秒，落在两拍中间
+  ] },
+  // 风声、人群声这类一直响着的声音：自己接好，再交回怎么停
+  wind: (out) => {
+    const o = out.context.createOscillator();
+    o.frequency.value = 90;
+    o.connect(out);
+    o.start();
+    return () => o.stop();
+  },
+});
+```
+
+`beat` 会提前半秒左右被问到。要让音乐跟着游戏变，在里面看游戏的状态就行，比如敌人多时多加一层鼓。

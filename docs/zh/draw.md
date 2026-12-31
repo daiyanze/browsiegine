@@ -36,6 +36,33 @@ g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
 - 玩家在系统里设了“减少动态效果”时，镜头不会震。
 - 整个世界都放得下时，用 `whole(宽, 高)` 把它摆在正中，不用跟随。
 
+## 明暗
+
+在世界上盖一层黑，有光的地方挖亮。光可以是圆的，也可以被墙挡住。
+
+::demo dark 按住或拖动来移动灯，也可以用 WASD
+
+<!-- given: declare const cam: { ox: number; oy: number; scale: number }, me: { x: number; y: number }, fires: { x: number; y: number }[], walls: { x: number; y: number; w: number; h: number }[]; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
+```ts
+import { Dark, sight } from 'syndroo';
+
+const dark = new Dark('#0b1030');          // 夜晚的颜色
+
+// 每一帧，画完世界之后、画分数之前
+const x = -cam.ox / cam.scale, y = -cam.oy / cam.scale;
+dark.begin(x, y, canvas.width / cam.scale, canvas.height / cam.scale, 0.8);   // 多黑，0 到 1
+for (const f of fires) dark.light(f.x, f.y, 160);                             // 圆形的光，照 160 远
+dark.light(me.x, me.y, 260, 1, { shape: sight(me.x, me.y, 260, walls) });     // 被墙挡住的光
+dark.draw(g);                              // 盖到世界上
+```
+
+- `light` 的第四个数是亮度，0 到 1。`core: 0.6` 让里面六成一直全亮。要让火堆闪动，每帧稍微改一点大小就行。
+- `dark.show(shape)` 把一整块均匀照亮，适合表示“这个人看得见哪里”。
+- `sight` 的墙可以是一组方块和圆，也可以是 [Grid](grid.md)。别的地形就传一个函数，说明往某个方向能看多远。再后面的数是光能照进墙里多深，这样看得见墙的边。
+- `new Dark(color, 960)` 用更多像素，影子的边更清楚。柔和的光用默认的 480 就够。
+- 它只管画面。敌人看不看得见你，要由规则来算，比如用 `grid.clear`。
+- `dark.canvas` 就是那层黑，可以画进小地图，也可以用 `Sheet` 铺在 3D 世界的地上。
+
 ## Bits
 
 尘土、火花、光圈、飘起来的数字，这些转眼就没、不影响规则的东西。
@@ -86,6 +113,68 @@ art.draw(g, 'dog', 0, '#131a33', { x: 160, y: 200, size: 3 }, '#ffffff');   // �
 ```
 
 一个 `Figures` 里的图必须一样大。`wide`、`tall`、`lean`、`turn` 都从脚算起，所以压扁时脚不离地。描过边的图会留着，同一种颜色不会重做。
+
+## Moves
+
+走路、挥拳这类逐帧动画：几张图轮流显示，每张显示多久由你定。它只回答“现在该画第几张”，画还是交给 `Figures`，或者你自己的画法。
+
+::demo moves A D 走，空格出拳打柱子；手机上点远处走过去，点近处出拳
+
+<!-- given: import { Figures } from 'syndroo'; declare const g: CanvasRenderingContext2D, dt: number; declare const art: Figures<'cat'>, me: { x: number; y: number; vx: number }, pressed: boolean; -->
+```ts
+import { Moves } from 'syndroo';
+
+const look = new Moves({
+  stand: { show: [0] },
+  walk: { show: [1, 0, 2, 0], secs: 0.1 },               // 四张轮流，每张 0.1 秒
+  hit: { show: [3, 4, 5], secs: [0.12, 0.05, 0.15] },    // 每张各有各的时间
+  down: { show: [6, 7], once: true },                    // 停在最后一张
+}, 'stand');
+
+// 每一帧
+look.be(me.vx ? 'walk' : 'stand');     // 一直在做的事，每帧都说也不会从头开始
+if (pressed) look.play('hit');         // 盖在上面做一次，做完自己回去走路或站着
+look.step(dt);                         // 暂停时传 0
+art.draw(g, 'cat', look.picture, '#131a33', { x: me.x, y: me.y });
+```
+
+- 每个角色一个 `Moves`，动作表可以共用。
+- `look.busy` 说明 `play` 的动作还没做完，`look.stop()` 提前打断它，比如挨打的时候。
+- 跑得快，脚也要快：`look.step(dt, 1.5)`。只有走路这类一直在做的动作会变快，出拳不会。
+- `step` 在换图的那一帧返回 `true`，适合配脚步声和尘土。有没有打中由规则算，不要看画到了第几张。
+- 规则自己在数时间，或者按走过的距离换脚时，用 `pictureAt(动作, 数到几)`，`secs` 就是每张图占多少步或多远。
+
+## Tween
+
+标题弹出来、面板滑进来、被打的东西晃几下：一个数用一点时间变到另一个数。
+
+<!-- given: declare const g: CanvasRenderingContext2D, dt: number; -->
+```ts
+import { Tween, ease, mix, words } from 'syndroo';
+
+const title = new Tween(0), panel = new Tween(0);
+title.to(1, 0.3, ease.back).after(0, 0.2, ease.in, 1.5);   // 0.3 秒弹出来，停 1.5 秒，再收回去
+panel.to(1, 0.4);                                          // 不写时用 ease.out
+
+// 每一帧
+words(g, '第一波', 320, 80, 40 * title.step(dt), '#ffffff', '#131a33');
+g.fillRect(mix(-200, 20, panel.step(dt)), 60, 180, 90);    // 从画面外滑到 20
+```
+
+| 快慢 | 适合 |
+|---|---|
+| `ease.out` | 滑进来，越来越慢 |
+| `ease.in` | 退出去，越来越快 |
+| `ease.both` | 从一处挪到另一处 |
+| `ease.back` | 弹出来，先过头一点再回来 |
+| `ease.bounce` | 掉下来弹几下 |
+| `ease.spring` | 来回晃几下再停 |
+| `ease.line` | 一直一样快 |
+
+- 半路上再 `to` 别处，会从现在的位置接着走，不会跳。
+- 第四个参数是先等几秒，几个按钮各等一会儿，就会一个接一个进来。
+- 不用 `Tween` 也能单用：`ease.out(t / 0.3)`，时间没到是 0，过了是 1。
+- 玩家可能在系统里设了“减少动态效果”，大幅的移动可以把时间改成 0，它会立刻到位。
 
 ## words
 

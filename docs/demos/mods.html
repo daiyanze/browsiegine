@@ -1,0 +1,33 @@
+<div id="game"></div>
+<div id="desk">
+  <textarea id="code" spellcheck="false" aria-label="{{The mod|Mod 的代码}}">Stars.mod({
+  api: 1,
+  id: 'my-first-mod',
+  version: '1.0.0',
+  name: '{{My first mod|我的第一个 Mod}}',
+  drops: {
+    'gold-heart': {
+      name: '{{Heart|爱心}}',
+      points: 5,
+      color: '#ff7aa8',
+      speed: 90,
+      step(game, me, dt) {
+        me.x += Math.sin(game.time * 4) * 120 * dt;
+      },
+      caught(game) {
+        game.say('+5');
+      },
+    },
+  },
+});</textarea>
+  <div><button id="run">{{Run the mod|运行 Mod}}</button> <button id="none">{{Play without|不用 Mod}}</button></div>
+  <ul id="wrong" aria-live="polite"></ul>
+</div>
+<style>
+  body { display: grid; grid-template-columns: 1fr 1fr; height: 100vh; font: 15px system-ui; background: #131a33; color: #fff; }
+  #desk { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; }
+  #code { flex: 1; min-height: 0; resize: none; font: 13px/1.45 ui-monospace, monospace; white-space: pre; background: #0b0f1a; color: #dfe6ff; border: 1px solid #4c5f9e; border-radius: 8px; padding: 8px; }
+  button { font: 600 15px system-ui; min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: #ffd23d; color: #131a33; cursor: pointer; }
+  #none { background: #fff; }
+  #wrong { margin: 0; padding: 0; list-style: none; color: #ffb3c8; max-height: 40%; overflow: auto; }
+</style>
