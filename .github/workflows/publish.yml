@@ -23,6 +23,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: The repository keeps its own rules
+        run: bun test/repo.mjs
       - run: bun install --frozen-lockfile
       - name: The package for npm works
         run: bun run package
