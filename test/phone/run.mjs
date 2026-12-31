@@ -3,6 +3,8 @@
 //   bun test/phone/run.mjs safari    Safari on this Mac, through safaridriver
 //   bun test/phone/run.mjs iphone    Safari in the simulator that is booted; Xcode does the touching, see ios/
 //   bun test/phone/run.mjs android   Chrome in the emulator or on the phone that adb knows
+// A simulator at times draws nothing, plays nothing or takes no touch. The page sees that without the engine and says so,
+// the run ends with 2, and `… iphone again` or `… android again` restarts the simulator first.
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -14,7 +16,9 @@ const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, me
 const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const CHROME = 'com.android.chrome/com.google.android.apps.chrome.Main';
-const adb = (...a) => execFileSync('adb', ['shell', ...a], { encoding: 'utf8' });
+/** None of these may take forever: while one runs, nothing else here does. */
+const sh = (what, a, ms = 30000, more = {}) => execFileSync(what, a, { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', ...more });
+const adb = (...a) => sh('adb', ['shell', ...a]);
 mkdirSync(out, { recursive: true });
 
 // ---- the page, and what it says ----
@@ -30,6 +34,7 @@ const hear = (r) => {
   told = Date.now();
   if (r.about) console.log(`ON    ${r.about}  ${r.size.join(' ')}${r.secure ? '' : '  not secure'}`);
   else if (r.ask) { console.log(`      ${r.ask}`); n++; now = `${n} ${r.ask}`; asked.push(r.ask); }
+  else if (r.broke) why = r.broke;
   else if (r.done) { ended = true; now = `${++n} done`; }
   else { if (r.ok === false) failures++; else if (r.ok) passes++; console.log(`${r.ok === null ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.more ? `  ${r.more}` : ''}`); }
 };
@@ -53,8 +58,8 @@ async function fingers(page) {
   return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); } };
 }
 /** An emulator that is busy may not do what it is told the first time. */
-async function sure(act, done) {
-  for (let i = 0; i < 40; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
+async function sure(act, done, secs = 40) {
+  for (let i = 0; i < secs; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
   throw new Error(`the device does not obey: ${act}`);
 }
 const hands = {
@@ -67,7 +72,7 @@ const hands = {
   },
   async android() {
     console.log(`      ${adb('getprop', 'ro.product.model').trim()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
-    execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
+    sh('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
     adb('settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('settings', 'put', 'system', 'user_rotation', '0');
     // Otherwise a new Chrome asks its own questions over the page.
@@ -76,7 +81,7 @@ const hands = {
     adb('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS');
     adb('am', 'force-stop', 'com.android.chrome');
     adb('am', 'start', '-n', CHROME, '-a', 'android.intent.action.VIEW', '-d', 'about:blank');
-    execFileSync('adb', ['forward', 'tcp:8096', 'localabstract:chrome_devtools_remote']);
+    sh('adb', ['forward', 'tcp:8096', 'localabstract:chrome_devtools_remote']);
     const { chromium } = await playwright();
     let browser;
     // `noDefaults`, or the page would believe that it is always looked at.
@@ -92,7 +97,7 @@ const hands = {
         await wait(3000);
         await sure(() => adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', CHROME), front);
       },
-      shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => browser.close(),
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, sh('adb', ['exec-out', 'screencap', '-p'], 30000, { encoding: 'buffer', maxBuffer: 1 << 26 })), close: () => browser.close(),
     };
   },
   async safari() {
@@ -110,7 +115,7 @@ const hands = {
   },
   /** The test in ios/ looks at `/next` by itself. */
   async iphone() {
-    const id = Object.values(JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'])).devices).flat()[0]?.udid;
+    const id = Object.values(JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], 60000)).devices).flat()[0]?.udid;
     if (!id) throw new Error('no simulator is booted');
     execFileSync('xcodegen', ['-q'], { cwd: 'test/phone/ios' });
     // Everything Xcode keeps is large, so only the pictures go to the rest.
@@ -130,9 +135,34 @@ const hands = {
   },
 };
 
+/** A simulator that was turned off and on again. */
+const fresh = {
+  iphone() {
+    const id = Object.values(JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], 60000)).devices).flat()[0]?.udid;
+    if (!id) throw new Error('no simulator is booted');
+    sh('xcrun', ['simctl', 'shutdown', id], 120000);
+    sh('xcrun', ['simctl', 'boot', id], 120000);
+    sh('xcrun', ['simctl', 'bootstatus', id, '-b'], 480000);
+  },
+  async android() {
+    try { sh('adb', ['emu', 'kill']); } catch { /* It does not even hear that. */ }
+    await wait(5000);
+    try { execFileSync('pkill', ['-9', '-f', 'qemu-system']); } catch { /* Gone already. */ }
+    spawn(`${process.env.ANDROID_HOME}/emulator/emulator`, ['-avd', 'test', '-port', '5554', '-no-snapshot', ...process.env.EMULATOR.split(' ')], { detached: true, stdio: 'ignore' }).unref();
+    await sure(() => {}, () => { try { return adb('getprop', 'sys.boot_completed').trim() === '1'; } catch { return false; } }, 240);
+    adb('input', 'keyevent', '82');
+  },
+};
+
+/** Not longer than that, and not after the page has given up. */
+const within = (ms, what) => { let t; return Promise.race([what, new Promise((_, no) => { const end = Date.now() + ms; t = setInterval(() => { if (why) no(why); else if (Date.now() > end) no(new Error('the device does not answer')); }, 200); })]).finally(() => clearInterval(t)); };
+// Whatever else may hang.
+setTimeout(() => { console.log(`BROKE  ${why || 'nothing goes on any more'}`); process.exit(2); }, process.argv[3] === 'again' ? 1300000 : 800000).unref();
+
 let hand;
 try {
-  hand = await hands[how]();
+  if (process.argv[3] === 'again') { console.log('      a fresh start'); await fresh[how]?.(); }
+  hand = await within(180000, hands[how]());
   told = Date.now();
   const begun = Date.now();
   // The simulator has to build and begin first.
@@ -151,16 +181,18 @@ try {
     if (!next) continue;
     await wait(300);
     const [what, ...rest] = next.split(' '), name = rest.join(' ');
-    await hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}`);
-    if (what === 'press') await hand.press(name);
-    else if (what === 'push') await hand.push(name);
-    else if (what === 'type') { await hand.type(name); await wait(400); await hand.shot(`${how}-${n}-typed`); await hand.press('Send'); }
-    else if (what === 'turn') await hand.turn(name !== 'back');
-    else if (what === 'leave') await hand.leave();
+    await within(90000, hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}`));
+    if (what === 'press') await within(90000, hand.press(name));
+    else if (what === 'push') await within(90000, hand.push(name));
+    else if (what === 'type') await within(90000, (async () => { await hand.type(name); await wait(400); await hand.shot(`${how}-${n}-typed`); await hand.press('Send'); })());
+    else if (what === 'turn') await within(90000, hand.turn(name !== 'back'));
+    else if (what === 'leave') await within(90000, hand.leave());
   }
-} catch (e) { why = String(e.stack ?? e); }
-await hand?.shot?.(`${how}-end`).catch(() => {});
-await hand?.close().catch((e) => console.log(String(e)));
+} catch (e) { why ||= String(e.stack ?? e); }
+// Even these may hang on one that is broken.
+const enough = (ms, what) => Promise.race([what, wait(ms)]);
+await enough(30000, hand?.shot?.(`${how}-end`).catch(() => {}));
+await enough(150000, hand?.close().catch((e) => console.log(String(e))));
 server.close();
 if (why) console.log(`BROKE  ${why}`);
 console.log(`${how}: ${passes} passed, ${failures} failed`);
