@@ -15,8 +15,8 @@ const SITE = 'https://syndroo.com';
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const PAGES = ['index', 'start', 'rules', 'controls', 'sound', 'save', 'draw', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
-const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 7], ['世界', 7, 11], ['一起玩', 11, 12], ['查阅', 12, 14]], en: [['Begin', 0, 3], ['For every game', 3, 7], ['Worlds', 7, 11], ['Together', 11, 12], ['Look up', 12, 14]] };
+const PAGES = ['index', 'start', 'rules', 'controls', 'sense', 'sound', 'save', 'draw', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
+const GROUPS = { zh: [['开始', 0, 3], ['通用部分', 3, 8], ['世界', 8, 12], ['一起玩', 12, 13], ['查阅', 13, 15]], en: [['Begin', 0, 3], ['For every game', 3, 8], ['Worlds', 8, 12], ['Together', 12, 13], ['Look up', 13, 15]] };
 const UI = {
   zh: { lang: 'zh-CN', other: 'en', switch: 'English', dark: '深色模式', menu: '目录', source: '看这个例子的源码', open: '单独打开', next: '下一页', edit: '在 GitHub 上修改这一页', site: 'Syndroo 文档', skip: '跳到正文', licence: 'MIT 许可', copy: '复制', copied: '已复制' },
   en: { lang: 'en', other: 'zh', switch: '中文', dark: 'Dark mode', menu: 'Contents', source: 'Source of this example', open: 'Open on its own', next: 'Next', edit: 'Edit this page on GitHub', site: 'Syndroo docs', skip: 'Skip to content', licence: 'MIT licence', copy: 'Copy', copied: 'Copied' },
