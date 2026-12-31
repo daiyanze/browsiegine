@@ -15,6 +15,8 @@ export { Motion } from './motion';
 export { Mic } from './mic';
 export { Webcam } from './webcam';
 export { Menu, ahead } from './menu';
+export type { Screen } from './shell';
+export { Shell } from './shell';
 export { Nudges } from './nudges';
 export type { Hiss, Note } from './synth';
 export { Synth } from './synth';
