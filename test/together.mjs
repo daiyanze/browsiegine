@@ -159,7 +159,7 @@ const cases = {
       const box = document.createElement('div');
       document.body.append(box);
       Object.assign(d, { heard: [], wrong: [], look: null, took: [] });
-      d.frame = new ModFrame(box, { script, mods: d.m.files, onProblem: (p) => d.wrong.push(p.text), onSay: (m) => { d.heard.push(m); if (m.look) d.look = m.look; if (m.ping) d.frame.tell({ pong: 1 }); if (m.took) d.took.push(m.took); } });
+      d.frame = new ModFrame(box, { script, mods: d.m.files, onProblem: (p) => d.wrong.push(p.text), onSay: (m) => { d.heard.push(m); if (m.look) d.look = m.look; if (m.ping) d.frame.tell({ pong: 1 }); if (m.took !== undefined) d.took.push(m.took); } });
       d.unshare = shareRoom(d.frame, d.room);
     }
     const look = async (d) => { d.look = null; d.frame.tell({ look: 1 }); await until(() => d.look, 2000); return d.look; };
@@ -176,7 +176,9 @@ const cases = {
     await wait(400);
     r['a frame cannot speak for the room'] = [a, b, c].every((d) => !d.ended && !d.said.length && d.room.lead === 0 && d.room.seats.length === 3);
     for (let i = 0; i < 40; i++) { b.frame.tell({ ping: 1 }); await wait(10); }
+    await until(() => b.took.length === 40, 2000);
     const took = b.took.sort((x, y) => x - y)[20];
+    r['every word through the page is answered'] = b.took.length === 40;
     r[`the way through the page is short (${took.toFixed(2)} ms there and back)`] = took < 5;
     const before = (await look(a)).s;
     a.frame.stop(); a.room.leave();
