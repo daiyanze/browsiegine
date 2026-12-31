@@ -2,7 +2,7 @@
 # syndroo. What is already out is left alone, so a run that failed halfway can simply run again.
 # npm lets this file publish without a token ("trusted publisher" in the settings of the package), so
 # do not rename it. Nothing goes to npm while package.json says "private": true.
-name: Release
+name: Publish
 on:
   push:
     branches: [main]
