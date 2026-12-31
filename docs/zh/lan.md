@@ -129,11 +129,54 @@ room.on('host', (id) => show(id === room.me ? '现在你是房主' : `玩家 ${i
 - 座位号不变，但房主不一定是 0，也会中途变。判断房主用 `room.host` 和 `room.lead`。
 - 房主退出或网页关掉，几乎马上换人。没有声音，或者切走、锁屏，满 5 秒才换。还没开局时，没有声音要等 15 秒，切走不算。
 - 座位号最小、没有切走的人接替，他也接管开门和房间码。
-- 原来的房主 15 秒内回来，座位还在，变成普通玩家接着玩。更久就进不来了，会收到 `ended`。
-- 不会有两个房主管同一群人。三个人以上时，只有自己断网的那台会收到 `ended`，不会自己当房主。只有两个人时分不清是谁断了，两边可能各自玩下去，15 秒内重新连上才会合回一局。
+- 原来的房主 15 秒内回来，座位还在，变成普通玩家接着玩。更久就进不来了，会收到 `ended`，除非写了下面的 `back`。
+- 不会有两个房主管同一群人。三个人以上时，只有自己断网的那台会收到 `ended`，不会自己当房主。只有两个人时分不清是谁断了，两边可能各自玩下去，15 秒内重新连上才会合回一局。写了 `back` 就没有这个问题。
 - 朋友之间会提前连好，所以换人不用配对服务。两位朋友要是互相连不上，换人后就有一位会离开。
 - 换人前后那一刻的 `say` 和 `tell` 可能丢，最后几步也可能重算。
 - 房间里的人都要信得过：改过的游戏可以抢着当房主。
+
+### 掉线了，自己连回来
+
+写上 `back: 60`，掉线的人座位保留 60 秒。他的设备会自己重连，刷新网页也能回到原来的座位，分数还在。
+
+<!-- given: import type { Meet } from 'syndroo/lan'; import { Room } from 'syndroo/lan'; declare const lobby: Meet, enter: (room: Room) => void, begin: (round: number) => void, show: (text: string) => void; -->
+```ts
+const about = { game: 'mygame', version: 1, meet: lobby, handover: true, back: 60 };
+
+function listen(room: Room) {
+  room.on('seats', (all) => { for (const s of all) if (s.gone) show(`玩家 ${s.id} 正在重连`); });
+  room.on('link', (up) => {                  // 自己这台掉线了，或者回来了
+    show(up ? '重新连上了' : '正在重连');
+    if (up && room.round !== null) begin(room.round);   // 局号没变就不用重建 Match
+  });
+}
+
+// 网页刚打开：刚才在某个房间里，就回去
+if (Room.before(about)) {
+  const room = await Room.back(about);       // 回不去会抛出 LanError
+  listen(room);
+  enter(room);
+  if (room.round !== null) begin(room.round);           // 那边正在玩这一局，用这个局号新建 Match
+}
+```
+
+| 和重连有关的 | 做什么 |
+|---|---|
+| `seats` 里的 `gone` | 这个人掉线了，座位还给他留着 |
+| `linked`、`on('link')` | 自己这台有没有连着；断开或连回来时触发 |
+| `round` | 正在玩的局号，没在玩是 `null` |
+| `Room.before(about)` | 这个网页刚才所在房间的房间码，没有就是 `''` |
+| `Room.back(about)` | 回到那个房间，最多试 20 秒。`why` 是 `closed` 表示座位已经不留了 |
+
+- 掉线的人没有操作，规则里他的玩家要留着。看 `seats` 决定删不删人的游戏，等座位真的没了再删。
+- 主动离开（`leave`）的座位马上空出来。关掉网页分不清是不是刷新，所以也会保留。房主可以用 `remove(id)` 提前放掉一个座位。
+- 时间到了还没连上，自己会收到 `ended`，值是 `lost`。
+- 重连要靠配对服务找到房主，所以开局后房间码一直占着，但新来的人仍然进不来。只断了局域网、还能上外网时，会一直试到时间用完。
+- **和 `handover` 一起用最好。** 房主掉线，别人接替，原房主回来当普通玩家。只有两个人时，剩下的那位先去问房主还在不在，确认不在才接替，房主崩溃约需 6 秒，断网约需 10 秒。万一两边都当了房主，连上后会合成一局，以后接替的那位为准。
+- 不写 `handover`，房主刷新网页这一局就结束了，但房主的网络断一会儿没关系，朋友会等他。
+- 所有人一起断网也能接着玩：网络恢复后，先连上的当房主，其他人回到他那里。
+- 语音会自己接上，但刷新网页后要重新打开麦克风。聊天会补上最近 30 秒里错过的，刷新网页后之前的记录就没了。
+- 能回到座位的凭证存在这台设备的浏览器里。开着 `handover` 时，同一房间的每台设备都知道所有人的凭证，因为谁都可能接着当房主。
 
 ## 语音
 
@@ -224,7 +267,7 @@ chat.quick('gather');
 
 ## 怎么找到彼此
 
-浏览器不能自己发现旁边的设备，所以开局前要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
+浏览器不能自己发现旁边的设备，所以开局前（以及掉线重连时）要靠一个小服务交换连接信息。它的源码在 [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet)，能放在 Cloudflare 的免费档上，请部署自己的一份。它不经手游戏内容，也不存任何东西。
 
 开发时用 `meetTabs()` 代替 `meet(…)`，不用服务，就能在同一个浏览器的几个标签页之间试。想用别的办法，自己写一个 `Meet` 即可。
 

@@ -129,11 +129,54 @@ room.on('host', (id) => show(id === room.me ? 'You are the host now' : `Player $
 - Seats stay the same, but the host need not be 0 and may change. Ask `room.host` and `room.lead`.
 - When the host leaves or closes the page, somebody follows almost at once. After silence, or when the host looks at something else or locks the phone, it takes 5 seconds. Before a round, silence has to last 15 seconds, and looking away does not count.
 - The lowest seat follows whose player is not looking at something else. It takes over the door and the code as well.
-- A host who is back within 15 seconds still has the seat and plays on as a guest. After that there is no way in, and `ended` says so.
-- No two hosts ever lead the same people. With three or more, a device that alone lost the network gets `ended` and does not become a host. With two, nobody can tell whose line broke, so both may play on alone, and become one round again only if they connect within 15 seconds.
+- A host who is back within 15 seconds still has the seat and plays on as a guest. After that there is no way in, and `ended` says so, unless there is `back`, see below.
+- No two hosts ever lead the same people. With three or more, a device that alone lost the network gets `ended` and does not become a host. With two, nobody can tell whose line broke, so both may play on alone, and become one round again only if they connect within 15 seconds. With `back` that does not happen.
 - Guests are connected to each other beforehand, so none of this needs the meeting service. If two of them cannot reach each other, one has to leave when the host changes.
 - What is said with `say` or `tell` just then may get lost, and the last few steps may be played again.
 - Everybody in the room has to be trusted: a game that was tampered with can make itself the host.
+
+### Coming back after dropping out
+
+With `back: 60` the seat of somebody who dropped out is kept for 60 seconds. The device comes back by itself, and so does a page that was loaded anew, into the same seat with the same score.
+
+<!-- given: import type { Meet } from 'syndroo/lan'; import { Room } from 'syndroo/lan'; declare const lobby: Meet, enter: (room: Room) => void, begin: (round: number) => void, show: (text: string) => void; -->
+```ts
+const about = { game: 'mygame', version: 1, meet: lobby, handover: true, back: 60 };
+
+function listen(room: Room) {
+  room.on('seats', (all) => { for (const s of all) if (s.gone) show(`Player ${s.id} is reconnecting`); });
+  room.on('link', (up) => {                  // this device dropped out, or is back
+    show(up ? 'Connected again' : 'Trying to come back');
+    if (up && room.round !== null) begin(room.round);   // the same number as before needs no new Match
+  });
+}
+
+// The page was just opened: back to the room it was in, if there was one.
+if (Room.before(about)) {
+  const room = await Room.back(about);       // throws a LanError if there is no way back
+  listen(room);
+  enter(room);
+  if (room.round !== null) begin(room.round);           // they are playing: make a Match with this number
+}
+```
+
+| For coming back | What it does |
+|---|---|
+| `gone` in `seats` | This player dropped out, and the seat is kept |
+| `linked`, `on('link')` | Whether this device is connected; it dropped out or is back |
+| `round` | The number of the match that is on, or `null` |
+| `Room.before(about)` | The code of the room this page was just in, or `''` |
+| `Room.back(about)` | Goes back to it, trying for 20 seconds at most. A `why` of `closed` means that the seat is not kept any more |
+
+- Whoever dropped out has no input, but the rules should leave that player in. A game that takes players out by `seats` should wait until the seat is really gone.
+- A seat is free at once when its player leaves with `leave`. A page that is closed looks just like one that is loaded anew, so that seat is kept. The host can give a seat free earlier with `remove(id)`.
+- When the time is up, the device that dropped out gets `ended` with `lost`.
+- The way back goes by the meeting service, so the code stays taken during a round. Nobody new comes in by it. A device that lost the local network but still has the internet tries until the time is up.
+- **It is best together with `handover`.** When the host drops out, somebody else takes over, and the old host comes back as a guest. With only two, the other one first asks whether the host is still there and takes over only if not: about 6 seconds after a crash, about 10 when the host is offline. Should there be two hosts after all, they become one round again once they are connected, and the one who took over last counts.
+- Without `handover` the round is over when the host loads the page anew. A host whose network is gone for a while does no harm, because the guests wait.
+- When everybody is offline at once, the round goes on too: whoever is back first is the host, and the others come back to it.
+- The voice connects again by itself, but after loading the page anew the microphone has to be opened again. The chat brings what was missed in the last 30 seconds; a page that was loaded anew has lost the lines from before.
+- What proves whose seat it is stays in the browser of that device. With `handover` every device in the room knows it for all seats, because any of them may become the host.
 
 ## Talking
 
@@ -224,7 +267,7 @@ For the line to type in there is [`Typing`](controls.md#typing), which takes car
 
 ## Finding each other
 
-A browser cannot look for devices nearby, so a small service passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
+A browser cannot look for devices nearby, so a small service, also used to come back after dropping out, passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
 
