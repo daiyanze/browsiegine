@@ -144,4 +144,4 @@ function frame(): void {
 - An iPhone may ask again every time the page is opened. After a no, pressing the button again may not ask once more. Tell the player to open the page or Safari again.
 - Safari has neither the light sensor nor the proximity sensor, and in Chrome they do not work by default, so the engine leaves both out.
 
-The automatic checks only run in Chrome, with made-up sensors, a made-up microphone and a made-up camera. Swings were tried on one iPhone, the rest was not. A real Android phone and a real camera have not been tried yet.
+The automatic checks only run in Chrome, with made-up sensors, a made-up microphone and a made-up camera. Tilting, shaking, swings, the microphone and the camera were tried on one real iPhone. A real Android phone has not been tried yet.
