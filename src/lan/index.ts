@@ -11,3 +11,7 @@ export type { Line, Said } from './chat';
 export { Chat } from './chat';
 export type { NoMic, Speaker } from './voice';
 export { MicError, Voice } from './voice';
+export type { Phones } from './remote';
+export { Remote, Remotes } from './remote';
+export type { Handheld } from './handset';
+export { Handset } from './handset';

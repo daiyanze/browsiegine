@@ -12,6 +12,7 @@ export type { PadButton, PadCap, PadKind } from './pad';
 export { Pad } from './pad';
 export type { NoSense } from './sense';
 export { SenseError } from './sense';
+export type { Swing } from './motion';
 export { Motion } from './motion';
 export { Mic } from './mic';
 export { Webcam } from './webcam';

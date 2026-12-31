@@ -94,6 +94,8 @@ const controls = new Controls({ jump: { keys: ['Space'] } }, {
 input.attach();   // after the Controls are made
 ```
 
+The `acts` in `more` gives the names of the actions that are held down, so that buttons can come from elsewhere too, such as [another phone](remote.md): `acts: () => remote.take()`.
+
 ### Which devices work
 
 - Keyboard, mouse, touch, and the gamepads that the browser knows, see [what browsers do not allow](#what-browsers-do-not-allow).
