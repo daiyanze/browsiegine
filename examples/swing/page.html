@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>挥拍 · Syndroo</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#12352b;color:#f4f7f2;font:18px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+h1{font-size:34px;line-height:1.2;margin:0}p{margin:0;color:#bcd3c6}
+button{font:inherit;font-weight:600;min-height:52px;border-radius:10px;border:0;padding:0 22px;background:#e8f04a;color:#12352b;cursor:pointer}
+button.plain{background:#24584a;color:#f4f7f2}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#invite{position:fixed;inset:0;display:flex;flex-wrap:wrap;place-content:center;align-items:center;gap:28px 44px;padding:24px;background:#12352be8;overflow:auto}
+#invite>div{display:grid;gap:14px;max-width:380px}
+#qr{width:240px;height:240px}#qr svg{display:block;width:100%;height:100%;border-radius:10px;shape-rendering:crispEdges}
+#code{font-size:56px;font-weight:700;line-height:1.1;letter-spacing:.12em;color:#fff}
+#told{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px);text-align:center;font-size:44px;font-weight:700;line-height:1.3;pointer-events:none;text-shadow:0 2px 8px #0008}
+#told small{display:block;font-size:20px;font-weight:400}
+#numbers{position:fixed;left:16px;top:16px;width:290px;padding:14px 18px;border-radius:14px;background:#0b241dd9;font-size:15px;pointer-events:none}
+#numbers dl{display:grid;grid-template-columns:1fr auto;gap:2px 14px;margin:0}#numbers dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#score{position:fixed;right:20px;top:12px;font-size:44px;font-weight:700;text-align:right;line-height:1.2;pointer-events:none}#score small{display:block;font-size:16px;font-weight:400;color:#bcd3c6}
+#bar{position:fixed;right:16px;bottom:16px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}#bar button{min-height:44px;padding:0 16px;font-size:16px}
+#result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));display:grid;gap:14px;padding:22px;border-radius:14px;background:#0b241df5}
+#result pre{margin:0;white-space:pre-wrap;font:15px/1.7 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+#result div{display:flex;flex-wrap:wrap;gap:10px}
+#phone{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));background:#12352b}
+#phone button{font-size:22px;min-height:72px}
+#phone #hit{flex:1;font-size:34px;background:#24584a;color:#f4f7f2}#phone #hit.on{background:#e8f04a;color:#12352b}
+</style>
+</head>
+<body>
+<main id="screen" hidden>
+  <canvas aria-label="网球场" data-en-label="The court"></canvas>
+  <dl id="score"></dl>
+  <section id="numbers"><dl></dl></section>
+  <div id="told" role="status"></div>
+  <div id="bar"><button class="plain" id="play" data-en="Play">打球</button><button class="plain" id="test" data-en="Test accuracy">测准不准</button><button class="plain" id="other" data-en="Another phone">换手机</button></div>
+  <section id="invite">
+    <div id="qr"></div>
+    <div><h1 data-en="Your phone is the racket">手机就是球拍</h1><p data-en="Scan this with a phone on the same Wi-Fi. This screen shows the game.">用同一个 Wi-Fi 下的手机扫这个码，画面留在这台电脑上。</p><p id="code"></p><p id="door"></p></div>
+  </section>
+  <section id="result" hidden><h1 data-en="Result">测试结果</h1><pre></pre><div><button id="copy" data-en="Copy">复制结果</button><button id="save" data-en="Save the movements">保存动作记录</button><button class="plain" id="done" data-en="Close">关掉</button></div></section>
+</main>
+<main id="phone" hidden>
+  <h1 data-en="Swing the phone">挥动手机</h1>
+  <p id="say" role="status"></p>
+  <button id="join" data-en="Use as a racket">当球拍用</button>
+  <button id="level" class="plain" hidden data-en="Point at the screen, then press">对准大屏幕，按一下</button>
+  <button id="hit" data-b="serve" hidden data-en="Serve">发球</button>
+</main>
+<script>{{script}}</script>
+</body>
+</html>

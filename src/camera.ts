@@ -1,6 +1,8 @@
-/** Makes a canvas fill the window and returns its pixels for each CSS pixel, at most `most`. */
+import { picture } from './picture';
+
+/** Makes a canvas fill the window and returns its pixels for each CSS pixel, at most `most` and `picture.sharp`. */
 export function fillWindow(c: HTMLCanvasElement, most = 2): number {
-  const d = Math.min(most, devicePixelRatio || 1);
+  const d = picture.scale(most);
   c.width = Math.round(innerWidth * d);
   c.height = Math.round(innerHeight * d);
   return d;

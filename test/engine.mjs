@@ -9,11 +9,12 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const files = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join('src', f));
 {
   const odd = [], solid = [], lan = [];
-  for (const f of files) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']*)'/g)) {
+  for (const f of files) for (const [all, m] of readFileSync(f, 'utf8').matchAll(/(?:^import type [^']*|from|import)\s*\(?\s*'([^']*)'/gm)) {
     const inner = f.startsWith('src/solid/');
     if (/^three(\/(webgpu|tsl))?$/.test(m) ? !inner : !m.startsWith('.') || relative('src', join(dirname(f), m)).startsWith('..')) odd.push(`${f}: ${m}`);
     if (!inner && /solid/.test(m)) solid.push(`${f}: ${m}`);
-    if (!f.startsWith('src/lan/') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
+    // What is only a type brings no code along.
+    if (!f.startsWith('src/lan/') && !all.startsWith('import type ') && /\blan\b/.test(m)) lan.push(`${f}: ${m}`);
   }
   check('nothing comes from outside, and only the solid part knows three.js', files.length > 20 && !odd.length, odd.join(' | '));
   check('the flat part does not bring the solid one along', !solid.length, solid.join(' | '));
@@ -34,7 +35,7 @@ globalThis.removeEventListener = page.removeEventListener.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -46,6 +47,37 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   const had = n; loop.rest(); at(20000);
   check('nor after a pause', n === had);
   check('the rest lies between two steps', loop.between >= 0 && loop.between < 1);
+}
+{
+  // Screens are never quite exact, and none may lose a picture because of it.
+  const rate = (hz, fps) => {
+    let drawn = 0, sum = 0, t = 1000, wide = 0;
+    picture.fps = fps;
+    const loop = new Loop((dt) => { drawn++; sum += dt; wide = Math.max(wide, dt); });
+    loop.start();
+    for (let i = 0; i < hz * 20; i++) { t += 1000 / hz + (i % 2 ? 0.2 : -0.2); const f = frames; frames = []; for (const g of f) g(t); }
+    loop.stop(); picture.fps = 0;
+    return { fps: drawn / 20, secs: sum, wide };
+  };
+  for (const [hz, fps, want] of [[60, 60, 60], [59.94, 60, 59.94], [60.3, 60, 60.3], [120, 60, 60], [144, 60, 60], [90, 60, 60], [120, 30, 30], [120, 0, 120]]) {
+    const r = rate(hz, fps);
+    check(`a screen of ${hz} Hz shows ${want} when ${fps || 'all'} are wanted, and time runs as fast`, Math.abs(r.fps - want) < 0.3 && Math.abs(r.secs - 20) < 0.1 && r.wide < 2.2 / (fps || hz), JSON.stringify(r));
+  }
+}
+{
+  let moves = true, drawn = 0, t = 0;
+  const loop = new Loop(() => { if (loop.due(moves)) drawn++; });
+  /** So many frames of 10 ms, and how many of them were drawn. */
+  const run = (n) => { drawn = 0; for (let i = 0; i < n; i++) { const f = frames; frames = []; t += 10; for (const g of f) g(t); } return drawn; };
+  loop.start();
+  check('what moves is drawn every time', run(100) === 100);
+  moves = false;
+  check('what stands still is drawn for half a second more', run(100) === 50, String(drawn));
+  check('and then no longer', run(1000) === 0);
+  for (const e of ['resize', 'click', 'keydown']) { page.dispatchEvent(new Event(e)); const n = run(200); check(`but again after a ${e}`, n > 40 && n < 60, String(n)); }
+  moves = true; check('and at once when it moves', run(3) === 3);
+  moves = false; run(100); loop.stop(); page.dispatchEvent(new Event('resize')); loop.start();
+  check('stopped, it hears nothing', run(100) === 0, String(drawn));
 }
 {
   const g = new Grid(20, 12);

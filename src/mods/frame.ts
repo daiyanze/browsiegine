@@ -36,13 +36,18 @@ export interface FrameOptions {
   frames?: string[];
 }
 
-const POLICY = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'";
-/** Runs in the frame before all else: waits for the game, answers when asked, and tells of errors that nobody caught. */
+const POLICY = "default-src 'none'; script-src 'unsafe-inline' data: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'";
+/**
+ * Runs in the frame before all else: waits for the game, answers when asked, and tells of errors that nobody caught.
+ * The mods come as addresses of their own, because Safari keeps to itself what is wrong with a script that has
+ * none. They are only read here, `Door` runs them: in a function, so that two can use the same names, and all on
+ * one line with the text, so that lines are counted right.
+ */
 const FIRST = `(() => {
   const up = parent, tell = (m) => up.postMessage(m, '*');
-  let all;
+  let all, now = -1;
   const wrong = (text, file, line, stack) => {
-    const m = /syndroo-mod-(\\d+)\\.js(?::(\\d+))?/.exec(file + '\\n' + stack), n = all && all.now >= 0 ? all.now : m ? +m[1] : -1, mod = n >= 0 && all.mods[n];
+    const m = /syndroo-mod-(\\d+)\\.js(?:.*?:(\\d+):\\d+)?/.exec(file + '\\n' + stack), n = now >= 0 ? now : m ? +m[1] : -1, mod = n >= 0 && all.mods[n];
     tell(mod ? { syndroo: 'problem', why: 'mod', mod: mod.name, at: '', text, line: line || (m && +m[2]) || undefined } : { syndroo: 'problem', why: 'game', mod: '', at: '', text });
   };
   addEventListener('error', (e) => { if (e.message) wrong(e.message, e.filename, e.lineno, e.error && e.error.stack); });
@@ -52,9 +57,13 @@ const FIRST = `(() => {
     if (e.source !== up || !d) return;
     if (d.syndroo === 'ping') tell({ syndroo: 'here' });
     if (d.syndroo !== 'open' || all) return;
-    all = globalThis.syndrooFrame = { data: d.data, mods: d.mods, now: -1 };
-    const s = document.createElement('script');
-    s.type = 'module'; s.textContent = d.script; document.head.append(s);
+    all = globalThis.syndrooFrame = { data: d.data, mods: d.mods, code: [] };
+    const add = (o) => document.head.append(Object.assign(document.createElement('script'), o));
+    Promise.all(d.mods.map((m, n) => m.script && new Promise((onload) => {
+      const text = '/*syndroo-mod-' + n + '.js*/syndrooFrame.code[' + n + '] = function () { ' + m.text + '\\n};\\n//# sourceURL=syndroo-mod-' + n + '.js';
+      // A site with strict rules may forbid that. Then without the address.
+      add({ onload, onerror: () => { now = n; add({ textContent: text }); now = -1; onload(); }, src: 'data:text/javascript;charset=utf-8,' + encodeURIComponent(text.toWellFormed()) });
+    }))).then(() => add({ type: 'module', textContent: d.script }));
   });
 })()`;
 
@@ -83,6 +92,8 @@ export class ModFrame {
   private asked = 0;
   private told = 0;
   private stopped = false;
+  /** For `shareRoom`: what the frame says to the room, and null when it stops. @internal */
+  onRoom: ((m: object | null) => void) | null = null;
 
   constructor(box: HTMLElement, private o: FrameOptions) {
     lock(o.frames ?? []);
@@ -116,9 +127,11 @@ export class ModFrame {
     removeEventListener('message', this.hear);
     removeEventListener('focus', this.focus);
     this.element.remove();
+    this.onRoom?.(null);
   }
 
-  private post(m: object): void { this.element.contentWindow?.postMessage(m, '*'); }
+  /** @internal */
+  post(m: object): void { this.element.contentWindow?.postMessage(m, '*'); }
   /** Not while the player is typing somewhere else on the page. */
   private focus = (): void => { const a = document.activeElement; if (!a || a === document.body || a === this.element) this.element.focus(); };
   /** By the count of questions, not by the clock: if the page itself stood still, nobody could have answered. */
@@ -132,6 +145,7 @@ export class ModFrame {
     const m = e.data as Record<string, unknown> | null;
     if (e.source !== this.element.contentWindow || typeof m !== 'object' || !m) return;
     if (m.syndroo === 'here') this.asked = 0;
+    else if (m.syndroo === 'room') { if (m.m && typeof m.m === 'object') this.onRoom?.(m.m); }
     else if (m.syndroo === 'say') this.o.onSay?.(m.said);
     else if (m.syndroo === 'problem') {
       const s = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : '');

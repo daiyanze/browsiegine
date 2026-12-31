@@ -70,7 +70,11 @@ button.onclick = async () => {
 - 按 Esc 不改，这时得到假；`cancel()` 也一样。
 - 键盘和手柄各改各的，按的是哪种就改哪种。鼠标按钮和触屏按钮不能改。
 - `cap('jump', 'keys')` 和 `cap('jump', 'pad')` 分别给出两种设备上的名字，适合设置页。
-- `reset()` 恢复成游戏原来的。
+- `ask('jump', 'pad')` 只等手柄，`ask('jump', 'keys')` 只等键盘。
+- `suggest({ left: 'KeyJ' })` 换掉一开始的键，例如玩家给所有游戏统一设好的。玩家在这个游戏里改过的优先。
+- 改过以后，这个动作原来的键都不再管用，第二个键（例如方向键）也一样。提示里要写两个键时，先用 `keys('left')` 看看它们还在不在。
+- `reset()` 恢复成一开始的。
+- 整个设置页可以交给 [`Settings`](settings.md)。
 - 写了 `save` 就会记住。这个名字发布后不要改。
 
 ### 震动
@@ -89,6 +93,8 @@ const controls = new Controls({ jump: { keys: ['Space'] } }, {
 });
 input.attach();   // 在建好 Controls 之后
 ```
+
+`more` 里的 `acts` 给出现在按着的动作名，按钮就能从别处来，例如[另一部手机](remote.md)：`acts: () => remote.take()`。
 
 ### 哪些设备能用
 
@@ -255,7 +261,7 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 - 输入框放在 `form` 里时，整个 `form` 一起显示和隐藏。点里面别的按钮，手机键盘不会收起。
 - 手机键盘会挡住屏幕下半部分，输入框放在上面。字不要小于 16 像素，否则 iPhone 会放大网页。
 - 和 `Input` 一起用时，要在它的 `attach` 之前建。
-- 只在 Chrome 里测过，iPhone 和真手机的键盘还没有试过。
+- 在 Chrome、Safari 和手机模拟器里测过，真手机的键盘还没有试过。
 
 ## Menu
 

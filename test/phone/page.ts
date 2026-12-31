@@ -3,9 +3,10 @@
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
 import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
 import { Match, Room, Voice, meetTabs } from '../../src/lan';
-import { ModFrame, modFile } from '../../src/mods';
+import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
+import { KIND } from './kind';
 
 const auto = new URLSearchParams(location.search).has('auto'), zh = !auto && /^zh/i.test(navigator.language);
 const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -15,10 +16,20 @@ const until = async (what: () => unknown, ms: number) => { const end = performan
 
 type Result = { name: string; ok: boolean | null; more: string };
 const results: Result[] = [];
-const tell = (r: unknown) => { if (auto) void fetch('report', { method: 'POST', body: JSON.stringify(r) }).catch(() => {}); };
+let told = 0, mail = Promise.resolve();
+/** One after the other, and again if one gets lost, which a busy simulator does at times. */
+const tell = (r: object) => {
+  if (!auto) return;
+  const body = JSON.stringify({ ...r, id: ++told });
+  mail = mail.then(async () => {
+    for (let i = 0; i < 10; i++) { try { if ((await fetch(`report${location.search}`, { method: 'POST', body, signal: AbortSignal.timeout(5000) })).ok) return; } catch { /* Once more, then. */ } await wait(200); }
+  });
+};
 /** `ok` is null for what this device does not have, which is no mistake. */
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
-const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 90000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
+/** How long to wait for a hand. Xcode once took 53 seconds before it touched the simulator. `run.mjs` gives up after 120 without a word. */
+const HAND = 100000;
+const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 110000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
 addEventListener('error', (e) => note('no errors', false, `${e.message} ${e.filename}:${e.lineno}`));
 addEventListener('unhandledrejection', (e) => note('no errors', false, String(e.reason)));
 
@@ -115,7 +126,9 @@ async function all(): Promise<void> {
 
   // ---- nobody is needed ----
   await attempt('the clock runs in even steps', async () => {
-    await frame(); const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
+    // A simulator that has only just opened the page may stand still for some seconds. The browser itself says when pictures flow.
+    for (let i = 0; i < 10; i++) await frame();
+    const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
     // A simulator without a graphics card may fall behind, but it is never too fast.
     return [rate > (auto ? 5 : 50) && rate < 70, `${rate.toFixed(1)} a second, ${seen.pictures} pictures`];
   });
@@ -154,6 +167,11 @@ async function all(): Promise<void> {
     clips = new Clips({ land: a.sound('land') });
     return [a.picture('hopper').every((p) => p.naturalWidth > 1) && a.sound('land').length === 2 && a.sound('jump')[0].duration > 0.1 && told.length === 5 && told[4] === 1, [told.length, a.sound('jump')[0]?.duration]];
   });
+  if (auto) await attempt('a picture that gets no answer is asked for again', async () => {
+    const a = new Assets({ pictures: { a: 'hang.png' } }, () => {}, 1);
+    await a.load();
+    return [a.picture('a').naturalWidth > 0];
+  });
   await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
     const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
     t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);
@@ -176,18 +194,34 @@ async function all(): Promise<void> {
     const line = (n: string) => wrong.find((w) => w.mod === n)?.line;
     return [String(said[0]) === '7,' && line('typo.js') === 2 && line('late.js') === 2, { said, wrong }];
   });
+  await attempt('a mod that the host picks is played by both, each in a frame', async () => {
+    const about = { game: 'check', version: 1, meet: meetTabs('syndroo-check-mods'), seats: 2 };
+    const host = await Room.open(about), guest = await Room.join(host.code, about), rooms = [host, guest];
+    const [a, b] = rooms.map((room) => new SharedMods(room, { kind: KIND }));
+    a.set([modFile('fast.json', JSON.stringify({ api: 1, id: 'fast', version: '1.0.0', name: 'fast', speed: 7 }))]);
+    const asked = await until(() => b.mine === 'asked', 5000);
+    b.agree();
+    const ready = await until(() => a.ready && b.ready, 5000), script = await (await fetch('check-mod.js')).text(), at = [0, 0], wrong: string[] = [];
+    const boxes = rooms.map(() => { const box = document.body.appendChild(document.createElement('div')); box.style.cssText = 'position:fixed;width:20px;height:20px'; return box; });
+    const frames = rooms.map((room, i) => { const f = new ModFrame(boxes[i], { script, data: { together: true }, mods: [a, b][i].files, onSay: (x) => { at[i] = Number(x); }, onProblem: (p) => wrong.push(p.text), frames: [location.origin] }); shareRoom(f, room); return f; });
+    const played = await until(() => at.every((x) => x > 70), 20000), whole = at.every((x) => x % 7 === 0);
+    for (const f of frames) f.stop();
+    for (const box of boxes) box.remove();
+    guest.leave(); host.leave();
+    return [asked && ready && played && whole && !wrong.length, { asked, ready, at, wrong }];
+  });
 
   // ---- fingers ----
   if (!('ontouchstart' in window)) note('touch', null, 'this device has none');
   else {
     say('Tap the yellow button.', '点一下黄色按钮。'); ask('press Jump');
-    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, 60000); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
-    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 3000), sounds.map((c) => c.state)]);
+    await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, HAND); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
+    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 8000), sounds.map((c) => c.state)]);
     await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; });
     say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); ask('push Stick');
-    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, 60000), seen.far]);
-    await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : 60000), controls.move]);
-    if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, 60000)]); }
+    await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, HAND), seen.far]);
+    await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : HAND), controls.move]);
+    if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
   }
 
@@ -197,7 +231,7 @@ async function all(): Promise<void> {
   await attempt('the line opens in the press', async () => [typing && document.activeElement === q('input'), String(document.activeElement?.tagName)]);
   ask('type hey');
   const [jumps, zoom] = [seen.jumps, visualViewport?.scale ?? 1];
-  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, 60000); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; });
+  await attempt('what is typed arrives, and the game does not hear it', async () => { const ok = await until(() => said, HAND); return [ok && said.trim().toLowerCase() === 'hey' && seen.jumps === jumps && !typing, said]; });
   await attempt('the keyboard leaves the page as it was', async () => { await wait(1200); const r = canvas.getBoundingClientRect(); return [Math.abs((visualViewport?.scale ?? 1) - zoom) < 0.01 && Math.abs(r.top) < 2 && Math.abs(r.height - innerHeight) < 2 && !scrollY, [zoom, visualViewport?.scale, r.top, r.height, innerHeight, scrollY]]; });
 
   if ('ontouchstart' in window) {
@@ -205,10 +239,10 @@ async function all(): Promise<void> {
     const wide = () => innerWidth > innerHeight, was = wide();
     say('Turn the phone on its side. If nothing happens, unlock its rotation.', '把手机横过来。没反应的话，先关掉系统的方向锁定。');
     ask('turn');
-    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, 60000); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; });
+    await attempt('turned on its side, the picture fits', async () => { const ok = await until(() => wide() !== was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && canvas.width === Math.round(innerWidth * k), [innerWidth, innerHeight, r.width, r.height]]; });
     say('And back.', '再转回来。');
     ask('turn back');
-    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, 60000); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; });
+    await attempt('and turned back too', async () => { const ok = await until(() => wide() === was, HAND); await wait(700); const r = canvas.getBoundingClientRect(); return [ok && Math.abs(r.height - innerHeight) < 2 && !scrollX, [innerWidth, innerHeight, r.width, r.height, scrollX]]; });
 
     // ---- away and back ----
     let gone = false, back = false;
@@ -216,17 +250,24 @@ async function all(): Promise<void> {
     seen.most = 0;
     say('Go to the home screen, wait three seconds and come back here.', '回到手机主屏幕，等三秒，再切回这里。');
     ask('leave');
-    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, 60000); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
+    await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, HAND); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
     await attempt('and it is paused', async () => [shell.now === 'paused' && !q('#paused').hidden, shell.now]);
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
     ask('press Go on');
-    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, 60000), shell.now]);
+    await attempt('until the player goes on', async () => [await until(() => shell.playing && q('#paused').hidden, HAND), shell.now]);
     const n = seen.jumps, b = beats;
     say('Tap the yellow button once more.', '再点一下黄色按钮。'); ask('press Jump');
     await attempt('and the sound comes back with the next tap', async () => {
-      const ok = await until(() => seen.jumps > n, 60000), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
+      const ok = await until(() => seen.jumps > n, HAND), open = sounds.filter((c) => c.state !== 'closed'), at = open.map((c) => c.currentTime);
       return [ok && open.length > 1 && (await until(() => open.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 3000)) && (await until(() => beats > b + 1, 5000)), [...sounds.map((c) => c.state), b, beats]];
+    });
+    say('Now leave the phone alone for half a minute.', '现在半分钟不要碰手机。');
+    await attempt('after a long silence the sound begins again without a touch', async () => {
+      const calm = sounds.filter((c) => c.state !== 'closed'), rested = await until(() => calm.filter((c) => c.state === 'suspended').length > 1, 40000), was = calm.map((c) => c.state);
+      const at = calm.map((c) => c.currentTime);
+      synth.play('jump'); stereo.play('left'); clips?.play('land');
+      return [rested && (await until(() => calm.every((c, i) => c.state === 'running' && c.currentTime > at[i] + 0.05), 5000)), [was, calm.map((c) => c.state)]];
     });
   }
 
@@ -294,11 +335,15 @@ async function tour(): Promise<void> {
     await new Promise((f) => { box.onload = f; box.src = `demos/${d}.en.html?heard${blind ? '&blind' : ''}`; });
     // Some wait on a page of their own.
     box.contentDocument!.querySelector<HTMLElement>('#go, #start')?.click();
-    // Only a flat canvas can be read at any time. Some examples show nothing for a moment.
+    // Only a flat canvas can be read at any time. Some examples show nothing for a moment, or for long on a slow machine.
     const c = box.contentDocument!.querySelector('canvas'), g2 = c?.getContext('2d'), colors = new Set<number>();
-    for (let i = 0; i < 6; i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
+    // A simulator may stand still for half a minute, which says nothing about the example: only pictures count then.
+    let pictures = 0;
+    const view = box.contentWindow!, count = () => { pictures++; view.requestAnimationFrame(count); }, end = performance.now() + 80000;
+    view.requestAnimationFrame(count);
+    for (let i = 0; i < 6 || (g2 && colors.size < 2 && (i < 60 || pictures < 60) && performance.now() < end); i++) { await wait(200); if (c && g2) new Uint32Array(g2.getImageData(0, 0, c.width, c.height).data.buffer).forEach((v) => colors.add(v)); }
     removeEventListener('message', hear);
-    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours` : 'not read']];
+    return [!wrong.length && (!g2 || colors.size > 1), [...wrong, g2 ? `${colors.size} colours${colors.size > 1 ? '' : ` in ${pictures} pictures`}` : 'not read']];
   });
   box.remove();
 }

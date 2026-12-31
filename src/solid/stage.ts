@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Atlas } from './atlas';
 import { WebGLPainter } from './painter';
 import type { Painter } from './painter';
+import { Same } from './same';
+import { picture } from '../picture';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -26,6 +28,7 @@ export interface Light {
  */
 export class Stage {
   /** @internal */ readonly scene = new THREE.Scene();
+  /** @internal */ readonly same = new Same(this.scene);
   /** @internal */ readonly held = new THREE.Group();
   /** @internal */ readonly painter: Painter;
   private hands = new THREE.Scene();
@@ -100,7 +103,7 @@ export class Stage {
   resize(w: number, h: number): void {
     this.w = w;
     this.h = h;
-    this.painter.size(w, h, Math.min(devicePixelRatio || 1, 2) * this.sharp);
+    this.painter.size(w, h, picture.scale() * this.sharp);
     this.eyes.aspect = this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
   }
@@ -109,7 +112,8 @@ export class Stage {
     if (ms > 250) return false;
     this.time += ms;
     if (++this.frames < 60) return false;
-    this.slow = this.time / this.frames > 21 ? this.slow + 1 : 0;
+    // Fewer pictures because the player wants fewer are not slow.
+    this.slow = this.time / this.frames > Math.max(21, picture.limit && 1250 / picture.limit) ? this.slow + 1 : 0;
     this.time = this.frames = 0;
     if (this.slow < 2 || this.sharp <= least) return false;
     this.sharp = Math.max(least, this.sharp * 0.8);
@@ -149,13 +153,14 @@ export class Stage {
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
 
-  render(): void { this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  render(): void { this.same.ready(this.camera); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
   /**
    * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
    * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
    * is on the stage and the player still waits.
    */
   warm(): void {
+    this.same.ready(this.camera);
     const back: (() => void)[] = [];
     for (const all of [this.scene, this.hands]) all.traverse((o) => {
       const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;

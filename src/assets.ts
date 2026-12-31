@@ -62,14 +62,17 @@ export class Assets<const P extends Record<string, Files> = {}, const S extends 
   private async run(): Promise<void> {
     // It only reads recordings, so it needs no press, unlike the one that plays them.
     let ear: OfflineAudioContext | undefined;
-    const wait = this.patience * 1000;
+    const wait = this.patience * 1000, mute = new Set<string>();
     for (let round = 0; ; round++) {
       const pictures = this.wanted.pictures.filter((at) => !this.pics.has(at)), sounds = this.wanted.sounds.filter((at) => !this.takes.has(at));
       if (!pictures.length && !sounds.length) return;
       if (round > AGAIN.length) throw new AssetsError(pictures, sounds);
       if (round) await new Promise((f) => setTimeout(f, AGAIN[round - 1] * 1000));
       const jobs = [
-        ...pictures.map((at) => async () => { this.pics.set(at, await picture(at, wait)); }),
+        ...pictures.map((at) => async () => { 
+          const asked = performance.now();
+          try { this.pics.set(at, await (mute.has(at) ? anew(at, wait) : picture(at, wait))); } catch (e) { if (performance.now() - asked >= wait - 5) mute.add(at); throw e; }
+        }),
         ...sounds.map((at) => async () => { const b = await bytes(at, wait); this.takes.set(at, await (ear ??= new OfflineAudioContext(1, 1, 48000)).decodeAudioData(b)); }),
       ];
       await Promise.all(Array.from({ length: LANES }, async () => {
@@ -93,6 +96,20 @@ export const picture = (at: string, wait = 0): Promise<HTMLImageElement> => new 
   i.onerror = no;
   i.src = at;
 });
+
+/**
+ * The same for one that got no answer. Safari does not ask again for an address while it still waits for the
+ * last answer, so the file is fetched. Only from the own site, as others need not allow it.
+ */
+async function anew(at: string, wait: number): Promise<HTMLImageElement> {
+  const u = new URL(at, document.baseURI);
+  if (!/^http/.test(u.protocol) || u.origin !== location.origin) return picture(at, wait);
+  const r = await fetch(at, { cache: 'reload', signal: AbortSignal.timeout(wait) });
+  if (!r.ok) throw new Error(`no picture: ${brief(at)}`);
+  // Rules of the site may forbid such an address.
+  const own = URL.createObjectURL(await r.blob());
+  try { return await picture(own, wait); } catch { URL.revokeObjectURL(own); return picture(at, wait); }
+}
 
 /** A page opened from a file, or one with strict rules, may not `fetch` a `data:` address, so those are read here. */
 export async function bytes(at: string, wait = 0): Promise<ArrayBuffer> {

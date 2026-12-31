@@ -114,6 +114,48 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 一个整体会动的 `Shapes`，例如球杆、炮管，用 `at` 移动，用 `aim` 指方向：造的时候让它朝 -z。
 
+## 拼一个模型
+
+模型不用另外的文件，它就是一个函数：给它一个 `Shapes` 或 `Copies`，它往里加零件。树、路灯、箱子和小汽车的源码都在下面，可以照抄再改颜色和大小。
+
+::demo models 用零件拼的一条街，点左下角的按钮换一条
+
+| 零件 | 拼什么 | 怎么写 |
+|---|---|---|
+| `block` | 方块，按中心点摆 | `block(x, y, z, 宽, 高, 长, 颜色)` |
+| `tube` | 圆柱、圆锥、圆盘，朝哪个方向都行 | `tube(起点, 终点, 半径, 颜色, { tip: 另一头的半径 })`，`tip: 0` 是圆锥 |
+| `slope` | 斜面，三个或四个角 | `slope([角, 角, 角, 角], 颜色)`，朝向自己算 |
+| `box` | 方块，按左下后方的角摆 | 六个面分开给，适合格子地图 |
+| `group` | 把一组零件一起摆放、转向、放大缩小 | `group({ x, z, yaw, size }, () => { … })` |
+
+一盏路灯只要三个零件。发光的部分要单独焊一块，所以用两个 `Shapes`：
+
+<!-- given: import type { Stage } from 'syndroo/solid'; declare const stage: Stage; -->
+```ts
+import { type Faces, Shapes } from 'syndroo/solid';
+
+function lamp(m: Faces, light: Faces) {
+  m.tube([0, 0, 0], [0, 0.1, 0], 0.28, '#25305c');     // 圆盘底座
+  m.tube([0, 0.1, 0], [0, 2.1, 0], 0.05, '#25305c');   // 细圆柱
+  light.block(0, 2.25, 0, 0.34, 0.3, 0.34, '#ffe9a8'); // 发光的方块
+}
+
+const town = new Shapes(stage, null), glow = new Shapes(stage, null, false, { lit: false });
+for (const x of [-4, 0, 4]) {
+  const at = { x, z: 2, size: 1.2 };
+  town.group(at, () => glow.group(at, () => lamp(town, glow)));
+}
+town.weld();
+glow.weld();
+```
+
+- 约定模型站在原点上，正面朝 -z，这样 `yaw` 和别处的意思一样：0 朝地图上方，变大是向右转。
+- `slope` 的角从左下角开始，从正面看逆时针排。分不清顺序时，在最后加一个大概的朝向，例如 `[0, 1, 0]` 是朝上，角的顺序正反都行。
+- `group` 可以套在另一个 `group` 里：先拼好轮子，再拼车，再摆一排车。`size` 也可以分别给宽、高、长三个数，负数是镜像，适合左右对称的翅膀。
+- `block` 和 `tube` 默认每一面都封好。看不见的面写成 `null` 就不画，例如 `block(…, { bottom: null })`、`tube(…, { start: null })`。
+- 颜色的位置也能放图集里的图，`tube` 会把图绕一圈。
+- 会一直动的东西不要每帧重焊：一样的东西有很多个用 `Copies`，只有一个就单独建一个 `Shapes`，用 `at` 和 `aim` 移动。
+
 ## 很大的世界
 
 第一人称的镜头默认只能看到 200 个单位远。做海面或大片陆地时，要告诉它看多远，并让影子跟着走：
@@ -147,6 +189,7 @@ stage.render();
 
 - 同一种东西不管多少个都只画一次，所以给所有人建一个 `Cards`，别给每个人建一个。
 - 只有 `Shapes` 和 `Copies` 投影子。`Shapes` 的影子只在它变了以后重算；`Copies` 默认不投，打开后每帧都要重算。会动的东西单独建一个，写 `shade: false`，否则每帧都要重算影子。
+- 样子完全相同的 `Shapes`（例如一堆箱子）有四个以上时，引擎会自动合起来一次画完。几百个都在动的东西，用 `Copies` 仍然更省。用过 `glow` 的那个从此单独画。
 - 图尽量放进同一个 `Atlas`。
 - 东西都放好以后、玩家还在等的时候，调用一次 `stage.warm()`。它把所有东西先画一遍，现在藏着的也画，免得它们在游戏中第一次出现时卡一下。
 - 换关或退出时，对不用的部分调用 `dispose`。

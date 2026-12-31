@@ -24,6 +24,7 @@ loop.start();
 | `between` | 画面处在最后两步之间的哪里，0 到 1 |
 | `rest` | 暂停结束时调用，暂停的时间不算 |
 | `reset` | 新开一局时调用，不留上一局的零头 |
+| `due(moves)` | 这一帧要不要重画，见[省电](#省电) |
 
 不需要固定步长的游戏可以只用 `dt`，不调用 `steps`。
 
@@ -34,6 +35,35 @@ loop.start();
 ::demo between 上面没有补间，下面有补间
 
 做法是每一步开始时记下旧位置，画的时候取 `旧 + (新 - 旧) * loop.between`。代价是画面比规则晚不到一步，60 步时约 17 毫秒。
+
+## 省电
+
+暂停页后面的画面不动，但每帧照样重画一遍的话，和正在玩一样费电。用 `due` 问一声这一帧要不要画：
+
+<!-- given: import { Loop } from 'syndroo'; declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; declare const playing: boolean; -->
+```ts
+const loop = new Loop((dt) => {
+  if (playing) loop.steps(dt, () => { sim.step(read()); });
+  if (loop.due(playing)) draw(loop.between, dt);
+});
+```
+
+参数是现在有没有东西在动。不动以后它还会说半秒“要画”，窗口变了、玩家按了什么，也再画半秒，所以改窗口大小不会留下空画布。标题后面有演示、联机时别人还在玩，都算在动。
+
+正在玩的时候，费电的是每秒画多少次、每次画多少像素。两样都可以设上限，整个网页一起生效：
+
+```ts
+import { picture } from 'syndroo';
+
+picture.fps = 60;      // 每秒最多画 60 次，0 是屏幕能画多少就画多少（默认）
+picture.sharp = 1.5;   // 每个 CSS 像素最多 1.5 个画布像素，默认 2
+```
+
+- `Loop` 按 `fps` 跳过多余的帧，规则走得一样快。在 120 Hz 的屏幕上，60 就是少画一半，手感也会差一点，所以最好让玩家自己选，见[设置](settings.md#省电的两项)。
+- 开着和朋友联机的房间时，`fps` 不起作用，不然每个人看到别人都会晚一点。游戏不用 `Room`、自己连线的，联机时写 `picture.together = true`，结束后改回来。
+- `fillWindow` 和 `Stage` 自己会按 `sharp` 来。改了它，窗口会收到一次 `resize`，画布就重新铺一遍。自己定画布大小的，用 `picture.scale()` 代替 `devicePixelRatio`。
+
+声音不用管：`Synth`、`Clips` 和 `Stereo` 安静 20 秒后自己关掉声卡，下一个声音再打开。
 
 ## 一条约定
 

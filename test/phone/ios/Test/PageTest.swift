@@ -39,10 +39,12 @@ final class PageTest: XCTestCase {
 
   func testPage() {
     XCUIDevice.shared.orientation = .portrait
+    // What an earlier try left open would take part.
+    app.terminate()
     // The very first link only opens Safari's start page.
     XCUIDevice.shared.system.open(URL(string: home + "404.html")!)
     sleep(6)
-    XCUIDevice.shared.system.open(URL(string: home + "check.html?auto")!)
+    XCUIDevice.shared.system.open(URL(string: home + "start")!)
     var last = ""
     let end = Date().addingTimeInterval(600)
     while Date() < end {

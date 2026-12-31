@@ -271,6 +271,10 @@ A browser cannot look for devices nearby, so a small service, also used to come 
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
 
+## Mods
+
+The host picks mods and the others get the same ones once they agree, or everybody brings their own. See [Mods with friends](mods.md).
+
 ## Only on one network
 
 The engine uses no servers that relay or find a way between networks, and it throws public addresses away. Devices on different networks cannot connect.
@@ -293,4 +297,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-The automatic tests only run in Chrome. Safari, real phones, real Wi-Fi and real microphones have not been tried yet.
+Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Real phones, real Wi-Fi and real microphones have not been tried yet.

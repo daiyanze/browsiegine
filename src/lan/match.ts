@@ -1,5 +1,20 @@
 import { ahead, blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
-import type { Room } from './room';
+import type { Seat } from './room';
+
+/** What a match needs of its room: a `Room`, or the `FrameRoom` of a game with mods. */
+export interface MatchRoom {
+  readonly me: number;
+  readonly lead: number;
+  readonly host: boolean;
+  readonly closed: boolean;
+  readonly linked?: boolean;
+  readonly seats: readonly Seat[];
+  lock(on?: boolean): Promise<void>;
+  /** @internal */
+  send(to: number, note: any, fast?: boolean): void;
+  /** @internal */
+  attend(fn: ((from: number, note: any) => void) | null, swap?: (() => void) | null, how?: { round: number; fresh: (id: number) => void } | null): void;
+}
 
 export interface Rules<S, I> extends Smooth {
   /** What this player does in this step. Runs on every device. */
@@ -118,7 +133,7 @@ export class Match<S, I> {
   /** The last picture under the old host, until there is one from the new one. */
   private kept: Plain = null;
 
-  constructor(readonly room: Room, private rules: Rules<S, I>, round = 0) {
+  constructor(readonly room: MatchRoom, private rules: Rules<S, I>, round = 0) {
     this.every = rules.every ?? 1;
     this.round = round;
     this.leading = room.host;

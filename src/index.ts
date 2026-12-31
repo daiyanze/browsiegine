@@ -2,6 +2,7 @@
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
+export { picture } from './picture';
 export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Bound, Device, Side } from './controls';
@@ -11,12 +12,16 @@ export type { PadButton, PadCap, PadKind } from './pad';
 export { Pad } from './pad';
 export type { NoSense } from './sense';
 export { SenseError } from './sense';
+export type { Swing } from './motion';
 export { Motion } from './motion';
 export { Mic } from './mic';
 export { Webcam } from './webcam';
 export { Menu, ahead } from './menu';
 export type { Screen } from './shell';
 export { Shell } from './shell';
+export { Fit, base } from './fit';
+export type { Host, Setting } from './settings';
+export { Settings } from './settings';
 export { Nudges } from './nudges';
 export { Assets, AssetsError } from './assets';
 export type { Hiss, Note } from './synth';

@@ -72,6 +72,50 @@ body:not([data-device=touch]) #thumbs { display: none; }
 
 Write the name of a key as `<kbd data-act="jump"></kbd>`, and the right one is filled in by itself. See [hints](controls.md#hints-for-the-buttons).
 
+## Panels that fit
+
+The same title that is just right on a computer can be three screens long on a phone held sideways. Give a panel `data-fit` and `Shell` makes it fit into the window. It looks again when the window changes, the phone is turned, the language is another or there is more in it.
+
+::demo fit A long menu: open it on its own and make the window taller and lower. The settings become buttons, and come back
+
+```html
+<section id="title" data-fit data-close="Done">
+  <h1>My game</h1>
+  <button id="start" data-first>Start</button>
+  <div data-fold="Map" data-once>…</div>    <!-- what not everybody changes, with its name -->
+  <div data-fold="Level" data-once>…</div>
+  <p data-fold="How to play">…</p>
+</section>
+```
+
+While there is room, everything is shown. If not, this happens, and stops as soon as it is enough:
+
+1. The panel gets `data-tight`, for your CSS to save space: a smaller title, no decoration.
+2. The parts with `data-fold` become buttons, one after the other, the last one first. A button has the name of its part and what is chosen in it, and opens it as a page of its own. So put what is used most first, and leave the buttons for the start and the settings out of it.
+
+| In the page | What it does |
+|---|---|
+| `data-fit` | On a panel: make it fit into the window |
+| `data-close` | On a panel: the words on the button that leads back, else OK |
+| `data-fold="name"` | On a part: it may be folded when there is no room |
+| `data-once` | On a part: go back as soon as something is chosen |
+| `data-now` | On a part: the choice that its button shows. Without it, the words of whatever has `aria-pressed="true"` or `aria-checked="true"` |
+| `data-folds` | An empty element: the buttons go in here. Without it, they come before the first part |
+
+Style them with `[data-tight]`, `[data-unfold]` (the buttons), `[data-unfolded]` (the open part) and `[data-fold-close]` (the button that leads back). Escape and the back button of a gamepad close an open part first.
+
+Letters are never made smaller. If a panel does not fit even with every part folded, it still scrolls. So does a part that is too long for a page of its own: split it.
+
+A game without `Shell` makes its own: `const fit = new Fit(panel)`. It has `show(part)`, `close()`, which is false when no part was open, and `stop()`.
+
+### Notches and round corners
+
+`Shell` and `Fit` bring a few styles to begin with: a panel with `data-fit` fills the window, has its content in the middle and keeps clear of the notch of a phone. Any CSS of yours wins over them. For other things at the edge of the screen there are `--safe-t`, `--safe-r`, `--safe-b` and `--safe-l`. The page needs `viewport-fit=cover`:
+
+```css
+#hud { position: fixed; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
+```
+
 ## More settings
 
 Everything in the third argument may be left out:
@@ -95,4 +139,4 @@ const shell = new Shell({ title, paused, done, upgrade }, {}, {
 - With an [`Input`](page.md#input), make the `Shell` before its `attach`; with a `Typing`, make the `Typing` first.
 - Call `close` when the game ends while its page stays open.
 
-It was tested only in Chrome, with real keys and simulated touches and gamepads. Safari, real phones and real gamepads have not been tried.
+It was tested in Chrome and Safari, with real keys and simulated touches and gamepads, and in simulated phones by leaving and coming back. Real phones and real gamepads have not been tried.
