@@ -154,6 +154,11 @@ async function all(): Promise<void> {
     clips = new Clips({ land: a.sound('land') });
     return [a.picture('hopper').every((p) => p.naturalWidth > 1) && a.sound('land').length === 2 && a.sound('jump')[0].duration > 0.1 && told.length === 5 && told[4] === 1, [told.length, a.sound('jump')[0]?.duration]];
   });
+  if (auto) await attempt('a picture that gets no answer is asked for again', async () => {
+    const a = new Assets({ pictures: { a: 'hang.png' } }, () => {}, 1);
+    await a.load();
+    return [a.picture('a').naturalWidth > 0];
+  });
   await attempt('darkness has a hole where there is light, and a wall stops it', async () => {
     const d = new Dark('#000', 100), t = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
     t.fillStyle = '#fff'; t.fillRect(0, 0, 100, 100);

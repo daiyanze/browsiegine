@@ -70,7 +70,7 @@ await p.evaluate(() => { window.tried = (a) => a.load().then(() => 'all', (e) =>
   check('without a network it fails, and with one again it can be loaded', off.pictures?.length === 2 && off.sounds.length === 1 && on === 'all,1,1', `${JSON.stringify(off)} ${on}`);
   const was = asked.length;
   const t = await p.evaluate(() => tried(new Assets({ pictures: { a: 'hang.png' }, sounds: { b: 'hang.wav' } }, undefined, 0.3)));
-  check('what gets no answer is given up and asked for again', t === 'all' && asked.length === was + 4, JSON.stringify(t));
+  check('what gets no answer is given up and asked for again', t === 'all' && asked.length === was + 4, `${JSON.stringify(t)} ${asked.slice(was)}`);
 }
 {
   most = 0;

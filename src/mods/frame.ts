@@ -45,9 +45,9 @@ const POLICY = "default-src 'none'; script-src 'unsafe-inline' data: 'wasm-unsaf
  */
 const FIRST = `(() => {
   const up = parent, tell = (m) => up.postMessage(m, '*');
-  let all;
+  let all, now = -1;
   const wrong = (text, file, line, stack) => {
-    const m = /syndroo-mod-(\\d+)\\.js(?:.*?:(\\d+):\\d+)?/.exec(file + '\\n' + stack), n = m ? +m[1] : -1, mod = n >= 0 && all.mods[n];
+    const m = /syndroo-mod-(\\d+)\\.js(?:.*?:(\\d+):\\d+)?/.exec(file + '\\n' + stack), n = now >= 0 ? now : m ? +m[1] : -1, mod = n >= 0 && all.mods[n];
     tell(mod ? { syndroo: 'problem', why: 'mod', mod: mod.name, at: '', text, line: line || (m && +m[2]) || undefined } : { syndroo: 'problem', why: 'game', mod: '', at: '', text });
   };
   addEventListener('error', (e) => { if (e.message) wrong(e.message, e.filename, e.lineno, e.error && e.error.stack); });
@@ -61,7 +61,8 @@ const FIRST = `(() => {
     const add = (o) => document.head.append(Object.assign(document.createElement('script'), o));
     Promise.all(d.mods.map((m, n) => m.script && new Promise((onload) => {
       const text = '/*syndroo-mod-' + n + '.js*/syndrooFrame.code[' + n + '] = function () { ' + m.text + '\\n};\\n//# sourceURL=syndroo-mod-' + n + '.js';
-      add({ onload, onerror: onload, src: 'data:text/javascript;charset=utf-8,' + encodeURIComponent(text.toWellFormed()) });
+      // A site with strict rules may forbid that. Then without the address.
+      add({ onload, onerror: () => { now = n; add({ textContent: text }); now = -1; onload(); }, src: 'data:text/javascript;charset=utf-8,' + encodeURIComponent(text.toWellFormed()) });
     }))).then(() => add({ type: 'module', textContent: d.script }));
   });
 })()`;

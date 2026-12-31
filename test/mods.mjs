@@ -169,5 +169,12 @@ else {
   check('only addresses that the page allows for its frames can be reached, so the look-out above does see', asked.includes('https://friend.test/'), asked.join());
 }
 check('the page itself never failed', !errors.length, errors.join(' | '));
+{
+  // The rules of a site hold in the frame as well.
+  await visit();
+  await p.evaluate(() => { document.head.insertAdjacentHTML('beforeend', `<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'">`); });
+  const r = await play([['good.js', mod('good')], ['typo.js', 'const b = ;']]);
+  check('where the site forbids scripts with an address, mods still run', r.said[0]?.mods.join() === 'good' && r.problems.length === 1 && r.problems[0].mod === 'typo.js', JSON.stringify(r));
+}
 await browser.close();
 process.exit(failures ? 1 : 0);
