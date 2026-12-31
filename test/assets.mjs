@@ -16,7 +16,8 @@ p.on('pageerror', (e) => errors.push(e.message));
 // Named for how they fare: `twice` fails two times, `never` always, `hang` once gets no answer, `text` is no such file.
 const asked = [];
 let online = true, now = 0, most = 0;
-await p.route('**/*', async (r) => {
+// Not the addresses of what is in hand already.
+await p.route(/^https?:/, async (r) => {
   const name = new URL(r.request().url()).pathname.slice(1);
   if (!name) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><p>x</p><script>${js}</script>` });
   asked.push(name);
@@ -70,9 +71,7 @@ await p.evaluate(() => { window.tried = (a) => a.load().then(() => 'all', (e) =>
   check('without a network it fails, and with one again it can be loaded', off.pictures?.length === 2 && off.sounds.length === 1 && on === 'all,1,1', `${JSON.stringify(off)} ${on}`);
   const was = asked.length;
   const t = await p.evaluate(() => tried(new Assets({ pictures: { a: 'hang.png' }, sounds: { b: 'hang.wav' } }, undefined, 0.3)));
-  // Playwright's WebKit also asks here for the picture that is already in hand, and gets none. Then it is asked for once more.
-  const again = asked.slice(was), n = (name) => again.filter((a) => a === name).length;
-  check('what gets no answer is given up and asked for again', t === 'all' && n('hang.wav') === 2 && (n('hang.png') === 2 || again.some((a) => a.startsWith('ttps:'))), `${JSON.stringify(t)} ${asked.slice(was)}`);
+  check('what gets no answer is given up and asked for again', t === 'all' && asked.length === was + 4, `${JSON.stringify(t)} ${asked.slice(was)}`);
 }
 {
   most = 0;
@@ -102,6 +101,13 @@ await p.evaluate(() => { window.tried = (a) => a.load().then(() => 'all', (e) =>
   check('and Figures draw it', f && asked.length === was);
 }
 check('nothing went wrong', !errors.length, errors.join(' | '));
+{
+  // A site whose rules allow pictures only from itself. Its own way of asking is not enough then.
+  await p.goto('https://game.test/');
+  await p.evaluate(() => { document.head.insertAdjacentHTML('beforeend', `<meta http-equiv="Content-Security-Policy" content="img-src 'self'">`); window.tried = (a) => a.load().then(() => 'all', String); });
+  const was = asked.length, t = await p.evaluate(async () => { const a = new Assets({ pictures: { a: 'strict-1.png' } }), b = new Assets({ pictures: { b: 'strict-2.png' } }); return [await tried(a), await tried(b), a.picture('a').naturalWidth, b.picture('b').naturalWidth].join(); });
+  check('a site with strict rules gets its pictures, and is asked twice only for the first', t === 'all,all,1,1' && asked.length === was + 3, `${t} ${asked.slice(was)}`);
+}
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

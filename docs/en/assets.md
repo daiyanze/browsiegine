@@ -30,7 +30,7 @@ const sound = new Clips({ jump: files.sound('jump'), step: files.sound('step') }
 
 ## When it fails
 
-A file that fails is asked for twice more by itself. If that does not help, `load` throws an `AssetsError` that says what is missing. Call `load` again and it loads only that; what is there stays.
+A file that fails is asked for twice more by itself. If that does not help, `load` throws an `AssetsError` that says what is missing. Call `load` again and it loads only that; what is there stays. In Safari, pictures from another server that never answer keep their connections, so put pictures on your own site if you can.
 
 <!-- given: declare const files: import('syndroo').Assets, retry: HTMLButtonElement, begin: () => void; -->
 ```ts

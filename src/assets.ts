@@ -62,17 +62,14 @@ export class Assets<const P extends Record<string, Files> = {}, const S extends 
   private async run(): Promise<void> {
     // It only reads recordings, so it needs no press, unlike the one that plays them.
     let ear: OfflineAudioContext | undefined;
-    const wait = this.patience * 1000, mute = new Set<string>();
+    const wait = this.patience * 1000;
     for (let round = 0; ; round++) {
       const pictures = this.wanted.pictures.filter((at) => !this.pics.has(at)), sounds = this.wanted.sounds.filter((at) => !this.takes.has(at));
       if (!pictures.length && !sounds.length) return;
       if (round > AGAIN.length) throw new AssetsError(pictures, sounds);
       if (round) await new Promise((f) => setTimeout(f, AGAIN[round - 1] * 1000));
       const jobs = [
-        ...pictures.map((at) => async () => { 
-          const asked = performance.now();
-          try { this.pics.set(at, await (mute.has(at) ? anew(at, wait) : picture(at, wait))); } catch (e) { if (performance.now() - asked >= wait - 5) mute.add(at); throw e; }
-        }),
+        ...pictures.map((at) => async () => { this.pics.set(at, await fetched(at, wait)); }),
         ...sounds.map((at) => async () => { const b = await bytes(at, wait); this.takes.set(at, await (ear ??= new OfflineAudioContext(1, 1, 48000)).decodeAudioData(b)); }),
       ];
       await Promise.all(Array.from({ length: LANES }, async () => {
@@ -97,18 +94,32 @@ export const picture = (at: string, wait = 0): Promise<HTMLImageElement> => new 
   i.src = at;
 });
 
+/** Whether the rules of this site let a picture be fetched and drawn. Not known before the first one. */
+let fetches: boolean | undefined;
 /**
- * The same for one that got no answer. Safari does not ask again for an address while it still waits for the
- * last answer, so the file is fetched. Only from the own site, as others need not allow it.
+ * The same, but one that gets no answer is truly given up. An `Image` that is let go waits on in Safari and keeps its
+ * connection, of which there are six for a server, so after a few of them nothing at all came through any more. Only
+ * from the own site, as others need not allow it.
  */
-async function anew(at: string, wait: number): Promise<HTMLImageElement> {
+async function fetched(at: string, wait: number): Promise<HTMLImageElement> {
   const u = new URL(at, document.baseURI);
-  if (!/^http/.test(u.protocol) || u.origin !== location.origin) return picture(at, wait);
-  const r = await fetch(at, { cache: 'reload', signal: AbortSignal.timeout(wait) });
-  if (!r.ok) throw new Error(`no picture: ${brief(at)}`);
-  // Rules of the site may forbid such an address.
-  const own = URL.createObjectURL(await r.blob());
-  try { return await picture(own, wait); } catch { URL.revokeObjectURL(own); return picture(at, wait); }
+  if (fetches === false || !/^http/.test(u.protocol) || u.origin !== location.origin) return picture(at, wait);
+  let own = '';
+  try {
+    const r = await fetch(at, wait ? { signal: AbortSignal.timeout(wait) } : {});
+    if (!r.ok) throw new Error(`no picture: ${brief(at)}`);
+    own = URL.createObjectURL(await r.blob());
+    const p = await picture(own, wait);
+    fetches = true;
+    return p;
+  } catch (e) {
+    if (own) URL.revokeObjectURL(own);
+    // No answer, or a clear one. Anything else may be a rule against this way.
+    if (fetches || !(own || e instanceof TypeError)) throw e;
+    const p = await picture(at, wait);
+    fetches = false;
+    return p;
+  }
 }
 
 /** A page opened from a file, or one with strict rules, may not `fetch` a `data:` address, so those are read here. */
