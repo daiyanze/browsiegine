@@ -14,7 +14,7 @@ export const REPO = 'https://github.com/daiyanze/syndroo';
 export const SITE = 'https://syndroo.com';
 
 /** Every page, in the order of the menu. */
-export const PAGES = ['index', 'start', 'rules', 'shell', 'controls', 'sense', 'sound', 'assets', 'save', 'draw', 'collide', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
+export const PAGES = ['index', 'start', 'rules', 'shell', 'controls', 'sense', 'sound', 'assets', 'save', 'mods', 'draw', 'collide', 'ball', 'grid', 'solid', 'page', 'lan', 'api', 'help'];
 
 /** The files of an example, with its words in one language. */
 export const demoFiles = (name, lang) => readdirSync(join(here, 'demos')).filter((f) => f.startsWith(`${name}.`)).sort().reverse()
@@ -31,7 +31,7 @@ export function api() {
     for (const [, list, f] of text.matchAll(/export (?:type )?\{([^}]+)\} from '\.\/(\w+)'/g)) from.set(f, [...(from.get(f) ?? []), ...list.split(',').map((s) => s.trim())]);
     return from;
   };
-  found = [['syndroo', 'index.ts', ''], ['syndroo/solid', 'solid/index.ts', 'solid/'], ['syndroo/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['syndroo/lan', 'lan/index.ts', 'lan/']].map(([title, index, sub]) => {
+  found = [['syndroo', 'index.ts', ''], ['syndroo/solid', 'solid/index.ts', 'solid/'], ['syndroo/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['syndroo/lan', 'lan/index.ts', 'lan/'], ['syndroo/mods', 'mods/index.ts', 'mods/']].map(([title, index, sub]) => {
     const parts = [];
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');
