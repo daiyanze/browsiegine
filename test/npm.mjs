@@ -16,9 +16,10 @@ renameSync(join('dist/npm', info.filename), tgz);
 
 const root = JSON.parse(readFileSync('package.json', 'utf8'));
 const names = info.files.map((f) => f.path);
-const odd = names.filter((f) => !/^(package\.json|LICENSE|README\.md|dist\/.+\.(js|d\.ts))$/.test(f));
+const odd = names.filter((f) => !/^(package\.json|LICENSE|README\.md|dist\/.+\.(js|d\.ts)|skills\/syndroo\/(SKILL|references\/[\w-]+)\.md)$/.test(f));
+const guides = names.filter((f) => f.startsWith('skills/')).length;
 const sources = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.ts')).length;
-check('only the code, its types, the licence and a README are in it', !odd.length && names.length === sources * 2 + 3, `${names.length} files, ${odd.join(' ')}`);
+check('only the code, its types, the docs, the licence and a README are in it', !odd.length && names.length === sources * 2 + guides + 3, `${names.length} files, ${odd.join(' ')}`);
 check('it has the version of the repository', info.version === root.version && info.name === root.name);
 
 const dir = mkdtempSync(join(tmpdir(), 'syndroo-npm-'));
@@ -33,6 +34,17 @@ try {
   const pkg = JSON.parse(readFileSync(join(home, 'package.json'), 'utf8'));
   check('every entrance of the repository is there', Object.keys(root.exports).join() === Object.keys(pkg.exports).join()
     && Object.values(pkg.exports).every((e) => existsSync(join(home, e.types)) && existsSync(join(home, e.default))));
+
+  // The limits are those of https://agentskills.io/specification.
+  const skill = join(home, 'skills/syndroo'), text = readFileSync(join(skill, 'SKILL.md'), 'utf8');
+  const [, name, about] = /^---\nname: (.+)\ndescription: (.+)\n[\s\S]*?\n---\n/.exec(text) ?? [];
+  const links = [...text.matchAll(/\]\((references\/[^)]+)\)/g)].map((m) => m[1]);
+  check('the skill for AI assistants is one they accept, and it lists every page', name === 'syndroo' && about.length <= 1024 && !about.includes(': ') && text.split('\n').length < 500 && text.includes(`version: "${root.version}"`)
+    && !/^::|\{\{/m.test(text) && links.length === guides - 1 && links.every((f) => existsSync(join(skill, f))), `${links.length} links, ${guides} files`);
+  const known = readdirSync(join(skill, 'references')).filter((f) => f.startsWith('api')).map((f) => readFileSync(join(skill, 'references', f), 'utf8')).join('\n');
+  const missing = ['index', 'solid/index', 'solid/webgpu', 'lan/index'].flatMap((f) => [...readFileSync(`src/${f}.ts`, 'utf8').matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()))).filter((n) => !known.includes(`\n## ${n}\n`));
+  check('it knows everything the engine exports', !missing.length, missing.join(' '));
+
   const all = Object.keys(root.exports).map((k) => root.name + k.slice(1));
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }');
 

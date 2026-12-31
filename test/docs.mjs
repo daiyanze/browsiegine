@@ -32,7 +32,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
   }
   check('both languages have the same parts', !odd.length, odd.join(' | '));
 }
-const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) => `${l}/${f}`));
+const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f) => f.endsWith('.html')).map((f) => `${l}/${f}`));
 {
   const html = new Map(pages.map((p) => [p, readFileSync(`docs/out/${p}`, 'utf8')])), odd = [];
   for (const [p, text] of html) for (const [, to] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -44,6 +44,25 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) =
   check('a wrong address gets a page of its own', existsSync('docs/out/404.html') && !readFileSync('docs/out/404.html', 'utf8').includes('location'));
   const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
   check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
+}
+{
+  // What AI assistants read: the same pages as Markdown.
+  const files = ['llms.txt', 'llms-full.txt', ...['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f) => f.endsWith('.md')).map((f) => `${l}/${f}`))];
+  const odd = [];
+  for (const f of files) {
+    const text = readFileSync(`docs/out/${f}`, 'utf8');
+    if (/^::|<!-- given|\{\{/m.test(text)) odd.push(`${f} is not filled in`);
+    if (f === 'llms-full.txt') continue;   // Its pages keep the links they have on their own.
+    for (const [, to] of text.replace(/^```[\s\S]*?^```/gm, '').matchAll(/\]\(([^)]+)\)/g)) {
+      const at = to.startsWith('https://syndroo.com/') ? to.slice(20) : /^https?:/.test(to) ? '' : posix.join(posix.dirname(f), to.split('#')[0] || posix.basename(f));
+      if (at && ![at, `${at}.html`].some((x) => existsSync(`docs/out/${x}`))) odd.push(`${f}: ${to}`);
+    }
+  }
+  const list = readFileSync('docs/out/llms.txt', 'utf8');
+  for (const f of readdirSync('docs/en')) if (!list.includes(`/en/${f})`)) odd.push(`${f} is not in llms.txt`);
+  const all = readFileSync('docs/out/llms-full.txt', 'utf8');
+  for (const f of readdirSync('docs/demos').filter((f) => f.includes('.'))) if (!all.includes(`\`${f}\`:`)) odd.push(`${f} is not shown`);
+  check('the docs for AI assistants are whole and their links lead somewhere', files.length > 30 && !odd.length, odd.join(' | '));
 }
 
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
