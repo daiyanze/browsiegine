@@ -2,7 +2,7 @@
 // It needs no page.
 import { type MatchRoom, Match, type Rules } from './match';
 import { key, type Why } from './meet';
-import { BIG, clean, FRESH, isPart, type Note, type Pass, SILENT, type Seat } from './room';
+import { BIG, clean, FRESH, type Hearer, isPart, type Note, type Part, type Pass, SILENT, type Seat } from './room';
 import { type Knock, unwrap, wrap } from './wire';
 
 export interface ServerAbout {
@@ -80,6 +80,7 @@ export class ServerRoom implements MatchRoom {
   private ticked = performance.now();
   private timer = setInterval(() => this.tick(), 1000);
   private listeners: { [K in keyof ServerEvents]: Set<ServerEvents[K]> } = { seats: new Set(), said: new Set() };
+  private parts = new Map<Part, Hearer>();
   private named: string;
 
   constructor(private about: ServerAbout) { this.named = about.code ?? ''; }
@@ -150,6 +151,7 @@ export class ServerRoom implements MatchRoom {
     this.guests.clear();
     this.since.clear();
     this.all = [];
+    for (const part of [...this.parts.values()]) part.over();
     this.emit('seats', this.all);
   }
 
@@ -214,7 +216,8 @@ export class ServerRoom implements MatchRoom {
   }
   private pass(m: Note, fast: boolean): void {
     for (const g of [...this.guests.values()]) if (g.in && g.id !== m.from && (m.to === undefined || m.to === g.id)) this.send(g.id, m, fast);
-    if (m.k === 'say' && m.from !== NOBODY && (m.to === undefined || m.to === NOBODY)) this.emit('said', Number(m.from), m.d);
+    if (m.from === NOBODY || (m.to !== undefined && m.to !== NOBODY)) return;
+    if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (isPart(m.k)) this.parts.get(m.k)?.heard(Number(m.from), m.d);
   }
   /** For `Match`: straight to one seat. @internal */
   send(to: number, note: Note | ArrayBuffer, fast = false): void {
@@ -236,6 +239,11 @@ export class ServerRoom implements MatchRoom {
     if (own !== this.own) { this.own = own; this.spread(); }
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
+
+  /** `Teams` begins to listen, or stops with null. @internal */
+  answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
+  /** For `Teams`: to everybody or to one seat. @internal */
+  call(part: Part, data: unknown, to?: number): void { this.pass({ k: part, from: NOBODY, to, d: data }, false); }
 
   private tick(): void {
     const now = performance.now();

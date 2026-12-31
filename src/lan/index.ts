@@ -9,6 +9,8 @@ export { LanError, meet, meetServer, meetTabs, tidy } from './meet';
 export { qr } from './qr';
 export type { Line, Said } from './chat';
 export { Chat } from './chat';
+export type { TeamRoom, TeamsAbout } from './teams';
+export { Teams } from './teams';
 export type { NoMic, Speaker } from './voice';
 export { MicError, Voice } from './voice';
 export type { Phones } from './remote';

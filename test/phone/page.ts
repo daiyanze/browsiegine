@@ -2,7 +2,7 @@
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
 import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
-import { Match, Room, Voice, meetTabs } from '../../src/lan';
+import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
@@ -212,6 +212,15 @@ async function all(): Promise<void> {
     const played = await until(() => (now()?.n ?? 0) > 20, 10000), whole = String(now()?.long) === String(long);
     clearInterval(steps); guest.leave(); host.leave();
     return [ok && heard === 'hello' && seats === 2 && linked && played && whole, { heard, seats, linked, played, whole }];
+  });
+
+  await attempt('two can pick their teams', async () => {
+    const about = { game: 'check', version: 1, meet: meetTabs('syndroo-teams'), seats: 2 };
+    const host = await Room.open(about), guest = await Room.join(host.code, about), all = [host, guest].map((room) => new Teams(room, { size: 2 })), now = () => all.map((t) => JSON.stringify(t.all)).join(' ');
+    const placed = await until(() => now() === '[[0],[1]] [[0],[1]]', 5000), asked = all[1].join(0);
+    const over = await until(() => now() === '[[0,1],[]] [[0,1],[]]', 5000), end = now();
+    guest.leave(); host.leave();
+    return [placed && asked && over, { placed, asked, end }];
   });
 
   await attempt('two can play on a server that has no player', async () => {
