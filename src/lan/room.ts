@@ -1,6 +1,7 @@
 import { type GuestSide, key, LanError, type Meet, tidy, type Why } from './meet';
 import { Peer, type Signal } from './peer';
 import { find, forget, keep, lay, take } from './ticket';
+import { roomed } from '../picture';
 
 export interface About {
   /** Whoever joins must play the same version of the same game. */
@@ -136,6 +137,7 @@ export class Room {
   private parts = new Map<Part, Hearer>();
 
   private constructor(private about: About) {
+    roomed(1);
     document.addEventListener('visibilitychange', this.looked);
     addEventListener('pagehide', this.unload);
     this.timer = setInterval(() => this.tick(), 1000) as unknown as number;
@@ -704,6 +706,7 @@ export class Room {
   };
   private end(how: Ended): void { if (this.over) return; forget(this.about.game, this.mine); this.finish(); this.emit('ended', how); }
   private finish(): void {
+    if (!this.over) roomed(-1);
     this.over = true;
     clearInterval(this.timer);
     document.removeEventListener('visibilitychange', this.looked);
