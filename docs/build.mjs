@@ -44,7 +44,7 @@ function api(lang) {
     return from;
   };
   let html = '';
-  for (const [title, index, sub] of [['@syndroo/engine', 'index.ts', ''], ['@syndroo/engine/solid', 'solid/index.ts', 'solid/'], ['@syndroo/engine/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['@syndroo/engine/lan', 'lan/index.ts', 'lan/']]) {
+  for (const [title, index, sub] of [['syndroo', 'index.ts', ''], ['syndroo/solid', 'solid/index.ts', 'solid/'], ['syndroo/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['syndroo/lan', 'lan/index.ts', 'lan/']]) {
     html += `<h2 id="${slug(title)}">${title}</h2>`;
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');

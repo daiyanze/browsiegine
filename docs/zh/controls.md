@@ -9,7 +9,7 @@
 把按键映射成动作，规则只认动作。按键名是 [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code)，按位置算，所以换了键盘布局 WASD 还是那四个位置。
 
 ```ts
-import { Keys } from '@syndroo/engine';
+import { Keys } from 'syndroo';
 
 let playing = true;
 const keys = new Keys({ KeyA: 'left', KeyD: 'right', Space: 'jump' }, () => playing);
@@ -31,7 +31,7 @@ function step(): void {
 
 <!-- given: declare function pause(): void; -->
 ```ts
-import { onPress } from '@syndroo/engine';
+import { onPress } from 'syndroo';
 
 onPress((e) => { if (e.code === 'KeyP') pause(); });
 ```
@@ -50,7 +50,7 @@ onPress((e) => { if (e.code === 'KeyP') pause(); });
 
 <!-- given: declare const sound: { wake(): void }; -->
 ```ts
-import { Thumbs } from '@syndroo/engine';
+import { Thumbs } from 'syndroo';
 
 const thumbs = new Thumbs<'jump' | 'fire'>(
   document.querySelector('#pad')!, document.querySelector('#stick')!,
@@ -85,7 +85,7 @@ function step(): void {
 ::demo pad 接上手柄，按一下任意键，提示就会换成手柄的；没有手柄也能用键盘玩
 
 ```ts
-import { Pad } from '@syndroo/engine';
+import { Pad } from 'syndroo';
 
 let playing = true;
 const pad = new Pad({ south: 'jump', r2: 'fire' }, () => playing, (lost) => {
@@ -143,9 +143,9 @@ function step(): void {
 <button id="write">聊天</button>
 ```
 
-<!-- given: import type { Chat } from '@syndroo/engine/lan'; declare const chat: Chat, playing: boolean; -->
+<!-- given: import type { Chat } from 'syndroo/lan'; declare const chat: Chat, playing: boolean; -->
 ```ts
-import { Typing } from '@syndroo/engine';
+import { Typing } from 'syndroo';
 
 const typing = new Typing(document.querySelector<HTMLInputElement>('#chat input')!, {
   on: () => playing,                            // 现在能不能用回车打开
@@ -167,9 +167,9 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 
 用手柄操作普通网页按钮做的菜单。十字键或左摇杆移动焦点，确定键点下去，右摇杆滚动。按钮不用改，原来的 `click` 照样触发。
 
-<!-- given: import { Pad } from '@syndroo/engine'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
+<!-- given: import { Pad } from 'syndroo'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
 ```ts
-import { Menu } from '@syndroo/engine';
+import { Menu } from 'syndroo';
 
 const menu = new Menu(pad, () => (panel.hidden ? null : panel), resume);
 

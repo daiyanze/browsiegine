@@ -9,7 +9,7 @@
 ## 造地图
 
 ```ts
-import { Grid } from '@syndroo/engine';
+import { Grid } from 'syndroo';
 
 const grid = new Grid(40, 24);
 grid.fill(10, 5, 1, 8, 2);        // 从 (10, 5) 起，宽 1 深 8，高 2
@@ -22,7 +22,7 @@ grid.over(20.7, 12.3);            // 这个位置有多高：0.5
 
 ## 站和撞
 
-<!-- given: import { Grid } from '@syndroo/engine'; const grid = new Grid(9, 9); -->
+<!-- given: import { Grid } from 'syndroo'; const grid = new Grid(9, 9); -->
 ```ts
 const me = { x: 3.5, z: 4.2 }, feet = 0;
 grid.push(me, 0.3, feet);                    // 把半径 0.3 的身体推出比脚高的格子
@@ -33,7 +33,7 @@ const ground = grid.floor(me.x, me.z, 0.3, feet);   // 脚下最高能站的地�
 
 ## 看和打
 
-<!-- given: import { Grid } from '@syndroo/engine'; const grid = new Grid(9, 9); -->
+<!-- given: import { Grid } from 'syndroo'; const grid = new Grid(9, 9); -->
 ```ts
 const far = grid.cast(2, 1.5, 3, 1, 0, 0, 30);          // 从 (2, 1.5, 3) 向右，最多 30，撞上之前飞多远
 const seen = grid.clear(2, 1.5, 3, 8, 1.5, 6);          // 两点之间有没有东西挡着
@@ -45,7 +45,7 @@ const seen = grid.clear(2, 1.5, 3, 8, 1.5, 6);          // 两点之间有没有
 
 一个目标算一次，之后多少人都能用同一份结果。这也是上面的例子里 26 个人几乎不花时间的原因。
 
-<!-- given: import { Grid } from '@syndroo/engine'; const grid = new Grid(9, 9); declare const crowd: { x: number; z: number }[]; -->
+<!-- given: import { Grid } from 'syndroo'; const grid = new Grid(9, 9); declare const crowd: { x: number; z: number }[]; -->
 ```ts
 const way = grid.way(7, 6);           // 去 (7, 6) 的路
 grid.work(400);                       // 每步最多算 400 格

@@ -7,19 +7,21 @@
 ```bash
 mkdir my-game && cd my-game
 npm init -y
-npm install git+https://github.com/daiyanze/syndroo.git
+npm install syndroo
 npm install -D esbuild
 ```
 
-引擎没有发布到 npm，直接从 GitHub 装。装完请在 `package.json` 里写明用哪一次提交，这样引擎以后怎么变都不影响你：
+npm 会把装到的版本写进 `package.json`。0.3 到 0.4 这样的版本之间接口还会变，但只有你运行 `npm install syndroo@latest` 时才会换过去。每一版改了什么，见 [Releases](https://github.com/daiyanze/syndroo/releases)。
+
+想试还没发布的改动，可以从 GitHub 装某一次提交，提交号在[提交记录](https://github.com/daiyanze/syndroo/commits/develop)里找。这样拿到的是 TypeScript 源码，要由你的打包工具处理：
 
 ```json
 "dependencies": {
-  "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#提交号"
+  "syndroo": "git+https://github.com/daiyanze/syndroo.git#提交号"
 }
 ```
 
-提交号在[提交记录](https://github.com/daiyanze/syndroo/commits/main)里找。想换版本，就改掉 `#` 后面的部分，再运行一次 `npm install`。
+0.2 和更早的版本叫 `@syndroo/engine`，只能从 GitHub 装。怎么换过来，见 [0.3.0 的说明](https://github.com/daiyanze/syndroo/releases/tag/v0.3.0)。
 
 ## 一张网页
 
@@ -62,7 +64,7 @@ npx esbuild main.ts --bundle --format=esm --minify --outfile=main.js
 
 ## 编辑器里的类型检查
 
-拿到的是 TypeScript 源码，所以编辑器能直接跳到引擎的实现。`tsconfig.json` 至少要这样：
+包里带着类型说明，编辑器认得引擎的每个部分。`tsconfig.json` 至少要这样：
 
 ```json
 {

@@ -21,7 +21,7 @@ The two buttons on the [home page](index.md) are fuller examples. The platformer
 
 It only reads the page and never changes it. Pages can be large, so it reads for just a moment in each frame.
 
-<!-- given: import { PageMap } from '@syndroo/engine'; declare const dt: number; let look = 0; const me = { x: 0, y: 0 }; const map = new PageMap({ hp: () => 1, wall: () => 0, dress: (b) => b }, 'x'); -->
+<!-- given: import { PageMap } from 'syndroo'; declare const dt: number; let look = 0; const me = { x: 0, y: 0 }; const map = new PageMap({ hp: () => 1, wall: () => 0, dress: (b) => b }, 'x'); -->
 ```ts
 map.observe();       // watches the page for changes
 map.startScan();
@@ -51,8 +51,8 @@ Each block has its place (`x`, `y`, `w`, `h`), its element `el`, and a `role` th
 The engine says what it is, and you decide what that means in your game. That is the first argument of the constructor:
 
 ```ts
-import { PageMap } from '@syndroo/engine';
-import type { PageBlock } from '@syndroo/engine';
+import { PageMap } from 'syndroo';
+import type { PageBlock } from 'syndroo';
 
 interface Thing extends PageBlock { loot: number }
 
@@ -70,7 +70,7 @@ You will also want `query` (the blocks in an area), `visibleAt` (what is at a pl
 
 ## PageFx
 
-<!-- given: import { PageFx } from '@syndroo/engine'; declare const map: import('@syndroo/engine').PageMap, block: import('@syndroo/engine').PageBlock; -->
+<!-- given: import { PageFx } from 'syndroo'; declare const map: import('syndroo').PageMap, block: import('syndroo').PageBlock; -->
 ```ts
 const fx = new PageFx('my-game');
 fx.init();
@@ -91,7 +91,7 @@ fx.restore();                  // puts everything back
 
 While the game runs, the keyboard, the mouse and the wheel belong to it, and the page gets nothing.
 
-<!-- given: import { Input } from '@syndroo/engine'; -->
+<!-- given: import { Input } from 'syndroo'; -->
 ```ts
 const input = new Input();
 input.attach();

@@ -3,7 +3,7 @@
 3D 部分单独引入，2D 游戏不会带上它：
 
 ```ts
-import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
+import { Blocks, Shapes, Stage } from 'syndroo/solid';
 ```
 
 ::demo solid 点左下角的按钮，在高处斜看和第一人称之间切换
@@ -17,7 +17,7 @@ x 向右，z 向镜头，y 向上，和 [Grid](grid.md) 一样，所以格子地
 场景、光、雾和镜头。每个游戏一个。
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
+import { Stage } from 'syndroo/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -49,8 +49,8 @@ stage.render();
 两种都能用，由你来选。`new Stage(canvas)` 用 WebGL，`await openWebGPU(canvas)` 用 WebGPU，拿到的都是 `Stage`，后面的写法完全一样：
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const canvas = document.querySelector('canvas')!;
 // 用 WebGPU，浏览器没有时改用 WebGL
@@ -70,7 +70,7 @@ console.log(stage.api);   // 'webgpu' 或 'webgl'
 - 拿不准就用 WebGL。WebGPU 不一定更快：画面慢在阴影和像素太多时，换过去要画的东西还是那么多。先在你要支持的设备上比一比。
 - 两种画出来的样子一样，只有物体边缘和阴影边缘的个别像素略有差别。
 - 一张画布用过其中一种就不能换成另一种。要让玩家在设置里切换，就重新加载网页，或换一张新画布。
-- WebGPU 的代码只在引入 `@syndroo/engine/solid/webgpu` 时才会打包进游戏。
+- WebGPU 的代码只在引入 `syndroo/solid/webgpu` 时才会打包进游戏。
 
 ## 往里放东西
 
@@ -88,7 +88,7 @@ console.log(stage.api);   // 'webgpu' 或 'webgl'
 
 “每帧重放”的意思是先 `begin`，每个东西 `put` 一次，最后 `end`：
 
-<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true 是像素画，8 是图之间的空隙
 const spot = atlas.add(picture);
@@ -102,7 +102,7 @@ crowd.end();
 
 会滚的球这样用。图的宽是高的两倍，绕球一圈；`roll` 收三个轴上的转速，和 x、y、z 同一套方向：
 
-<!-- given: import { Balls } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+<!-- given: import { Balls } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
 ```ts
 const balls = new Balls(stage, 0.5, [skin]);   // 半径 0.5，一张图一个球
 
@@ -118,7 +118,7 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 第一人称的镜头默认只能看到 200 个单位远。做海面或大片陆地时，要告诉它看多远，并让影子跟着走：
 
-<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+<!-- given: import { Copies, Sea } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
 ```ts
 stage.reach(1, 3000);                      // 从 1 到 3000 个单位
 const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });

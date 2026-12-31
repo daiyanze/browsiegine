@@ -1,5 +1,5 @@
-import { GroundView, Loop, fillWindow, foresee, newBall, stepBall, toss } from '@syndroo/engine';
-import type { BallRules, Solid } from '@syndroo/engine';
+import { GroundView, Loop, fillWindow, foresee, newBall, stepBall, toss } from 'syndroo';
+import type { BallRules, Solid } from 'syndroo';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

@@ -8,7 +8,7 @@
 
 <!-- given: declare const canvas: HTMLCanvasElement; -->
 ```ts
-import { fillWindow } from '@syndroo/engine';
+import { fillWindow } from 'syndroo';
 
 const k = fillWindow(canvas);   // 每个 CSS 像素对应几个画布像素，最多 2
 canvas.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
@@ -18,7 +18,7 @@ canvas.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
 
 ## Camera
 
-<!-- given: import { Camera } from '@syndroo/engine'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
+<!-- given: import { Camera } from 'syndroo'; declare const me: { x: number; y: number }, dt: number; declare const canvas: HTMLCanvasElement, g: CanvasRenderingContext2D; -->
 ```ts
 const cam = new Camera(1600, 900);        // 世界有多大
 cam.scale = canvas.height / 450;          // 画面从上到下看到 450 个单位
@@ -44,7 +44,7 @@ g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
 
 <!-- given: declare const x: number, y: number, dt: number; declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { Bits } from '@syndroo/engine';
+import { Bits } from 'syndroo';
 
 const bits = new Bits('#131a33');          // 描边的颜色
 bits.puff(x, y, 10);                       // 一小团尘土
@@ -75,7 +75,7 @@ bits.draw(g, dt);                          // 每帧一次，暂停时 dt 传 0
 
 <!-- given: declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { Figures } from '@syndroo/engine';
+import { Figures } from 'syndroo';
 
 // 每张图宽 16 高 16，脚站在第 8 列、第 15 行
 const art = new Figures<'cat' | 'dog'>(16, 16, 8, 15);
@@ -91,7 +91,7 @@ art.draw(g, 'dog', 0, '#131a33', { x: 160, y: 200, size: 3 }, '#ffffff');   // �
 
 <!-- given: declare const g: CanvasRenderingContext2D; -->
 ```ts
-import { words } from '@syndroo/engine';
+import { words } from 'syndroo';
 
 words(g, '第一波', 320, 80, 40, '#ffffff', '#131a33');   // 字号 40，白字深边
 ```
