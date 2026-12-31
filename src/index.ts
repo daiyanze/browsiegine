@@ -21,6 +21,8 @@ export { Synth } from './synth';
 export { Clips } from './clips';
 export { Stereo } from './stereo';
 export type { Heard } from './stereo';
+export type { Live, Looped, Track, Tune } from './music';
+export { Music } from './music';
 export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';

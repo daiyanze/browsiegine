@@ -19,6 +19,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Rules in fixed steps under a smooth picture | [Loop](rules.md) |
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
+| Music that goes round, and fades from one track to the next | [Music](sound.md#music) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
 | Camera, effects, pixel figures | [Camera, Bits, Figures](draw.md) |
