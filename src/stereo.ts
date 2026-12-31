@@ -1,3 +1,4 @@
+import { bytes } from './assets';
 import type { Hiss, Note } from './synth';
 import { air } from './synth';
 
@@ -26,9 +27,9 @@ export class Stereo<N extends string> {
 
   /**
    * A sound is made of notes, or it is a recording, or several of which one is taken each time. Recordings
-   * are addresses, `data:audio/mpeg;base64,…` too. The same sound is not played again within `gap` seconds.
+   * are addresses, `data:audio/mpeg;base64,…` too, or what `sound` of `Assets` gives. The same sound is not played again within `gap` seconds.
    */
-  constructor(private notes: Record<N, (Note | Hiss)[] | string | string[]>, private gap = 0.03, private volume = 0.8) {}
+  constructor(private notes: Record<N, (Note | Hiss)[] | string | AudioBuffer | (string | AudioBuffer)[]>, private gap = 0.03, private volume = 0.8) {}
 
   /** Browsers only let sound begin from a press: call it in there. */
   wake(): void {
@@ -41,9 +42,9 @@ export class Stereo<N extends string> {
         this.out.connect(c.createDynamicsCompressor()).connect(c.destination);
         this.air = air(c);
         for (const n of Object.keys(this.notes) as N[]) {
-          const of = this.notes[n], files = typeof of === 'string' ? [of] : (of as unknown[]).every((f) => typeof f === 'string') ? (of as string[]) : [], all: AudioBuffer[] = [];
+          const of = this.notes[n], files = ([of].flat() as unknown[]).some(Array.isArray) ? [] : ([of].flat() as (string | AudioBuffer)[]), all: AudioBuffer[] = [];
           if (files.length) this.takes.set(n, all);
-          for (const f of files) void bytes(f).then((b) => c.decodeAudioData(b)).then((b) => { all.push(b); }).catch(() => { /* Without this one, then. */ });
+          for (const f of files) if (typeof f !== 'string') all.push(f); else void bytes(f).then((b) => c.decodeAudioData(b)).then((b) => { all.push(b); }).catch(() => { /* Without this one, then. */ });
         }
       } catch { return; }
     }
@@ -103,13 +104,4 @@ export class Stereo<N extends string> {
       s.stop(t + secs);
     }
   }
-}
-
-/** A page opened from a file, or one with strict rules, may not `fetch` a `data:` address, so those are read here. */
-async function bytes(at: string): Promise<ArrayBuffer> {
-  const m = /^data:[^,]*;base64,/.exec(at);
-  if (!m) return (await fetch(at)).arrayBuffer();
-  const s = atob(at.slice(m[0].length)), b = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-  return b.buffer;
 }
