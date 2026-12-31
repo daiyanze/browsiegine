@@ -124,6 +124,7 @@ export class Settings<L extends string = never> {
     const on = (to: EventTarget, type: string, fn: (e: any) => void, capture = false) => { to.addEventListener(type, fn, capture); this.offs.push(() => to.removeEventListener(type, fn, capture)); };
     on(panel, 'click', (e: Event) => { const b = (e.target as Element).closest<HTMLElement>('button, [role="button"]'); if (b && panel.contains(b)) this.press(b); });
     on(panel, 'input', (e: Event) => this.typed(e.target as HTMLElement));
+    for (const e of ['gamepadconnected', 'gamepaddisconnected']) on(window, e, () => this.show());
     // Whoever turns to something else does not want another key any more.
     on(window, 'pointerdown', () => { if (this.waiting) controls?.cancel(); }, true);
     this.show();

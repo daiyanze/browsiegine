@@ -44,6 +44,7 @@ const browser = await chromium.launch(), wrong = [];
 const load = async (page) => { await page.goto('http://game.test/'); await page.addScriptTag({ content: code }); };
 const open = async (how = {}) => {
   const page = await (await browser.newContext({ locale: 'de-AT', ...how })).newPage();
+  page.setDefaultTimeout(5000);
   page.on('pageerror', (e) => wrong.push(String(e)));
   await page.route('http://game.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.addInitScript(() => { window.gamepad = null; navigator.getGamepads = () => [window.gamepad]; });
@@ -87,7 +88,7 @@ await keyboard.press('KeyJ'); is('one that was taken changes places', await look
 await page.click('#k-left'); await keyboard.press('Escape'); is('Escape leaves it and closes nothing', await look(), { keys: 'J Space A –', front: 'settings', log: '' });
 await page.click('#k-left'); await page.click('#k-fire'); is('another button asks instead', await look(), { keys: 'J … A –' });
 await page.mouse.click(700, 500); is('a press beside it calls it off', await look(), { keys: 'J Space A –' });
-await run(() => { window.gamepad = { id: 'DualSense (Vendor: 054c)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; });
+await run(() => { window.gamepad = { id: 'DualSense (Vendor: 054c)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; dispatchEvent(new Event('gamepadconnected')); });
 const press = async (i) => { await run((i) => { window.gamepad.buttons[i] = { pressed: true, value: 1 }; }, i); const s = await look(); await run((i) => { window.gamepad.buttons[i] = { pressed: false, value: 0 }; }, i); await look(); return s; };
 await page.click('#p-jump'); await keyboard.press('KeyX'); is('a button of the gamepad is not a key', await look(), { keys: 'J Space A –', pads: '…' });
 await press(3); is('but one of these', await look(), { pads: '△', keys: 'J Space A –', front: 'settings', hidden: '' });
