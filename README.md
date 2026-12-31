@@ -2,7 +2,7 @@
 
 # Syndroo
 
-自研的网页游戏引擎，用 TypeScript 写。引擎管主循环、操作、声音、存档、镜头、粒子、角色图、3D 画面和网页地图；规则、数值、电脑玩家和每款游戏自己的画法由游戏写。
+自研的网页游戏引擎，用 TypeScript 写。引擎管主循环、操作、手机传感器、麦克风和摄像头、声音、存档、镜头、粒子、角色图、3D 画面和网页地图；规则、数值、电脑玩家和每款游戏自己的画法由游戏写。
 
 ## 在游戏里用
 
@@ -45,8 +45,9 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
+- `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，不用真设备。
 - `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
-- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/senses.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
