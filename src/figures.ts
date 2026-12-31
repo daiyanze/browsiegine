@@ -1,3 +1,5 @@
+import { picture } from './assets';
+
 const PAD = 3;
 const TAU = Math.PI * 2;
 
@@ -20,14 +22,6 @@ export interface Pose {
   size?: number;
 }
 
-/** A picture once it can be drawn. Not with `decode`, which refuses good pictures on some Androids. */
-const picture = (src: string): Promise<HTMLImageElement> => new Promise((done, fail) => {
-  const i = new Image();
-  i.onload = () => done(i);
-  i.onerror = () => fail(new Error(`no picture: ${src.slice(0, 60)}`));
-  i.src = src;
-});
-
 /** Pictures of pixel animals, all of one size, with a coloured edge all around. */
 export class Figures<Id extends string> {
   private pictures = new Map<Id, HTMLImageElement[]>();
@@ -36,9 +30,10 @@ export class Figures<Id extends string> {
   /** `w` by `h` pixels each, standing on pixel `footX`, `footY`. `sharp` is how many canvas pixels each of them is kept at. */
   constructor(private w: number, private h: number, private footX: number, private footY: number, private sharp = 4) {}
 
-  async load(all: Record<Id, string[]>): Promise<void> {
-    await Promise.all((Object.entries(all) as [Id, string[]][]).map(async ([id, list]) => {
-      this.pictures.set(id, await Promise.all(list.map(picture)));
+  /** Each picture as an address, or as `picture` of `Assets` gives it. */
+  async load(all: Record<Id, (string | HTMLImageElement)[]>): Promise<void> {
+    await Promise.all((Object.entries(all) as [Id, (string | HTMLImageElement)[]][]).map(async ([id, list]) => {
+      this.pictures.set(id, await Promise.all(list.map((p) => (typeof p === 'string' ? picture(p) : p))));
     }));
   }
   picture(id: Id, n = 0): HTMLImageElement { return this.pictures.get(id)![n]; }

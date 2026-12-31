@@ -20,6 +20,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
 | 倾斜手机、麦克风、摄像头 | [Motion、Mic、Webcam](sense.md) |
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
+| 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
 | 镜头、特效、像素角色 | [Camera、Bits、Figures](draw.md) |
 | 斜看的场地和会弹会滚的球 | [GroundView、stepBall](ball.md) |
