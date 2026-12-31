@@ -11,6 +11,39 @@ const bundle = async (o) => (await build({ bundle: true, format: 'esm', minify: 
   const plain = await bundle({ stdin: { contents: "import { Stage, Cards, Blocks } from 'syndroo/solid'; console.log(Stage, Cards, Blocks)", resolveDir: '.' } });
   check('a game that stays with WebGL does not carry WebGPU', !/requestAdapter|WebGPURenderer/.test(plain), `${Math.round(plain.length / 1024)} kB`);
 }
+{
+  // The parts of models, by their sums: a closed thing has as much in it as it should only if no face is missing or looks inwards.
+  const { Faces } = await import('data:text/javascript;base64,' + Buffer.from(await bundle({ stdin: { contents: "export { Faces } from 'syndroo/solid'", resolveDir: '.' } })).toString('base64'));
+  const sums = (build) => {
+    const m = new Faces(); build(m);
+    const g = m.geometry(), p = g.attributes.position.array, n = g.attributes.normal.array, low = [9, 9, 9], high = [-9, -9, -9];
+    let holds = 0, wrong = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]), u = b.map((v, k) => v - a[k]), v = c.map((v, k) => v - a[k]);
+      const x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...x), dot = (q, w) => q[0] * w[0] + q[1] * w[1] + q[2] * w[2];
+      if (l > 1e-6 && dot(x, [n[i], n[i + 1], n[i + 2]]) / l < 0.999) wrong++;
+      holds += dot(a, x) / 6;
+      for (const q of [a, b, c]) q.forEach((v, k) => { low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); });
+    }
+    return { holds, wrong, size: high.map((v, k) => v - low[k]), mid: high.map((v, k) => (v + low[k]) / 2), faces: p.length / 9 };
+  };
+  const near = (a, b, by = 1e-4) => [a].flat().every((v, i) => Math.abs(v - [b].flat()[i]) < by), ring = (n, r) => (n / 2) * Math.sin((2 * Math.PI) / n) * r * r;
+  const is = (name, build, holds, size, mid) => { const s = sums(build); check(name, !s.wrong && near(s.holds, holds) && (!size || near(s.size, size)) && (!mid || near(s.mid, mid)), JSON.stringify(s)); };
+  is('a block is closed and lies around its middle', (m) => m.block(1, 2, 3, 2, 4, 6, '#fff'), 48, [2, 4, 6], [1, 2, 3]);
+  check('null leaves a side of it out', sums((m) => m.block(0, 0, 0, 1, 1, 1, '#fff', { bottom: null, top: null })).faces === 8);
+  is('a tube that stands', (m) => m.tube([1, 0, 1], [1, 3, 1], 0.5, '#fff', { sides: 12 }), ring(12, 0.5) * 3, [1, 3, 1], [1, 1.5, 1]);
+  is('one that lies ahead, one from left to right and one the other way', (m) => { m.tube([0, 0, 0], [0, 0, -3], 0.5, '#fff', { sides: 12 }); m.tube([0, 0, 0], [3, 0, 0], 0.5, '#fff', { sides: 12 }); m.tube([0, 0, 0], [0, -3, 0], 0.5, '#fff', { sides: 12 }); }, ring(12, 0.5) * 9);
+  is('one that slants', (m) => m.tube([0, 0, 0], [1, 2, 2], 0.5, '#fff', { sides: 7, turn: 0.3 }), ring(7, 0.5) * 3);
+  is('a cone, and one with the point first', (m) => { m.tube([0, 0, 0], [0, 3, 0], 1, '#fff', { tip: 0, sides: 8 }); m.tube([0, 0, 0], [0, 3, 0], 0, '#fff', { tip: 1, sides: 8 }); }, ring(8, 1) * 2);
+  for (const sides of [16, 18]) is(`a table top with round ends, of ${sides} sides`, (m) => m.tube([0, 0, 0], [0, 2, 0], 1, '#fff', { long: 1.5, sides }), 2 * (ring(sides, 1) + 3 * 2 * Math.sin(sides === 16 ? Math.PI / 2 : (Math.PI * 80) / 180)), [5, 2, 2 * Math.sin(sides === 16 ? Math.PI / 2 : (Math.PI * 80) / 180)]);
+  const wedge = (m) => { const [a, b, c, d, e, f] = [[0, 0, 0], [2, 0, 0], [2, 0, -2], [0, 0, -2], [0, 1, -2], [2, 1, -2]]; m.slope([a, b, f, e], '#fff'); m.slope([a, b, c, d], '#fff', [0, -1, 0]); m.slope([d, c, f, e], '#fff', [0, 0, -1]); m.slope([a, d, e], '#fff', [-1, 0, 0]); m.slope([b, c, f], '#fff', [1, 0, 0]); };
+  is('a ramp of slopes, told which way they look or not', wedge, 2, [2, 1, 2]);
+  is('a group is turned to the right, sized and moved', (m) => m.group({ x: 5, y: 1, yaw: Math.PI / 2, size: 2 }, () => m.block(0, 0, -1, 1, 1, 2, '#fff')), 16, [4, 2, 2], [7, 1, 0]);
+  is('one in another', (m) => m.group({ x: 1, yaw: Math.PI / 2 }, () => m.group({ z: -3, yaw: Math.PI / 2 }, () => m.block(0, 0, -1, 1, 1, 2, '#fff'))), 2, [1, 1, 2], [4, 0, 1]);
+  is('a mirror picture is not inside out', (m) => m.group({ size: [-1, 1, 3], pitch: 0.4, roll: 0.2 }, () => wedge(m)), 6);
+  is('after a group things are where they were, even if it failed', (m) => { try { m.group({ x: 9 }, () => { throw 0; }); } catch { /* As it should. */ } m.block(0, 0, 0, 1, 1, 1, '#fff'); }, 1, [1, 1, 1], [0, 0, 0]);
+  { let at; const m = new Faces(); m.group({ x: 5, yaw: Math.PI / 2 }, () => { at = m.outside(0, 1, -2); }); check('a group says where a place of it is', near(at, [7, 1, 0]), at.join()); }
+}
 const script = await bundle({ entryPoints: ['test/solid-scene.ts'] });
 const server = createServer((q, a) => { a.writeHead(200, { 'content-type': q.url === '/s.js' ? 'text/javascript' : 'text/html' }); a.end(q.url === '/s.js' ? script : '<!doctype html><body><script type="module" src="s.js"></script>'); }).listen(0);
 const url = `http://localhost:${server.address().port}`;
