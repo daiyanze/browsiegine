@@ -48,6 +48,21 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Camera, keep, keepText, kept, kep
   check('the rest lies between two steps', loop.between >= 0 && loop.between < 1);
 }
 {
+  let moves = true, drawn = 0, t = 0;
+  const loop = new Loop(() => { if (loop.due(moves)) drawn++; });
+  /** So many frames of 10 ms, and how many of them were drawn. */
+  const run = (n) => { drawn = 0; for (let i = 0; i < n; i++) { const f = frames; frames = []; t += 10; for (const g of f) g(t); } return drawn; };
+  loop.start();
+  check('what moves is drawn every time', run(100) === 100);
+  moves = false;
+  check('what stands still is drawn for half a second more', run(100) === 50, String(drawn));
+  check('and then no longer', run(1000) === 0);
+  for (const e of ['resize', 'click', 'keydown']) { page.dispatchEvent(new Event(e)); const n = run(200); check(`but again after a ${e}`, n > 40 && n < 60, String(n)); }
+  moves = true; check('and at once when it moves', run(3) === 3);
+  moves = false; run(100); loop.stop(); page.dispatchEvent(new Event('resize')); loop.start();
+  check('stopped, it hears nothing', run(100) === 0, String(drawn));
+}
+{
   const g = new Grid(20, 12);
   g.fill(10, 0, 1, 11, 3);
   g.fill(4, 4, 2, 2, 1);
