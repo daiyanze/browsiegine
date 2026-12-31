@@ -3,13 +3,14 @@
 //   bun test/phone/run.mjs safari    Safari on this Mac, through safaridriver
 //   bun test/phone/run.mjs iphone    Safari in the simulator that is booted; Xcode does the touching, see ios/
 //   bun test/phone/run.mjs android   Chrome in the emulator or on the phone that adb knows
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 
-const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, url = `http://localhost:${PORT}/check.html?auto`;
+const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, me = `?auto&run=${process.pid}`, url = `http://localhost:${PORT}/check.html${me}`;
 const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const CHROME = 'com.android.chrome/com.google.android.apps.chrome.Main';
@@ -31,7 +32,9 @@ const hear = (r) => {
 };
 const server = createServer((q, a) => {
   const at = new URL(q.url, 'http://x').pathname;
-  if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); hear(JSON.parse(b)); }); return; }
+  // A page that an earlier run left open still talks.
+  if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); if (q.url.endsWith(me)) hear(JSON.parse(b)); }); return; }
+  if (at === '/start') { a.writeHead(302, { location: url }); a.end(); return; }
   if (at === '/next') { a.end(now); return; }
   if (at === '/demos.json') { a.end(JSON.stringify(readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)))); return; }
   try { let b = readFileSync(`docs/out${at}`); if (q.url.includes('?heard')) b = `<!doctype html>${EAR}${q.url.endsWith('&blind') ? BLIND : ''}${b}`; a.writeHead(200, { 'content-type': types[at.split('.').pop()] ?? 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
@@ -111,7 +114,7 @@ const hands = {
     const x = spawn('sh', ['-c', `exec xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${kept} CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
     let over = false;
     x.on('exit', () => { over = true; });
-    return { alone: true, over: () => over, shot: async (name) => { execFileSync('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { stdio: 'ignore', timeout: 20000 }); }, async close() {
+    return { alone: true, over: () => over, shot: (name) => promisify(execFile)('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { timeout: 20000 }), async close() {
       // The test hears that it is over, or what it kept would be lost.
       now = `${++n} done`;
       for (let i = 0; i < 60 && !over; i++) await wait(1000);

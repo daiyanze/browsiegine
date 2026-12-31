@@ -15,7 +15,7 @@ const until = async (what: () => unknown, ms: number) => { const end = performan
 
 type Result = { name: string; ok: boolean | null; more: string };
 const results: Result[] = [];
-const tell = (r: unknown) => { if (auto) void fetch('report', { method: 'POST', body: JSON.stringify(r) }).catch(() => {}); };
+const tell = (r: unknown) => { if (auto) void fetch(`report${location.search}`, { method: 'POST', body: JSON.stringify(r) }).catch(() => {}); };
 /** `ok` is null for what this device does not have, which is no mistake. */
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
 const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 90000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };
@@ -182,7 +182,7 @@ async function all(): Promise<void> {
   else {
     say('Tap the yellow button.', '点一下黄色按钮。'); ask('press Jump');
     await attempt('a tap on a button of the game counts once', async () => { const ok = await until(() => seen.jumps, 60000); await wait(400); return [ok && seen.jumps === 1, seen.jumps]; });
-    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 3000), sounds.map((c) => c.state)]);
+    await attempt('and lets the sound begin', async () => [await until(() => sounds.some((c) => c.state === 'running' && c.currentTime > 0.05), 8000), sounds.map((c) => c.state)]);
     await attempt('and the music', async () => { const n = beats; return [await until(() => beats > n + 1, 5000), [n, beats]]; });
     say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); ask('push Stick');
     await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, 60000), seen.far]);

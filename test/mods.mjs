@@ -47,6 +47,7 @@ for (const m of mods) for (const [id, d] of Object.entries(m.drops ?? {})) for (
 door.onTell = (x) => { if (x === 'throw') throw new Error('the game itself'); door.say({ told: x }); };
 door.say(out);`);
 const browser = await chromium.launch({ args: ['--site-per-process'] });
+const webkit = browser.browserType().name() === 'webkit';
 const context = await browser.newContext(), p = await context.newPage();
 const asked = [], errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
@@ -72,7 +73,7 @@ const play = async (files, more) => {
 const mod = (id, step = 'step: (n) => n + 1') => `Stars.mod({ api: 3, id: '${id}', version: '1.0.0', name: 'x', drops: { coin: { name: 'c', points: 1, color: '#ffffff',\n${step} } } });`;
 await visit();
 // Safari runs a frame together with its page, so a loop in it stops both and nothing is left to tell. The docs say so.
-if (browser.browserType().name() === 'webkit') console.log('SKIP  an endless loop: here the whole page stands still');
+if (webkit) console.log('SKIP  an endless loop: here the whole page stands still');
 else {
   // First, in a fresh browser: whether the next frame starts elsewhere is up to the browser.
   await play([['loop.js', `${mod('loop')}\nsetTimeout(() => { for (;;); }, 100);`]]);
@@ -92,7 +93,8 @@ else {
     return first && document.activeElement.tagName === 'INPUT';
   }));
   const g = await p.evaluate(() => { r.problems.length = 0; f.tell('throw'); return new Promise((ok) => setTimeout(() => ok(r.problems), 200)); });
-  check('an error of the game itself is told as one', g.length === 1 && g[0].why === 'game' && /the game itself/.test(g[0].text), JSON.stringify(g));
+  // Safari does not say what it is.
+  check('an error of the game itself is told as one', g.length === 1 && g[0].why === 'game' && (webkit ? /Script error/ : /the game itself/).test(g[0].text), JSON.stringify(g));
 }
 {
   const r = await play([

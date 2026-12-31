@@ -1,4 +1,5 @@
 import { bytes } from './assets';
+import { awake } from './wake';
 import type { Hiss, Note } from './synth';
 import { air } from './synth';
 
@@ -48,7 +49,7 @@ export class Stereo<N extends string> {
         }
       } catch { return; }
     }
-    if (this.c.state !== 'running') this.c.resume().catch(() => {});
+    awake(this.c);
   }
   mute(on: boolean): void { this.muted = on; if (this.out) this.out.gain.value = on ? 0 : this.volume; }
 

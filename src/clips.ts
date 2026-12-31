@@ -1,4 +1,5 @@
 import { bytes } from './assets';
+import { awake } from './wake';
 
 /** Short recordings: a click, a knock, a step. For tones made on the spot see `Synth`. */
 export class Clips<N extends string> {
@@ -23,7 +24,7 @@ export class Clips<N extends string> {
           for (const f of [this.files[n]].flat() as (string | AudioBuffer)[]) if (typeof f !== 'string') all.push(f); else void bytes(f).then((b) => c.decodeAudioData(b)).then((b) => { all.push(b); }).catch(() => { /* Without this one, then. */ });
         }
       }
-      if (this.c.state !== 'running') void this.c.resume();
+      awake(this.c);
     } catch { /* No sound, then. */ }
   }
   /**

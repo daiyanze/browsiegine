@@ -111,5 +111,6 @@ When a change breaks older mods, raise `api` by one. While older ones still work
 - For that last one, no other frame on the page can open a new address once `ModFrame` was used. List what you need in `frames`, such as `frames: ['https://www.youtube.com']`.
 - Browsers have no way yet to forbid WebRTC, so a mod could still send out what is in the frame. Never put a key or anything private in `data`.
 - Mods share the frame with the game. They can change it, and can speak in its name. Check everything that `onSay` gets, and do not use results for rankings or prizes.
-- When a mod loops forever and the browser runs the frame on its own, you get `stuck` after 8 seconds, can close it and start again. If the new frame gets `stuck` as well, ask the player to close the page and come back. Otherwise the whole page stands still and can only be closed.
+- When a mod loops forever and the browser runs the frame on its own, you get `stuck` after 8 seconds, can close it and start again. If the new frame gets `stuck` as well, ask the player to close the page and come back. Otherwise the whole page stands still and can only be closed. That is so in Safari
+- When the game itself fails, Safari only says `Script error.` For mods you get the text and the line everywhere.
 - If your site has a content security policy, it has to allow inline scripts, or the game in the frame will not start.

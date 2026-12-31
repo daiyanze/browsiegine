@@ -1,3 +1,5 @@
+import { awake } from './wake';
+
 /** Wave, from Hz, to Hz, seconds, loudness, and how many seconds later it begins. */
 export type Note = [wave: OscillatorType, from: number, to: number, secs: number, loud: number, wait?: number];
 
@@ -24,7 +26,7 @@ export class Synth<N extends string> {
 
   /** Browsers only let sound begin from a press: call it in there. */
   wake(): void {
-    try { this.c ??= new AudioContext(); if (this.c.state !== 'running') void this.c.resume(); } catch { /* No sound, then. */ }
+    try { this.c ??= new AudioContext(); awake(this.c); } catch { /* No sound, then. */ }
   }
   /** `loud` is 1 for what the player does or gets, less for the rest of the crowd. */
   play(name: N, loud = 1): void {
