@@ -1,6 +1,6 @@
 {
   "name": "@syndroo/engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "自研网页游戏引擎",
   "license": "MIT",
   "private": true,
@@ -20,7 +20,7 @@
     "hop": "bun examples/hop/build.mjs",
     "duo": "bun examples/duo/build.mjs",
     "docs": "bun docs/build.mjs",
-    "test": "bun test/make-fixtures.mjs && tsc && bun test/engine.mjs && bun test/ball.mjs && bun test/solid.mjs && bun examples/hop/build.mjs && bun test/hop.mjs && bun test/sea.mjs && bun test/heard.mjs && bun docs/build.mjs && bun test/docs.mjs && bun test/pad.mjs && bun test/match.mjs && bun test/handover.mjs && bun examples/duo/build.mjs && bun test/lan.mjs"
+    "test": "bun test/make-fixtures.mjs && tsc && bun test/engine.mjs && bun test/ball.mjs && bun test/solid.mjs && bun examples/hop/build.mjs && bun test/hop.mjs && bun test/sea.mjs && bun test/heard.mjs && bun docs/build.mjs && bun test/docs.mjs && bun test/pad.mjs && bun test/typing.mjs && bun test/match.mjs && bun test/handover.mjs && bun examples/duo/build.mjs && bun test/lan.mjs"
   },
   "dependencies": {
     "@types/three": "0.188.0",

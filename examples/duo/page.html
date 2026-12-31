@@ -11,6 +11,7 @@ body{margin:0;background:#1d2433;color:#f3f5fa;font:18px/1.6 "PingFang SC","Micr
 section{display:none;height:100%;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 20px 90px}
 body[data-at=start] .start,body[data-at=lobby] .lobby{display:grid;place-content:safe center;gap:20px;width:min(100%,420px);margin:0 auto}
 body[data-at=play] .play{display:block;padding:0}
+@media(hover:none){.keys{display:none}}
 h1{font-size:36px;line-height:1.2;margin:0}p{margin:0;color:#b9c2d6}
 button,input{font:inherit;font-weight:600;min-height:52px;border-radius:10px;border:0;padding:0 22px}
 button{background:#ffc531;color:#1d2433;cursor:pointer}button:disabled{opacity:.45;cursor:default}
@@ -34,8 +35,9 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 #score b::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:6px}
 #over,#hold{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1d2433f2;border-radius:14px;padding:22px 26px;text-align:center;width:max-content;max-width:calc(100% - 40px)}
 #over{display:grid;gap:14px}#won{font-size:30px;font-weight:700}
-#talk{position:fixed;z-index:2;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));min-height:44px;padding:0 16px;background:#36415a;color:#f3f5fa}
-#talk.on{background:#37b679;color:#10231a}
+#bar{position:fixed;z-index:2;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}
+#bar button{min-height:44px;padding:0 16px;background:#36415a;color:#f3f5fa}
+#bar #talk.on{background:#37b679;color:#10231a}
 #talkers{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 50px);right:14px;color:#7fe0ae;font-size:15px;pointer-events:none}
 #panel{position:fixed;z-index:2;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:min(340px,calc(100% - 20px));max-height:calc(100% - 80px);overflow:auto;display:grid;gap:12px;padding:16px;border-radius:14px;background:#10151f;font-size:15px}
 #panel button{min-height:44px;padding:0 14px}#panel label{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:10px}
@@ -43,6 +45,20 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 #panel select{font:inherit;min-width:0;width:100%;min-height:40px;border-radius:8px;border:0;padding:0 8px;background:#36415a;color:#f3f5fa}
 #voices{display:grid;gap:8px}#voices div{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:10px}
 #voices span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px}
+#quick{position:fixed;z-index:2;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;display:grid;gap:8px;padding:10px;border-radius:14px;background:#10151f}
+#quick button{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:44px;padding:0 14px;font-size:16px}
+kbd{font:inherit;font-size:13px;color:#b9c2d6}@media(hover:none){kbd{display:none}}
+#lines{display:block;overflow:hidden;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#lines li::before{display:none}#lines b{color:var(--c);margin-right:8px}
+body>#lines{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 54px);width:min(300px,50%);max-height:7.5em;pointer-events:none;text-shadow:0 1px 3px #000}
+body:not(.typing)>#lines .old{display:none}
+.lobby #lines{height:7.5em;overflow:auto;padding:8px 12px;border-radius:10px;background:#10151f}#lines:empty{display:none}
+#typing{position:fixed;z-index:3;left:50%;bottom:max(50px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 20px));gap:8px;padding:8px;border-radius:14px;background:#10151f}
+#typing input{min-height:44px;padding:0 14px;font-size:16px;font-weight:400;text-transform:none;letter-spacing:0}
+#typing button{min-height:44px;padding:0 14px;font-size:15px;white-space:nowrap}
+/* The keyboard of a phone covers the lower part. */
+@media(hover:none){#typing{bottom:auto;top:max(8px,env(safe-area-inset-top))}.typing #score{visibility:hidden}}
+@media(max-width:700px){#bar button{padding:0 12px;font-size:16px}#score{top:calc(max(10px,env(safe-area-inset-top)) + 50px)}#talkers{margin-top:26px}body>#lines{margin-top:26px;width:60%}}
 #voices .on span{color:#7fe0ae}#voices .on span::before{outline:3px solid #7fe0ae;outline-offset:1px}
 </style>
 </head>
@@ -50,6 +66,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 <section class="start">
 <h1 data-en="Star Grab">抢星星</h1>
 <p data-en="For two to four on the same Wi-Fi. Ten stars win.">同一个 Wi-Fi 下 2 到 4 个人玩，先拿到 10 颗星的赢。</p>
+<p data-en="Enter to chat, 1 to 4 for quick words." class="keys">按回车聊天，按 1 到 4 发快捷短句。</p>
 <button id="open" data-en="Open a room">开房间</button>
 <form id="join"><input id="typed" maxlength="8" placeholder="K7QM" aria-label="房间码 / Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="plain" data-en="Join">加入</button></form>
 </section>
@@ -67,7 +84,10 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 <div id="hold" hidden></div>
 <div id="over" hidden><div id="won"></div><button id="again" data-en="Once more">再来一局</button><button class="plain" id="out" data-en="Leave">离开</button></div>
 </section>
-<button id="talk" data-en="Voice" aria-expanded="false" aria-controls="panel" hidden>语音</button>
+<div id="bar" hidden><button id="short" data-en="Quick">短句</button><button id="write" data-en="Chat">聊天</button><button id="talk" data-en="Voice" aria-expanded="false" aria-controls="panel">语音</button></div>
+<div id="quick" hidden></div>
+<ul id="lines" role="log"></ul>
+<form id="typing" hidden><button type="button" class="plain" id="whom" aria-live="polite"></button><input id="text" maxlength="120" aria-label="聊天 / Chat"><button data-en="Send">发送</button></form>
 <div id="talkers"></div>
 <div id="panel" hidden>
 <div class="row"><button id="mic"></button><button class="plain" id="deaf"></button></div>
@@ -76,7 +96,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 <label><span data-en="My volume">我的音量</span><input id="gain" type="range" min="0" max="2" step="0.05" value="1"></label>
 <label id="which" hidden><span data-en="Microphone">麦克风</span><select id="mics"></select></label>
 <div id="voices"></div>
-<p data-en="While muted, hold V to talk.">静音时，按住 V 说话。</p>
+<p data-en="While muted, hold V to talk. Whoever is blocked is neither heard nor read.">静音时，按住 V 说话。屏蔽一个人后，听不到他说话，也看不到他发的文字。</p>
 </div>
 <div id="note" role="status"></div>
 <script>{{script}}</script>

@@ -1,5 +1,5 @@
 // Playing together: how states are sent, then the sample for two in a browser, without a service,
-// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser.
+// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser, `chat` only the chat.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -160,6 +160,108 @@ async function talk(browser, at) {
   check('voice: no errors', !errors.length, errors.join(' | '));
   await context.close();
 }
+/** Writing in the sample: with keys, with an input method, and on a phone. */
+async function write(browser, at) {
+  const context = await browser.newContext({ locale: 'en-US' }), errors = [];
+  const watch = (p) => { p.on('pageerror', (e) => errors.push(e.message)); return p; };
+  const host = watch(await context.newPage());
+  await host.goto(`${at}?meet=tabs`);
+  await host.click('#open');
+  await host.waitForSelector('body[data-at=lobby]');
+  const link = `${at}?meet=tabs#${await host.locator('#code').textContent()}`;
+  const guest = watch(await context.newPage());
+  await guest.goto(link); await guest.click('#join button');
+  await guest.waitForSelector('body[data-at=lobby]', { timeout: 15000 });
+  const lines = (p) => p.locator('#lines li').allTextContents();
+  const reads = (p, text) => p.waitForFunction((t) => document.querySelector('#lines li:last-child')?.textContent === t, text, { timeout: 4000 });
+  const typing = (p) => p.locator('#typing').isVisible();
+
+  await guest.keyboard.press('Enter');
+  await guest.keyboard.type('<b>hi</b>');
+  await guest.keyboard.press('Enter');
+  await reads(host, 'Player 2<b>hi</b>');
+  check('chat: Enter opens the line and sends it, in the lobby too', !(await typing(guest)) && (await lines(guest)).join() === 'You<b>hi</b>');
+  await host.click('#begin');
+  await guest.waitForSelector('body[data-at=play]');
+  await guest.waitForFunction(() => duo().state);
+  const x = (p) => p.evaluate(() => { const { me, state: s } = duo(); return s.players.find((q) => q.id === me).x; });
+  const still = async (p) => { const a = await x(p); await p.waitForTimeout(300); return Math.abs((await x(p)) - a) < 1; };
+  await guest.keyboard.down('KeyD');
+  await guest.waitForTimeout(150);
+  await guest.keyboard.press('Enter');
+  await guest.waitForTimeout(1200);
+  // The wall would stop it as well.
+  check('chat: a key that was held is let go', await typing(guest) && await still(guest) && (await x(guest)) < 900, await x(guest));
+  await guest.keyboard.up('KeyD');
+  const from = await x(guest), n = (await lines(guest)).length;
+  for (const k of ['a', 'a', 'd', 'w', 'v', '1', 'Space']) await guest.keyboard.press(k, { delay: 60 });
+  check('chat: what is typed does not move the player', Math.abs((await x(guest)) - from) < 1 && (await guest.inputValue('#text')) === 'aadwv1 ' && (await lines(guest)).length === n);
+  await guest.keyboard.press('Escape');
+  await guest.keyboard.press('Enter');
+  check('chat: Escape keeps what was typed', (await guest.inputValue('#text')) === 'aadwv1 ');
+  await guest.fill('#text', '');
+  const ime = await context.newCDPSession(guest);
+  await ime.send('Input.imeSetComposition', { text: 'ni hao', selectionStart: 6, selectionEnd: 6 });
+  await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+  const during = await typing(guest);
+  await ime.send('Input.insertText', { text: '你好' });
+  // Safari has already ended the composition when this key comes.
+  await guest.evaluate(() => document.getElementById('text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 229, bubbles: true, cancelable: true })));
+  check('chat: the Enter that picks a word does not send', during && await typing(guest) && (await lines(guest)).length === n && (await guest.inputValue('#text')) === '你好');
+  await guest.click('#whom');
+  await guest.keyboard.press('Enter');
+  await reads(host, 'Player 2 (channel 1)你好');
+  check('chat: the next one does, to the own channel', true);
+  await guest.keyboard.press('Enter'); await guest.keyboard.type('draft');
+  await guest.mouse.click(300, 400);
+  check('chat: a press on the game ends the typing', !(await typing(guest)));
+  await guest.keyboard.down('KeyA');
+  await guest.waitForTimeout(300);
+  await guest.keyboard.up('KeyA');
+  check('chat: and then the keys play again', (await x(guest)) < from - 20);
+  await host.keyboard.press('Digit2');
+  await reads(guest, 'Player 1Wait for me');
+  check('chat: a digit says a quick line', true);
+
+  await guest.click('#talk');
+  await guest.locator('#voices button').click();
+  check('chat: who is blocked is gone from the chat and the voice', !(await lines(guest)).some((l) => l.startsWith('Player 1')) && await guest.evaluate(() => duo().voice().speakers[0].muted));
+  await host.keyboard.press('Digit1');
+  await guest.waitForTimeout(300);
+  check('chat: and stays so', !(await lines(guest)).some((l) => l.startsWith('Player 1')));
+  await guest.click('#talk');
+  await host.close();
+  await guest.waitForFunction(() => duo().room.host, null, { timeout: 10000 });
+  await guest.click('#leave', { force: true, timeout: 1000 }).catch(() => guest.evaluate(() => { duo().room.leave(); }));
+  await context.close();
+
+  const phone = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const one = watch(await phone.newPage());
+  await one.goto(`${at}?meet=tabs`);
+  await one.tap('#open');
+  await one.waitForSelector('body[data-at=lobby]');
+  const two = watch(await phone.newPage());
+  await two.goto(`${at}?meet=tabs#${await one.locator('#code').textContent()}`);
+  await two.tap('#join button');
+  await two.waitForSelector('body[data-at=lobby]', { timeout: 15000 });
+  await one.tap('#begin');
+  await two.waitForSelector('body[data-at=play]');
+  await two.tap('#short'); await two.tap('#quick button');
+  await reads(one, '玩家 2集合');
+  check('chat: on a phone a quick line takes two taps, and no keyboard', await two.evaluate(() => document.activeElement === document.body || document.activeElement.id !== 'text'));
+  await two.tap('#write');
+  check('chat: a button opens the line', await two.evaluate(() => document.activeElement.id === 'text'));
+  await two.keyboard.type('这边');
+  await two.tap('#whom');
+  check('chat: other buttons of the form leave the keyboard open', await two.evaluate(() => document.activeElement.id === 'text') && await typing(two));
+  if (process.env.SHOTS) await two.screenshot({ path: `${process.env.SHOTS}/phone-typing.png` });
+  await two.tap('#typing button:last-child');
+  await reads(one, '玩家 2（频道 1）这边');
+  check('chat: and so is one to send', !(await typing(two)));
+  if (process.env.SHOTS) { await one.tap('#short'); await one.screenshot({ path: `${process.env.SHOTS}/phone.png` }); }
+  check('chat: no errors', !errors.length, errors.join(' | '));
+  await phone.close();
+}
 if (process.argv[2] !== 'parts') {
   const real = existsSync('services/meet/node_modules/.bin/wrangler');
   const html = readFileSync('examples/duo/out/index.html');
@@ -171,6 +273,7 @@ if (process.argv[2] !== 'parts') {
   else console.log('SKIP  services/meet is not installed');
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
+    if (process.argv[2] === 'chat') { await write(browser, at); throw null; }
     for (const [how, where] of [['tabs', 'tabs'], ...(real ? [['service', 'http://127.0.0.1:8799']] : [])]) {
       const context = await browser.newContext({ locale: 'en-US' });
       const errors = [];
@@ -249,7 +352,8 @@ if (process.argv[2] !== 'parts') {
       await context.close();
     }
     await talk(browser, at);
-  } catch (e) { check('the sample runs through', false, e.message); }
+    await write(browser, at);
+  } catch (e) { if (e) check('the sample runs through', false, e.message); }
   finally { await browser.close(); server.close(); if (service) process.kill(-service.pid); }
 }
 console.log(failures ? `${failures} failed` : 'all passed');

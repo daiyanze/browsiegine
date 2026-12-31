@@ -34,6 +34,9 @@ interface Events {
   door: (open: boolean) => void;
 }
 
+/** What else uses the room, by the kind of its notes: `Voice` and `Chat`. */
+type Part = 'call' | 'chat';
+interface Hearer { heard(from: number, data: any): void; over(): void }
 /** Between the engine's own parts. */
 type Note = { k: string; [key: string]: unknown };
 /** What a device has with another one. The host has one with everybody, and with `handover` so have all the others. */
@@ -95,7 +98,7 @@ export class Room {
   private notes: ((from: number, note: Note | ArrayBuffer) => void) | null = null;
   private swap: (() => void) | null = null;
   private early: [number, Note | ArrayBuffer][] = [];
-  private calls: { heard(from: number, data: any): void; over(): void } | null = null;
+  private parts = new Map<Part, Hearer>();
 
   private constructor(private about: About) {
     document.addEventListener('visibilitychange', this.looked);
@@ -205,6 +208,8 @@ export class Room {
   }
 
   private fromGuest(g: Link, m: Note, fast: boolean): void {
+    // Handed on for somebody else, by one who slept and does not know yet that it is the host no more.
+    if (m.from !== undefined && m.from !== g.id) return;
     const seat = this.seat(g.id);
     if (!g.in) {
       if (m.k !== 'hello') return;
@@ -212,7 +217,7 @@ export class Room {
       this.all = [...this.all, { id: g.id, name: clean(m.name), away: false, ping: 0 }].sort((a, b) => a.id - b.id);
       this.send(g.id, { ...this.word('hello'), you: g.id });
       this.tellSeats();
-    } else if (m.k === 'say' || m.k === 'call' || m.k === 'mesh') { m.from = g.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || m.k === 'call' || m.k === 'chat' || m.k === 'mesh') { m.from = g.id; this.pass(m, fast); }
     else if (m.k === 'pong') { if (seat) seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (seat && seat.away !== !!m.on) { seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g);
@@ -223,7 +228,7 @@ export class Room {
     for (const g of this.links.values()) if (g.in && g.id !== m.from && (m.to === undefined || m.to === g.id)) this.send(g.id, m, fast);
     if (m.from !== this.me && (m.to === undefined || m.to === this.me)) this.got(m);
   }
-  private got(m: Note): void { if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (m.k === 'call') this.calls?.heard(Number(m.from), m.d); }
+  private got(m: Note): void { if (m.k === 'say') this.emit('said', Number(m.from), m.d); else if (m.k === 'call' || m.k === 'chat') this.parts.get(m.k)?.heard(Number(m.from), m.d); }
   private drop(g: Link, lost = false): void {
     if (this.links.get(g.id) !== g) return;
     this.links.delete(g.id);
@@ -284,7 +289,7 @@ export class Room {
 
   private fromHost(m: Note): void {
     if (m.k === 'seats') { this.seated(m); this.emit('seats', this.all); this.weigh(); }
-    else if (m.k === 'say' || m.k === 'call') this.got(m);
+    else if (m.k === 'say' || m.k === 'call' || m.k === 'chat') this.got(m);
     else if (m.k === 'ping') this.send(this.at, { k: 'pong' });
     else if (m.k === 'mesh') this.meshed(m);
     else if (m.k === 'bye') {
@@ -464,11 +469,11 @@ export class Room {
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
-  /** `Voice` begins to listen, or stops with null. @internal */
-  answer(calls: { heard(from: number, data: any): void; over(): void } | null): void { this.calls = calls; }
-  /** For `Voice`: to everybody else or to one seat, by way of the host. @internal */
-  call(data: unknown, to?: number): void {
-    const note: Note = { k: 'call', from: this.me, to, d: data };
+  /** `Voice` or `Chat` begins to listen, or stops with null. @internal */
+  answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
+  /** For `Voice` and `Chat`: to everybody else or to one seat, by way of the host. @internal */
+  call(part: Part, data: unknown, to?: number): void {
+    const note: Note = { k: part, from: this.me, to, d: data };
     if (this.host) this.pass(note, false); else this.send(this.at, note);
   }
 
@@ -506,7 +511,7 @@ export class Room {
     this.line = null;
     for (const l of this.links.values()) l.peer.close();
     this.links.clear();
-    this.calls?.over();
+    for (const part of [...this.parts.values()]) part.over();
   }
 }
 

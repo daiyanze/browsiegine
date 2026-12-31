@@ -6,7 +6,7 @@
 
 ## 在游戏里用
 
-`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.1.0`：
+`package.json` 里写明用哪一次提交，换版本就是改 `#` 后面的提交号，也可以写 [Release](https://github.com/daiyanze/syndroo/releases) 的标签，例如 `#v0.2.0`：
 
 ```json
 "dependencies": { "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#<提交号>" }
@@ -16,7 +16,7 @@
 import { Loop, Keys } from '@syndroo/engine';        // 2D 和通用部分
 import { Stage, Shapes } from '@syndroo/engine/solid'; // 3D，单独引入，2D 游戏不会带上它
 import { openWebGPU } from '@syndroo/engine/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
-import { Room, Match, Voice } from '@syndroo/engine/lan'; // 局域网联机和语音，单独引入，单机游戏不会带上它
+import { Room, Match, Voice, Chat } from '@syndroo/engine/lan'; // 局域网联机、语音和文字聊天，单独引入，单机游戏不会带上它
 ```
 
 拿到的是 TypeScript 源码，由游戏自己的打包工具（esbuild）一起打包。
@@ -37,8 +37,9 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
-- `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，约半分钟。
-- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
+- `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/handover.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
