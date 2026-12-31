@@ -727,6 +727,6 @@ export class Room {
 }
 
 const hidden = (): boolean => document.visibilityState === 'hidden';
-export function read(text: string): Note | null {
+function read(text: string): Note | null {
   try { const m = JSON.parse(text); return m && typeof m.k === 'string' ? m : null; } catch { return null; }
 }

@@ -2,7 +2,7 @@
 // It needs no page.
 import { type MatchRoom, Match, type Rules } from './match';
 import { key, type Why } from './meet';
-import { BIG, clean, FRESH, isPart, type Note, type Pass, read, SILENT, type Seat } from './room';
+import { BIG, clean, FRESH, isPart, type Note, type Pass, SILENT, type Seat } from './room';
 import { type Knock, unwrap, wrap } from './wire';
 
 export interface ServerAbout {
@@ -106,11 +106,9 @@ export class ServerRoom implements MatchRoom {
         if (done) return;
         if (g) {
           if (this.guests.get(g.id) !== g) return;
-          const text = unwrap(data);
-          if (typeof text !== 'string' || text.length > BIG) return;
           g.heard = performance.now();
-          const m = read(text);
-          if (m) this.hear(g, m, 'f' in (data as object));
+          const m = unwrap(data);
+          if (m && !(m instanceof ArrayBuffer) && typeof (m as Note).k === 'string') this.hear(g, m as Note, 'f' in (data as object));
           return;
         }
         const m = (data ?? {}) as Partial<Knock> & { game?: unknown; version?: unknown; back?: Pass };
@@ -208,7 +206,7 @@ export class ServerRoom implements MatchRoom {
       }
       this.send(g.id, { ...this.word('hello'), you: g.id, key: this.keys[g.id] });
       this.tellSeats();
-    } else if (m.k === 'say' || isPart(m.k)) { m.from = g.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || isPart(m.k)) { if (JSON.stringify(m).length > BIG) return; m.from = g.id; this.pass(m, fast); }
     else if (m.k === 'pong') { if (seat) seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (seat && seat.away !== !!m.on) { seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g, m.page === true);
@@ -222,7 +220,7 @@ export class ServerRoom implements MatchRoom {
   send(to: number, note: Note | ArrayBuffer, fast = false): void {
     const g = this.guests.get(to);
     if (!g || (fast && g.line.behind?.())) return;
-    g.line.send(wrap(note instanceof ArrayBuffer ? note : JSON.stringify(note), fast));
+    g.line.send(wrap(note, fast));
   }
   private note(from: number, note: Note): void {
     if (this.notes) this.notes(from, note);

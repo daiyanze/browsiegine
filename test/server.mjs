@@ -50,8 +50,8 @@ const cases = {
     check('the chat works', await until(() => cb.lines[0]?.text === 'hello' && cb.lines[0].from === 0));
     s.room.code = 'WXYZ';
     check('a new code is told', await until(() => a.code === 'WXYZ' && b.code === 'WXYZ'));
-    for (const d of [null, 7, 'x', {}, { n: 'x' }, { n: '{"k":"do"}' }, { n: '{"k":"mesh","to":0}' }, { n: '{"k":"say","from":0,"d":"false"}' }, { b: '???' }, { n: 'x'.repeat(70000) }]) s.lines[1].ws.data.end.heard(d);
-    check('rubbish does no harm', s.room.seats.length === 2 && !said.includes('b0:false'));
+    for (const d of [null, 7, 'x', {}, { n: 'x' }, { n: null }, { n: [] }, { n: { k: 7 } }, { n: { k: 'do' } }, { n: { k: 'mesh', to: 0 } }, { n: { k: 'say', from: 0, d: 'false' } }, { b: '???' }, { b: 'AAAA' }, { n: { k: 'say', d: 'x'.repeat(70000) } }]) s.lines[1].ws.data.end.heard(d);
+    check('rubbish does no harm', s.room.seats.length === 2 && !said.some((s) => /xxx|0:false/.test(s)), said.join().slice(0, 200));
     b.leave();
     check('who leaves makes room', await until(() => a.seats.length === 1) && (await Room.join('WXYZ', other)).me === 1);
     let ended = ''; a.on('ended', (how) => { ended = how; });
@@ -78,7 +78,7 @@ const cases = {
     s.lines[0].stuck = true;
     const before = s.lines[0].sent.length; s.room.say('late'); await wait(300);
     const more = s.lines[0].sent.slice(before);
-    check('a slow line gets only what must not get lost', more.some((m) => m.n?.includes('late')) && !more.some((m) => m.b), more.length);
+    check('a slow line gets only what must not get lost', more.some((m) => m.n?.d === 'late') && !more.some((m) => m.b), more.length);
     s.lines[0].stuck = false;
     rooms[1].on('link', (up) => links.push(up));
     s.lines[1].ws.close();
@@ -94,7 +94,7 @@ const cases = {
   async 'one that says nothing'() {
     const s = serve(base), mute = [];
     const end = s.room.enter({ send: (d) => mute.push(d), close: () => mute.push('closed') });
-    end.heard({ line: 1, ...base }); end.heard({ n: '{"k":"hello","name":"Mute"}' });
+    end.heard({ line: 1, ...base }); end.heard({ n: { k: 'hello', name: 'Mute' } });
     const quiet = []; s.room.enter({ send() {}, close: () => quiet.push(performance.now()) });
     const from = performance.now();
     check('a line without a word is closed', s.room.seats.length === 1 && await until(() => quiet.length, 7000));
