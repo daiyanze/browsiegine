@@ -85,6 +85,7 @@ await page.selectOption('#select', 'zh'); is('or from a list', await look(), { l
 // ---- other keys ----
 await page.focus('#k-jump'); await keyboard.press('Enter'); is('it asks for a key', await look(), { keys: '… J A –' });
 await keyboard.press('KeyJ'); is('one that was taken changes places', await look(), { keys: 'J Space A –', log: 'keys', front: 'settings', focus: 'k-jump' });
+is('and tells which keys are left', await page.evaluate(() => [shell.controls.keys('left'), shell.controls.keys('jump')].join(' ')), 'KeyA,ArrowLeft KeyJ');
 await page.click('#k-left'); await keyboard.press('Escape'); is('Escape leaves it and closes nothing', await look(), { keys: 'J Space A –', front: 'settings', log: '' });
 await page.click('#k-left'); await page.click('#k-fire'); is('another button asks instead', await look(), { keys: 'J … A –' });
 await page.mouse.click(700, 500); is('a press beside it calls it off', await look(), { keys: 'J Space A –' });

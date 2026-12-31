@@ -72,6 +72,7 @@ button.onclick = async () => {
 - `cap('jump', 'keys')` 和 `cap('jump', 'pad')` 分别给出两种设备上的名字，适合设置页。
 - `ask('jump', 'pad')` 只等手柄，`ask('jump', 'keys')` 只等键盘。
 - `suggest({ left: 'KeyJ' })` 换掉一开始的键，例如玩家给所有游戏统一设好的。玩家在这个游戏里改过的优先。
+- 改过以后，这个动作原来的键都不再管用，第二个键（例如方向键）也一样。提示里要写两个键时，先用 `keys('left')` 看看它们还在不在。
 - `reset()` 恢复成一开始的。
 - 整个设置页可以交给 [`Settings`](settings.md)。
 - 写了 `save` 就会记住。这个名字发布后不要改。

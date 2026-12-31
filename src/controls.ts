@@ -225,6 +225,8 @@ export class Controls<A extends string> {
     if (device === 'pad') return b?.pad[0] ? this.pad.cap(b.pad[0]) : '';
     return b?.keys[0] ? this.key(b.keys[0]) : '';
   }
+  /** All keys an action has now, as codes such as `KeyA`, the one in the hints first. The others that the game gave are gone once the player has chosen a key. */
+  keys(a: A | Side): readonly string[] { return [...(this.acts.get(a)?.keys ?? [])]; }
   /** Puts these names into a text such as "{jump} to jump". Other braces stay as they are. */
   fill(text: string): string { return text.replace(/\{(\w+)\}/g, (all, a) => (a === 'move' || this.acts.has(a) ? this.cap(a) : all)); }
   /** Writes the name into every element that asks for one with `data-act="jump"`, and those of the gamepad with `data-cap`. Call it in `change`. */

@@ -72,6 +72,7 @@ button.onclick = async () => {
 - `cap('jump', 'keys')` and `cap('jump', 'pad')` give the names on both, for a page of settings.
 - `ask('jump', 'pad')` only waits for the gamepad, `ask('jump', 'keys')` only for the keyboard.
 - `suggest({ left: 'KeyJ' })` changes the keys to begin with, such as those a player has set for all games at once. What the player chose in this game goes first.
+- After a change none of the old keys of that action work, a second one such as an arrow included. Before a hint names two keys, see with `keys('left')` whether both are still there.
 - `reset()` goes back to the keys to begin with.
 - [`Settings`](settings.md) can take care of the whole page of settings.
 - With `save` they are remembered. Never change that name once your game is out.
