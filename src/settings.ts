@@ -1,9 +1,10 @@
 import type { Controls } from './controls';
 import { keep, kept } from './kept';
 import { Menu } from './menu';
+import { picture } from './picture';
 
 /** What a player can set. `keys` stands for the choices of keys and buttons, which `Controls` keeps itself. */
-export type Setting = 'sound' | 'music' | 'muted' | 'rumble' | 'lang' | 'keys';
+export type Setting = 'sound' | 'music' | 'muted' | 'rumble' | 'lang' | 'fps' | 'sharp' | 'keys';
 /** What is set for many games at once, by the page around them. All of it may be left out. */
 export interface Host {
   /** How loud the whole game is, 0 to 1, on top of what the player sets in it. */
@@ -14,15 +15,20 @@ export interface Host {
   rumble?: boolean;
   /** The language, if the game speaks it. The player cannot choose another one in the game then. */
   lang?: string;
+  /** The most pictures in a second and the most pixels for each CSS pixel, see `picture`. The player can set less in the game, not more. */
+  fps?: number;
+  sharp?: number;
   /** Keys to begin with, by action, see `suggest` of `Controls`. */
   keys?: Record<string, string>;
 }
-type Values = { sound: number; music: number; muted: boolean; rumble: boolean; lang: string };
+type Values = { sound: number; music: number; muted: boolean; rumble: boolean; lang: string; fps: number; sharp: number };
 
+/** Of two limits the one that holds, where 0 is none. */
+const least = (a: number, b: unknown): number => (typeof b === 'number' && b > 0 ? (a ? Math.min(a, b) : b) : a);
 const share = (v: unknown, or: number): number => (typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 100) / 100 : or);
 
 /**
- * What players set for themselves: how loud, whether it shakes, the language, and their own keys. It is kept for
+ * What players set for themselves: how loud, whether it shakes, the language, how much the picture may cost, and their own keys. It is kept for
  * the next visit and brought to the sounds and the `Controls`. The page of settings is a panel of your own made of ordinary buttons; this makes them work.
  *
  * In the panel, `data-set` names a setting. A slider or a tick box just works. A button with `data-by="1"` or `"-1"` goes a
@@ -44,19 +50,20 @@ export class Settings<L extends string = never> {
   /**
    * `save` is the name under which it is kept; it must be this one's own, and never change. `sounds` and `music` are the
    * parts that each of the two volumes is for. `langs` are the languages of the game; the player begins with the first one of the browser that is among them,
-   * else with the first here. `usual` is what everything is set to in the beginning. `change` runs after each change, also by a `host`.
+   * else with the first here. `fps` and `sharp` are what there is to choose from, from less to more, see `picture`; 0 pictures a second are as many as the screen shows. `usual` is what everything is set to in the beginning. `change` runs after each change, also by a `host`.
    * `say` gives your own words for what the panel shows, such as "on" for true.
    */
   constructor(private save: string, private how: {
-    sounds?: { level: number }[]; music?: { level: number }[]; langs?: readonly L[];
-    usual?: { sound?: number; music?: number; rumble?: boolean };
+    sounds?: { level: number }[]; music?: { level: number }[]; langs?: readonly L[]; fps?: readonly number[]; sharp?: readonly number[];
+    usual?: { sound?: number; music?: number; rumble?: boolean; fps?: number; sharp?: number };
     change?: (what: Setting) => void; say?: (what: Exclude<Setting, 'keys'>, value: number | boolean | string) => string | undefined;
   } = {}) {
     const was = kept(save), { usual = {} } = how;
-    this.usual = { sound: share(usual.sound, 1), music: share(usual.music, 1), muted: false, rumble: usual.rumble !== false, lang: '' };
+    this.usual = { sound: share(usual.sound, 1), music: share(usual.music, 1), muted: false, rumble: usual.rumble !== false, lang: '', fps: usual.fps ?? picture.fps, sharp: usual.sharp ?? picture.sharp };
     this.v = {
       sound: share(was.sound, this.usual.sound), music: share(was.music, this.usual.music), muted: was.muted === true,
       rumble: typeof was.rumble === 'boolean' ? was.rumble : this.usual.rumble, lang: this.known(was.lang) ?? '',
+      fps: this.among('fps', was.fps), sharp: this.among('sharp', was.sharp),
     };
     this.bring();
   }
@@ -71,6 +78,12 @@ export class Settings<L extends string = never> {
   set muted(on: boolean) { this.set('muted', !!on); }
   get rumble(): boolean { return this.v.rumble; }
   set rumble(on: boolean) { this.set('rumble', !!on); }
+  /** The most pictures in a second that the player wants, 0 for as many as the screen shows. */
+  get fps(): number { return this.v.fps; }
+  set fps(n: number) { this.set('fps', this.among('fps', n, this.v.fps)); }
+  /** The most pixels for each CSS pixel that the player wants. */
+  get sharp(): number { return this.v.sharp; }
+  set sharp(n: number) { this.set('sharp', this.among('sharp', n, this.v.sharp)); }
   /** The language to use now. Where nobody has chosen, that of the browser. */
   get lang(): L {
     const { langs = [] } = this.how;
@@ -96,13 +109,14 @@ export class Settings<L extends string = never> {
   }
   /** What the page around the game has set, now and whenever that changes. Each call stands for itself: what is left out is up to the player again. It is not kept. */
   host(over: Host): void {
-    const was = { lang: this.lang, sound: this.loud('sound'), music: this.loud('music'), muted: !!this.over.muted, rumble: this.over.rumble, keys: JSON.stringify(this.over.keys ?? {}) };
+    const was = { lang: this.lang, sound: this.loud('sound'), music: this.loud('music'), muted: !!this.over.muted, rumble: this.over.rumble, fps: picture.fps, sharp: picture.sharp, keys: JSON.stringify(this.over.keys ?? {}) };
     this.over = { ...over };
     this.bring();
     if (JSON.stringify(over.keys ?? {}) !== was.keys) { this.controls?.suggest(over.keys ?? {}); this.how.change?.('keys'); }
     if (this.lang !== was.lang) this.how.change?.('lang');
     if (!!over.muted !== was.muted) this.how.change?.('muted');
     for (const w of ['sound', 'music'] as const) if (this.loud(w) !== was[w]) this.how.change?.(w);
+    for (const w of ['fps', 'sharp'] as const) if (picture[w] !== was[w]) this.how.change?.(w);
     if (over.rumble !== was.rumble) this.how.change?.('rumble');
     this.show();
   }
@@ -173,18 +187,20 @@ export class Settings<L extends string = never> {
         if (document.activeElement !== el || Math.abs(+el.value - +at) > (+el.step || 1) / 2) el.value = at;
       }
     } else if (el instanceof HTMLSelectElement) {
-      if (what === 'lang' && !el.options.length) for (const l of this.how.langs ?? []) el.add(new Option(this.say('lang', l), l));
+      if (!el.options.length) for (const l of what === 'lang' ? this.how.langs ?? [] : what === 'fps' || what === 'sharp' ? this.choices(what) : []) el.add(new Option(this.say(what, l), String(l)));
       el.value = String(now);
     } else if (el.dataset.to !== undefined) {
       el.ariaPressed = String(el.dataset.to === String(now));
     } else if (el.dataset.by === undefined) {
       if (el.matches('button, [role="button"]')) el.ariaPressed = String(!!now); else write(el, this.say(what, now));
     }
-    if (typeof now === 'number') el.style.setProperty('--at', String(now));
+    if (what === 'sound' || what === 'music') el.style.setProperty('--at', String(now));
   }
   private say(what: keyof Values, now: number | boolean | string): string {
     const own = this.how.say?.(what, now);
     if (own !== undefined) return own;
+    if (what === 'fps') return now ? String(now) : '∞';
+    if (what === 'sharp') return `${now}×`;
     if (typeof now === 'number') return `${Math.round(now * 100)}%`;
     if (typeof now === 'boolean') return now ? '✓' : '–';
     // Every language by its own name, so that whoever landed in a strange one finds back.
@@ -197,6 +213,8 @@ export class Settings<L extends string = never> {
     if (what === 'sound' || what === 'music') return !over.muted;
     if (what === 'muted') return !over.muted;
     if (what === 'rumble') return over.rumble !== false && ((touch && 'vibrate' in navigator) || padded());
+    // A screen that has no more pixels cannot show more.
+    if (what === 'sharp') return (devicePixelRatio || 1) > Math.min(...this.choices('sharp'));
     if (what === 'keys') return !!controls && !touch;
     if (what === 'pad') return padded();
     return true;
@@ -212,11 +230,15 @@ export class Settings<L extends string = never> {
       const { langs = [] } = this.how, l = to ?? langs[(langs.indexOf(this.lang) + (Number(by) || 1) + langs.length) % langs.length];
       this.lang = l as L;
     }
+    if (set === 'fps' || set === 'sharp') {
+      const all = this.choices(set), n = all.length;
+      this[set] = to !== undefined ? Number(to) : all[(all.indexOf(this.v[set]) + (Number(by) || 1) + n) % n];
+    }
     if (set === 'sound' || set === 'music') this.louder(set, to !== undefined ? Number(to) : this.v[set] + (Number(by) || 0) / 10);
   }
   private typed(el: HTMLElement): void {
     const what = el.dataset.set;
-    if (el instanceof HTMLSelectElement) { if (what === 'lang') this.lang = el.value as L; return; }
+    if (el instanceof HTMLSelectElement) { if (what === 'lang') this.lang = el.value as L; else if (what === 'fps' || what === 'sharp') this[what] = Number(el.value); return; }
     if (!(el instanceof HTMLInputElement)) return;
     if (el.type === 'checkbox') { if (what === 'muted' || what === 'rumble') this.set(what, el.checked); return; }
     const [min, max] = [+el.min || 0, +el.max || 100];
@@ -254,8 +276,12 @@ export class Settings<L extends string = never> {
   private bring(): void {
     for (const s of this.how.sounds ?? []) s.level = this.loud('sound');
     for (const m of this.how.music ?? []) m.level = this.loud('music');
+    picture.fps = least(this.v.fps, this.over.fps);
+    picture.sharp = least(this.v.sharp, this.over.sharp);
     if (this.controls) this.controls.pad.still = !this.v.rumble || this.over.rumble === false;
   }
+  private choices(what: 'fps' | 'sharp'): readonly number[] { return this.how[what] ?? (what === 'fps' ? [30, 60, 0] : [1, 1.5, 2]); }
+  private among(what: 'fps' | 'sharp', n: unknown, or = this.usual[what]): number { return this.choices(what).includes(n as number) ? (n as number) : or; }
   private known(l: unknown): L | undefined {
     const { langs = [] } = this.how, want = String(l || '-').toLowerCase(), base = (s: string) => s.toLowerCase().split('-')[0];
     return langs.find((k) => k.toLowerCase() === want) ?? langs.find((k) => base(k) === base(want));

@@ -7,7 +7,8 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const is = (name, got, want) => check(name, Object.entries(want).every(([k, v]) => JSON.stringify(got[k]) === JSON.stringify(v)), JSON.stringify(got));
 
 const code = (await build({ stdin: { resolveDir: '.', contents: `
-import { Clips, Music, Settings, Shell, Stereo, Synth } from './src';
+import { Clips, Loop, Music, Settings, Shell, Stereo, Synth, fillWindow, picture } from './src';
+import { Room } from './src/lan';
 const w = window as any, q = (s: string) => document.querySelector<HTMLElement>(s)!;
 // How strong every sound is that begins, and what the phone was told.
 Object.assign(w, { began: [], buzzed: 0, log: [] });
@@ -23,10 +24,13 @@ q('#gear').onclick = () => settings.open();
 addEventListener('click', () => { sound.wake(); far.wake(); clips.wake(); music.wake(); });
 music.play('hum', 0);
 w.step = () => shell.read(0.016);
+Object.assign(w, { picture, drawn: 0, sized: 0, Room });
+new Loop(() => { w.drawn++; }).start();
+const c = document.createElement('canvas'); addEventListener('resize', () => { w.sized = fillWindow(c); });
 w.look = () => { const t = (s: string) => q(s).textContent; const p = (s: string) => q(s).ariaPressed; return {
   sound: settings.sound, music: settings.music, muted: settings.muted, lang: settings.lang, front: settings.front?.id ?? null, focus: document.activeElement?.id ?? '', now: shell.now, log: w.log.splice(0).join(),
   said: [t('#v-sound'), t('#v-music'), t('#v-muted'), t('#v-lang')].join(), at: q('#v-sound').style.getPropertyValue('--at'), pressed: [p('#mute'), p('#zh')].join(), slide: (q('#slide') as HTMLInputElement).value, select: (q('#select') as HTMLSelectElement).value,
-  keys: [t('#k-jump'), t('#k-fire'), t('#k-left'), t('#k-down')].join(' '), pads: t('#p-jump'), hidden: [...document.querySelectorAll<HTMLElement>('[data-if]')].filter((e) => e.hidden).map((e) => e.dataset.if).join(),
+  keys: [t('#k-jump'), t('#k-fire'), t('#k-left'), t('#k-down')].join(' '), pads: t('#p-jump'), hidden: [...document.querySelectorAll<HTMLElement>('[data-if]')].filter((e) => e.hidden && e.dataset.if !== 'sharp').map((e) => e.dataset.if).join(),
   level: [sound.level, far.level, clips.level, music.level].map((v) => +v.toFixed(3)).join(), still: shell.controls.pad.still,
 }; };
 `, loader: 'ts' }, bundle: true, format: 'iife', write: false })).outputFiles[0].text;
@@ -36,6 +40,8 @@ const html = `<!doctype html><section id="title"><button id="gear">Settings</but
 <p data-if="music"><input id="slide" type="range" min="0" max="20" data-set="music"><output id="v-music" data-set="music"></output></p>
 <p data-if="muted"><button id="mute" data-set="muted">Mute</button><i id="v-muted" data-set="muted"></i></p>
 <p data-if="rumble"><input id="rumble" type="checkbox" data-set="rumble"></p>
+<p><button id="fps" data-set="fps" data-by="-1">fewer</button><output id="v-fps" data-set="fps"></output><button id="f60" data-set="fps" data-to="60">60</button></p>
+<p data-if="sharp"><select id="sharp" data-set="sharp"></select><output id="v-sharp" data-set="sharp"></output></p>
 <p data-if="lang"><button id="next" data-set="lang" data-by="1">next</button><b id="v-lang" data-set="lang"></b><button id="zh" data-set="lang" data-to="zh">中</button><select id="select" data-set="lang"></select></p>
 <div data-if="keys"><button id="k-jump" data-ask="jump"></button><button id="p-jump" data-ask="jump" data-on="pad" data-if="pad"></button><button id="k-fire" data-ask="fire"></button><button id="k-left" data-ask="left"></button><button id="k-down" data-ask="down"></button></div>
 <button id="reset" data-do="reset">Reset</button><button id="close" data-do="close">Close</button></section>`;
@@ -118,6 +124,31 @@ await page.click('#reset'); is('and back it goes to those of the page', await lo
 await run(() => window.settings.host({})); is('without the page it is as before', await look(), { keys: 'Space J A –' });
 await run(() => window.settings.host({ muted: true })); is('it can silence the game, and then the rows are gone', await look(), { level: '0,0,0,0', hidden: 'sound,music,muted,rumble,pad' });
 check('none of this is kept', !/en|0\.5/.test(await run(() => localStorage.getItem('game-set'))), await run(() => localStorage.getItem('game-set')));
+
+// ---- how much the picture may cost ----
+{
+  const p = await open({ deviceScaleFactor: 2 }), q = (f, a) => p.evaluate(f, a);
+  const cost = () => q(() => ({ fps: picture.fps, sharp: picture.sharp, limit: picture.limit, sized: window.sized, said: [document.querySelector('#v-fps').textContent, document.querySelector('#v-sharp').textContent].join(), on: document.querySelector('#f60').ariaPressed, log: window.log.splice(0).join() }));
+  const rate = () => q(() => new Promise((done) => { let n = 0, all = 0; const from = window.drawn, until = performance.now() + 1000, go = () => { all++; performance.now() < until ? requestAnimationFrame(go) : done(Math.round(100 * (window.drawn - from) / all)); }; go(); }));
+  await p.click('#gear');
+  is('nothing is held back in the beginning', await cost(), { fps: 0, sharp: 2, limit: 0, said: '∞,2×', on: 'false' });
+  const all = await rate(); check('and every picture of the screen is drawn', all > 95, `${all}%`);
+  await p.click('#f60'); is('at most 60 in a second', await cost(), { fps: 60, said: '60,2×', on: 'true', log: 'fps' });
+  await p.click('#fps'); is('or fewer', await cost(), { fps: 30, said: '30,2×', on: 'false', log: 'fps' });
+  const half = await rate(); check('and then half of them are drawn', half > 40 && half < 60, `${half}%`);
+  await p.selectOption('#sharp', '1.5'); is('less sharp, and the canvas is made anew', await cost(), { sharp: 1.5, sized: 1.5, said: '30,1.5×', log: 'sharp' });
+  // A room that waits for others is one already.
+  await q(async () => { window.room = await Room.open({ game: 'g', version: 1, name: 'A', meet: { open: async () => ({ code: 'ABCDE', tell() {}, close() {} }), join: async () => { throw 0; } } }); });
+  is('with friends there is no limit', await cost(), { fps: 30, limit: 0 });
+  const friends = await rate(); check('so that every picture is drawn', friends > 95, `${friends}%`);
+  await q(() => { window.room.leave(); window.room.leave(); }); is('and afterwards there is', await cost(), { limit: 30 });
+  await load(p); is('the next visit has the same', await cost(), { fps: 30, sharp: 1.5 });
+  await q(() => window.settings.host({ fps: 60, sharp: 1 })); is('the page around it can only take away', await cost(), { fps: 30, sharp: 1, log: 'sharp' });
+  await q(() => window.settings.host({})); is('and gives it back', await cost(), { fps: 30, sharp: 1.5, log: 'sharp' });
+  await p.click('#gear'); await p.click('#reset'); is('and back to the beginning', await cost(), { fps: 0, sharp: 2 });
+  await p.context().close();
+  check('a screen without more pixels has nothing to choose there', await run(() => document.querySelector('[data-if=sharp]').hidden));
+}
 
 // ---- a phone ----
 const phone = await open({ hasTouch: true, isMobile: true, locale: 'fr' });
