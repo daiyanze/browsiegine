@@ -83,7 +83,8 @@ for (const url of Object.keys(pages)) {
   await page.keyboard.down('s');
   const broke = await until((id) => window.__hop.broken.some((b) => b.id === id), target);
   await page.keyboard.up('s');
-  await page.waitForTimeout(500);
+  // It falls over first, and a slow machine takes its time for that.
+  await until((id) => getComputedStyle(window.__hop.map.blocks.find((b) => b.id === id).el).visibility === 'hidden', target);
   const hidden = await page.evaluate((id) => getComputedStyle(window.__hop.map.blocks.find((b) => b.id === id).el).visibility, target);
   check(`${url} slams through a heading`, broke && hidden === 'hidden', hidden);
   // Playwright hides carets by default, which leaves an empty style on every input.
