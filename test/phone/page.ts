@@ -15,7 +15,15 @@ const until = async (what: () => unknown, ms: number) => { const end = performan
 
 type Result = { name: string; ok: boolean | null; more: string };
 const results: Result[] = [];
-const tell = (r: unknown) => { if (auto) void fetch(`report${location.search}`, { method: 'POST', body: JSON.stringify(r) }).catch(() => {}); };
+let told = 0, mail = Promise.resolve();
+/** One after the other, and again if one gets lost, which a busy simulator does at times. */
+const tell = (r: object) => {
+  if (!auto) return;
+  const body = JSON.stringify({ ...r, id: ++told });
+  mail = mail.then(async () => {
+    for (let i = 0; i < 10; i++) { try { if ((await fetch(`report${location.search}`, { method: 'POST', body, signal: AbortSignal.timeout(5000) })).ok) return; } catch { /* Once more, then. */ } await wait(200); }
+  });
+};
 /** `ok` is null for what this device does not have, which is no mistake. */
 const note = (name: string, ok: boolean | null, more: unknown = '') => { const r = { name, ok, more: typeof more === 'string' ? more : JSON.stringify(more) }; results.push(r); tell(r); };
 const attempt = async (name: string, f: () => Promise<[boolean | null, unknown?]>) => { try { const [ok, more] = await Promise.race([f(), wait(auto ? 90000 : 600000).then((): [boolean, string] => [false, 'it took too long'])]); note(name, ok, more); } catch (e) { note(name, false, String(e)); } };

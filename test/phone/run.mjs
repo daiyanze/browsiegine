@@ -23,7 +23,10 @@ const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:Str
 const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
 let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = false, told = Date.now();
 const asked = [];
+let last = 0;
 const hear = (r) => {
+  if (r.id <= last) return;
+  last = r.id;
   told = Date.now();
   if (r.about) console.log(`ON    ${r.about}  ${r.size.join(' ')}${r.secure ? '' : '  not secure'}`);
   else if (r.ask) { console.log(`      ${r.ask}`); n++; now = `${n} ${r.ask}`; asked.push(r.ask); }
