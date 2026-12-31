@@ -21,6 +21,8 @@ export class Synth<N extends string> {
   private air: AudioBuffer | null = null;
   private last: Partial<Record<N, number>> = {};
   muted = false;
+  /** How loud the player wants it, 0 to 1. `Settings` sets it; `muted` is for the game. */
+  level = 1;
 
   /** A sound is one note or several. The same sound is not played again within `gap` seconds. `end` is how quiet it has become when it stops. */
   constructor(private notes: Record<N, Note | Hiss | (Note | Hiss)[]>, private gap = 0.045, private end = 0.0001) {}
@@ -32,11 +34,11 @@ export class Synth<N extends string> {
   /** `loud` is 1 for what the player does or gets, less for the rest of the crowd. */
   play(name: N, loud = 1): void {
     const c = this.c;
-    if (!c || this.muted || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
+    if (!c || this.muted || !this.level || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
     const of = this.notes[name], notes = (Array.isArray(of[0]) ? of : [of]) as (Note | Hiss)[];
     if (!this.quiet!.play(Math.max(0, ...notes.map((n) => n[3] + (n[5] ?? 0))))) return;
     this.last[name] = c.currentTime;
-    for (const n of notes) this.note(c, n, loud);
+    for (const n of notes) this.note(c, n, loud * this.level);
   }
   /** Gives the sound card back. For a game that ends while its page stays open; the next `wake` begins anew. */
   close(): void {

@@ -8,6 +8,8 @@ export class Clips<N extends string> {
   private ready: Partial<Record<N, AudioBuffer[]>> = {};
   private last: Partial<Record<N, number>> = {};
   muted = false;
+  /** How loud the player wants it, 0 to 1. `Settings` sets it; `muted` is for the game. */
+  level = 1;
 
   /**
    * Each sound is one recording or several, of which one is taken each time, as addresses such as
@@ -35,7 +37,7 @@ export class Clips<N extends string> {
    */
   play(name: N, loud = 1, rate = 1): void {
     const c = this.c, all = this.ready[name];
-    if (!c || this.muted || !all?.length || loud <= 0 || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
+    if (!c || this.muted || !this.level || !all?.length || loud <= 0 || c.currentTime - (this.last[name] ?? -1) < this.gap) return;
     const take = all[Math.floor(Math.random() * all.length)], fast = rate * (0.96 + Math.random() * 0.08);
     if (!this.quiet!.play(take.duration / fast)) return;
     this.last[name] = c.currentTime;
@@ -44,7 +46,7 @@ export class Clips<N extends string> {
     s.playbackRate.value = fast;
     f.type = 'lowpass';
     f.frequency.value = Math.min(c.sampleRate / 2, 1800 + 18000 * Math.min(1, loud));
-    g.gain.value = Math.min(1, loud);
+    g.gain.value = Math.min(1, loud) * this.level;
     s.connect(f).connect(g).connect(c.destination);
     s.start();
   }
