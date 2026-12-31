@@ -20,6 +20,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Title, pause and end, with a pause when the player looks away, on screens of any size | [Shell](shell.md) |
 | Volume, mute, rumble, language, power and other keys, remembered | [Settings](settings.md) |
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
+| A page where players look up the keys, and change them right there | [Guide](guide.md) |
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
 | Music that goes round, and fades from one track to the next | [Music](sound.md#music) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |

@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Clips, Dark, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
+import { Assets, Clips, Dark, Guide, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
 import { Match, Room, Voice, meetTabs } from '../../src/lan';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
@@ -59,7 +59,9 @@ const wake = () => { synth.wake(); stereo.wake(); music.wake(); };
 const thumbs = new Thumbs<'jump'>(q('#pad'), q('#stick'), wake);
 let said = '', typing = false, clips: Clips<'land'> | null = null;
 const line = new Typing(q('input'), { on: () => true, say: (t) => { said = t; }, change: (open) => { typing = open; } });
-const shell = new Shell({ title: q('#title'), paused: q('#paused'), done: q('#end') }, { jump: { keys: ['Space'], pad: ['south'] } }, { thumbs }), { controls } = shell;
+const guide = new Guide({ rows: (device) => [{ what: 'walk', acts: 'move', says: device === 'touch' ? 'Left thumb' : undefined }, { what: 'jump', acts: 'jump' }] });
+const shell = new Shell({ title: q('#title'), paused: q('#paused'), done: q('#end') }, { jump: { keys: ['Space'], pad: ['south'] } }, { thumbs, front: () => guide.front, back: () => { guide.close(); } }), { controls } = shell;
+guide.attach(shell);
 const seen = { jumps: 0, far: 0, both: false, steps: 0, most: 0, pictures: 0 }, me = { x: 0.5, y: 0, vy: 0 };
 const loop = new Loop((dt) => {
   seen.pictures++;
@@ -252,6 +254,12 @@ async function all(): Promise<void> {
     ask('leave');
     await attempt('away for a while, the game does not leap', async () => { const ok = await until(() => back, HAND); await wait(500); return [ok && seen.most <= 7, [gone, back, seen.most]]; });
     await attempt('and it is paused', async () => [shell.now === 'paused' && !q('#paused').hidden, shell.now]);
+    await attempt('the page with the controls opens, fits and closes', async () => {
+      guide.open(); await wait(100);
+      const { front } = guide, end = front?.querySelector<HTMLElement>('[data-first]'), r = end?.getBoundingClientRect(), rows = front?.querySelectorAll('[data-guide-row]').length, wide = front?.scrollWidth, ok = !!front && rows! >= 2 && !!r && r.height >= 44 && r.bottom <= innerHeight && wide! <= innerWidth + 1;
+      end?.click();
+      return [ok && !guide.front && shell.now === 'paused', [controls.device, rows, r?.bottom, innerHeight, wide, innerWidth]];
+    });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
     ask('press Go on');

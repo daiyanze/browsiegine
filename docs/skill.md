@@ -24,6 +24,7 @@ The engine is young and its API changes between versions, so do not write it fro
 - **Rules tied to the frame rate.** Rules go into `loop.steps`, and the picture is drawn once a frame with `loop.between`.
 - **Taps that get lost or count twice.** With `Keys`, call `flush` at the end of every step, inside `loop.steps`.
 - **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
+- **Keys that are only told once, or written out by hand.** Players choose their own and change devices. Give every game a `Guide`, with a button that has `data-guide-open` on the title and the pause page.
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
 - **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
 - **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
