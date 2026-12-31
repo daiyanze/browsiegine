@@ -114,9 +114,9 @@ async function screen(): Promise<void> {
   const rng = new Rng(Date.now());
   /** From how many milliseconds off the ball is missed. */
   const REACH = 200;
-  let ball: { in: boolean; from: number; till: number; x: number; to: number } | null = null;
+  let ball: { in: boolean; from: number; till: number; x: number; to: number; high: number } | null = null;
   let score = 0, best = 0, lives = 3, stopped = 0;
-  const fly = (come: boolean, now: number, secs: number, to: number) => { ball = { in: come, from: now, till: now + secs * 1000, x: ball?.to ?? 0, to }; };
+  const fly = (come: boolean, now: number, secs: number, to: number, high = 0.45) => { ball = { in: come, from: now, till: now + secs * 1000, x: ball?.to ?? 0, to, high }; };
   function scores(): void { const s = document.createElement('small'); s.textContent = T(`最多 ${best} · 还能漏 ${lives} 个`, `best ${best} · ${lives} left`); $('score').replaceChildren(String(score), s); }
   function serve(now: number): void {
     if (ball || test) return;
@@ -136,8 +136,10 @@ async function screen(): Promise<void> {
       sound('hit');
       racket?.rumble(0.06);
       tell(Math.abs(off) < 50 ? T('正好！', 'Perfect!') : off < 0 ? T('早了一点', 'A bit early') : T('晚了一点', 'A bit late'), `${off > 0 ? '+' : ''}${Math.round(off)} ms`);
-      // Hit too early it goes to one side, too late to the other. A hard swing makes it fast.
-      fly(false, now, Math.max(0.45, 1.1 - s.speed / 2500), Math.max(-0.9, Math.min(0.9, (off / REACH) * 0.9)));
+      // Hit too early it goes to one side, too late to the other. A hard swing makes it fast, one that goes up makes it high and slow, and one that goes down is a smash.
+      const way = wayOf(s), quick = Math.max(0.45, 1.1 - s.speed / 2500);
+      if (way === 'up' || way === 'down') $('told').firstChild!.textContent = way === 'up' ? T('高球！', 'Lob!') : T('扣杀！', 'Smash!');
+      fly(false, now, way === 'up' ? quick * 1.5 : way === 'down' ? quick * 0.6 : quick, Math.max(-0.9, Math.min(0.9, (off / REACH) * 0.9)), way === 'up' ? 1 : way === 'down' ? 0.1 : 0.45);
       scores();
     }
     seen.push({ late: s.ago, off, speed: s.speed });
@@ -158,7 +160,7 @@ async function screen(): Promise<void> {
   }
 
   // The test asks for one way after another, and then for no swing at all.
-  let test: { asks: Way[]; at: number; since: number; got: { ask: Way; way: Way | null; late: number; speed: number; more: number }[]; idle: number } | null = null;
+  let test: { asks: Way[]; at: number; since: number; got: { ask: Way; way: Way | null; late: number; speed: number; more: string[] }[]; idle: number } | null = null;
   const PAUSE = 1200, ANSWER = 4000, STILL = 5000;
   function begin(): void {
     if (!racket) return;
@@ -174,14 +176,14 @@ async function screen(): Promise<void> {
       numbers(s);
       if (t.at >= t.asks.length) t.idle++;
       else if (last && !last.way) { Object.assign(last, { way: wayOf(s), late: s.ago, speed: s.speed }); t.since = now; synth.play('ok'); tell(NAMES[last.way!]); }
-      else if (last) last.more++;
+      else if (last) last.more.push(`${NAMES[wayOf(s)]} ${Math.round(s.speed)}`);
     }
     if (t.at >= t.asks.length) { if (past > STILL) finish(); return; }
     if (last && !last.way ? past < ANSWER : past < (t.at < 0 ? 3000 : PAUSE)) return;
     t.at++;
     t.since = now;
     if (t.at === t.asks.length) { tell(T('现在拿着别动', 'Now hold it still'), T('5 秒，看会不会误报', 'For 5 seconds, to see whether it takes nothing for a swing')); return; }
-    t.got.push({ ask: t.asks[t.at], way: null, late: 0, speed: 0, more: 0 });
+    t.got.push({ ask: t.asks[t.at], way: null, late: 0, speed: 0, more: [] });
     synth.play('ask');
     tell(NAMES[t.asks[t.at]], `${t.at + 1} / ${t.asks.length}`);
   }
@@ -193,10 +195,10 @@ async function screen(): Promise<void> {
     document.querySelector('#result pre')!.textContent = [
       T(`认出挥拍：${heard.length} / ${got.length}`, `Swings noticed: ${heard.length} / ${got.length}`),
       T(`方向正确：${heard.filter((a) => a.way === a.ask).length} / ${heard.length}`, `Right way: ${heard.filter((a) => a.way === a.ask).length} / ${heard.length}`),
-      T(`多算的挥拍：${got.reduce((n, a) => n + a.more, 0)}，静止时误报：${still}`, `Swings too many: ${got.reduce((n, a) => n + a.more, 0)}, while held still: ${still}`),
+      T(`多算的挥拍：${got.reduce((n, a) => n + a.more.length, 0)}，静止时误报：${still}`, `Swings too many: ${got.reduce((n, a) => n + a.more.length, 0)}, while held still: ${still}`),
       T(`挥拍到收到：中位数 ${Math.round(middle(late))} ms，最慢 ${Math.round(Math.max(0, ...late))} ms`, `Swing to here: median ${Math.round(middle(late))} ms, slowest ${Math.round(Math.max(0, ...late))} ms`),
       T(`网络来回：${racket?.ping ?? '?'} ms`, `There and back: ${racket?.ping ?? '?'} ms`),
-      T(`速度：${heard.map((a) => Math.round(a.speed)).join(' ')}`, `Speeds: ${heard.map((a) => Math.round(a.speed)).join(' ')}`),
+      ...(Object.keys(NAMES) as Way[]).map((w) => `${NAMES[w]}: ${got.filter((a) => a.ask === w).map((a) => (!a.way ? T('没认出', 'missed') : `${Math.round(a.speed)}${a.more.length ? T(`（多算 ${a.more.join('、')}）`, ` (and ${a.more.join(', ')})`) : ''}`)).join(T('，', ', '))}`),
       T(`错的：${heard.filter((a) => a.way !== a.ask).map((a) => `${NAMES[a.ask]}→${NAMES[a.way!]}`).join('，') || '无'}`, `Wrong: ${heard.filter((a) => a.way !== a.ask).map((a) => `${NAMES[a.ask]} taken for ${NAMES[a.way!]}`).join(', ') || 'none'}`),
       T(`手机：${device}`, `Phone: ${device}`), T(`电脑：${navigator.userAgent}`, `Computer: ${navigator.userAgent}`),
     ].join('\n');
@@ -228,7 +230,7 @@ async function screen(): Promise<void> {
     for (const [a, b] of [[-0.02, 0.02], [-1, -0.96], [0.96, 1]]) quad('#dff0e4', [a, 0, 0], [b, 0, 0], [b, 0, 1], [a, 0, 1]);
     quad('#ffffff30', [-1, 0, 0.5], [1, 0, 0.5], [1, 0.22, 0.5], [-1, 0.22, 0.5]);
     if (ball) {
-      const f = (now - ball.from) / (ball.till - ball.from), z = ball.in ? 1 - f : f, x = ball.x + (ball.to - ball.x) * f, y = 0.3 + 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, f)));
+      const f = (now - ball.from) / (ball.till - ball.from), z = ball.in ? 1 - f : f, x = ball.x + (ball.to - ball.x) * f, y = 0.3 + ball.high * Math.sin(Math.PI * Math.min(1, Math.max(0, f)));
       if (z > -0.25) {
         const [sx, sy, s] = spot(x, 0, z), [bx, by] = spot(x, y, z);
         g.fillStyle = '#0004'; g.beginPath(); g.ellipse(sx, sy, 26 * s, 9 * s, 0, 0, 7); g.fill();
@@ -238,7 +240,9 @@ async function screen(): Promise<void> {
     }
     if (racket) {
       // It follows the phone, which shows at a glance how late that is.
-      const { x, y } = racket.point, cx = innerWidth / 2 + Math.max(-1, Math.min(1, x / 60)) * innerWidth * 0.4, cy = innerHeight * 0.72 + Math.max(-1, Math.min(1, y / 60)) * innerHeight * 0.25;
+      // As far for a degree up and down as to the sides.
+      const { x, y } = racket.point, far = innerWidth * 0.4 / 60, keep = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+      const cx = keep(innerWidth / 2 + x * far, 60, innerWidth - 60), cy = keep(innerHeight * 0.62 + y * far, 70, innerHeight - 70);
       g.globalAlpha = racket.away ? 0.3 : 0.9;
       g.lineWidth = 8; g.strokeStyle = '#ff8a5c'; g.beginPath(); g.ellipse(cx, cy, 44, 56, 0, 0, 7); g.stroke();
       g.beginPath(); g.moveTo(cx, cy + 56); g.lineTo(cx, cy + 116); g.stroke();

@@ -131,6 +131,12 @@ check('a computer without sensors says so', (await p.evaluate(() => why(new Moti
     lean(0, 0, 270); m.level(); await rest(60); lean(0, 0, 270); m.swung();
     out.u = await sweep((k) => lean(80 * k, 0, 270), 200);
     out.d = await sweep((k) => lean(80 - 100 * k, 0, 270), 200);
+    // Up and down a slower one is enough, and going back after it is none.
+    const pause = async (b) => { lean(b, 0, 270); await rest(60); lean(b, 0, 270); await rest(800); lean(b, 0, 270); await rest(40); lean(b, 0, 270); m.swung(); };
+    await pause(0);
+    out.weak = [await sweep((k) => lean(40 * k, 0, 270), 280)]; await pause(0); out.weak.push(await sweep((k) => lean(0, 0, 270 - 40 * k), 280));
+    await pause(0);
+    out.home = [await sweep((k) => lean(80 * k, 0, 270), 160), await sweep((k) => lean(80 - 80 * k, 0, 270), 420)];
     // Held like a phone, upright, it points past the screen.
     lean(90, 0, 270); await rest(60); lean(90, 0, 270); m.level(); m.swung(); out.zero = { ...m.point };
     out.f = await sweep((k) => lean(90 - 90 * k, 0, 270), 200);
@@ -143,6 +149,8 @@ check('a computer without sensors says so', (await p.evaluate(() => why(new Moti
   // The clock runs backwards against alpha, so what goes up is a turn to the left.
   check('swings to all four sides are told once, with their way', way(t.r, -1, 0) && way(t.l, 1, 0) && way(t.u, 0, -1) && way(t.d, 0, 1), JSON.stringify(t));
   check('drawing back and swinging are two', t.back[0]?.x < -0.7 && t.back[1]?.x > 0.7, JSON.stringify(t.back));
+  check('up and down less is enough than to the sides', t.weak[0]?.y < -0.9 && t.weak[1] === null, JSON.stringify(t.weak));
+  check('going back after a swing is none', t.home[0]?.y < -0.9 && t.home[1] === null, JSON.stringify(t.home));
   // Its fastest moment is in the middle.
   check('a swing is told while it slows down, with its speed', t.l && t.l.k < 0.95 && t.l.speed > 550 && t.l.speed < 1000 && t.l.ago < 80, JSON.stringify(t.l));
   check('held upright, swinging forward is down', near(t.zero.x, 0, 0.1) && near(t.zero.y, 0, 0.1) && way(t.f, 0, 1) && t.shut === null, JSON.stringify(t.f));

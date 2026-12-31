@@ -10,6 +10,11 @@ const DEG = Math.PI / 180;
 /** A swing is measured over this many milliseconds, because single events come too unevenly. One is over at this share of its top speed. */
 const SPAN = 24;
 const PAST = 0.85;
+/** Up and down the wrist is slower than to the sides, so this share of the speed is enough there. */
+const STEEP = 0.65;
+/** Going back to where a swing began, within so many milliseconds and slower than this share of it, is no other swing. */
+const RETURN = 700;
+const WEAK = 0.6;
 
 type Vec = [x: number, y: number, z: number];
 /** The axes of the ground, east, north and up, as the device sees them. */
@@ -44,7 +49,7 @@ export class Motion {
    * that is held like a pointer or a racket. It stays 0 without a gyroscope, and drifts, so call `level` now and then.
    */
   point = { x: 0, y: 0 };
-  /** From how many degrees a second on it is a swing. */
+  /** From how many degrees a second on it is a swing. Two thirds of it are enough for one that goes up or down. */
   brisk = 250;
   private frame: Frame | null = null;
   /** Where the upper edge pointed lately, as east, north and up. */
@@ -56,6 +61,7 @@ export class Motion {
   private top: { x: number; y: number; speed: number; t: number } | null = null;
   private spent: { x: number; y: number } | null = null;
   private swing: { x: number; y: number; speed: number; t: number } | null = null;
+  private latest: { x: number; y: number; speed: number; t: number } | null = null;
   private up: Vec | null = null;
   private at = 0;
   private gravity: Vec | null = null;
@@ -124,6 +130,8 @@ export class Motion {
     const d = Math.hypot(east[axis], north[axis]) || 1;
     this.ahead = [(east[axis] * k) / d, (north[axis] * k) / d];
     this.steep = asin(up[1]);
+    // The way of the last one was seen from elsewhere.
+    this.latest = null;
     this.aim([east[1], north[1], up[1]]);
   }
   /** How far the device was turned since the last time, in degrees: to the right and down. For aiming and looking around. */
@@ -148,7 +156,7 @@ export class Motion {
     this.levelled = this.shook = false;
     this.moved = [0, 0];
     this.tips = [];
-    this.top = this.swing = null;
+    this.top = this.swing = this.latest = null;
     this.spent = null;
     this.point = { x: 0, y: 0 };
     this.tilt = { x: 0, y: 0 };
@@ -195,11 +203,16 @@ export class Motion {
     const [e, n] = this.ahead, d = tip.map((v, i) => v - old.v[i]) as Vec;
     const x = d[0] * n - d[1] * e, y = -d[2], far = Math.hypot(x, y) || 1;
     const speed = (2 * asin(Math.hypot(...d) / 2)) / (gap / 1000);
-    const { spent } = this;
+    const { spent, latest } = this, enough = this.brisk * (STEEP + (1 - STEEP) * Math.abs(x / far));
     // It ends when it is slow, or goes the other way: whoever draws back does not wait before the swing itself.
-    if (spent) { if (speed >= this.brisk * 0.6 && x * spent.x + y * spent.y >= 0) return; this.spent = null; }
-    if (top ? speed > top.speed : speed >= this.brisk) this.top = { x: x / far, y: y / far, speed, t: t - gap / 2 };
-    else if (top && speed < top.speed * PAST) { this.swing = top; this.top = null; this.spent = top; }
+    if (spent) { if (speed >= enough * 0.6 && x * spent.x + y * spent.y >= 0) return; this.spent = null; }
+    if (top ? speed > top.speed : speed >= enough) this.top = { x: x / far, y: y / far, speed, t: t - gap / 2 };
+    else if (top && speed < top.speed * PAST) {
+      const back = latest && top.t - latest.t < RETURN && top.speed < latest.speed * WEAK && top.x * latest.x + top.y * latest.y < -0.5;
+      if (!back) this.swing = this.latest = top;
+      this.top = null;
+      this.spent = top;
+    }
   }
   private north(e: DeviceOrientationEvent): void {
     if (e.alpha === null || e.beta === null || e.gamma === null) return;
