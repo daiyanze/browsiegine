@@ -15,6 +15,7 @@ import { Loop, Keys } from 'syndroo';         // 2D 和通用部分
 import { Stage, Shapes } from 'syndroo/solid'; // 3D，单独引入，2D 游戏不会带上它
 import { openWebGPU } from 'syndroo/solid/webgpu'; // 3D 默认用 WebGL 画，想用 WebGPU 时再引入
 import { Room, Match, Voice, Chat } from 'syndroo/lan'; // 局域网联机、语音和文字聊天，单独引入，单机游戏不会带上它
+import { ModKind, ModFrame, enter } from 'syndroo/mods'; // 让玩家给游戏加 Mod，单独引入
 ```
 
 npm 包里是 JavaScript 和类型说明，由游戏自己的打包工具（esbuild）一起打包。
@@ -46,9 +47,10 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
 - `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，不用真设备。
+- `test/mods.mjs` 用真的浏览器检查 Mod：写错时报的位置和行号对不对，坏的 Mod 会不会拖垮游戏，能不能联网或读到网页的存储。
 - `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
 - `test/back.mjs` 会让人断网、刷新或关掉网页，看能不能回到原来的座位，两个房主会不会合成一局，约半分钟。
-- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/senses.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/senses.mjs`、`test/mods.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 
 ## 文档
 
