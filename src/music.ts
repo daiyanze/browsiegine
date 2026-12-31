@@ -1,3 +1,4 @@
+import { bytes } from './assets';
 import type { Hiss, Note } from './synth';
 import { air, sing } from './synth';
 
@@ -201,13 +202,4 @@ export class Music<N extends string> {
     g.setValueAtTime(v.from, t);
     g.linearRampToValueAtTime(to, t + v.secs);
   }
-}
-
-/** A page opened from a file, or one with strict rules, may not `fetch` a `data:` address, so those are read here. */
-async function bytes(at: string): Promise<ArrayBuffer> {
-  const m = /^data:[^,]*;base64,/.exec(at);
-  if (!m) return (await fetch(at)).arrayBuffer();
-  const s = atob(at.slice(m[0].length)), b = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-  return b.buffer;
 }
