@@ -20,7 +20,7 @@ The canvas needs more pixels than CSS pixels. Scale by what [`fillWindow`](draw.
 
 ## Which browsers does it run in
 
-The examples are built for Chrome 111 and Safari 16.4, and the automatic tests run in Chrome only. Touch was tested with simulated fingers. If something is wrong in another browser or on a real phone, please [tell us](https://github.com/daiyanze/syndroo/issues).
+The examples are built for Chrome 111 and Safari 16.4, and the automatic tests run in Chrome, in Safari on a Mac, and in simulated iPhones and Android phones. Real phones and Firefox are not part of them. If something is wrong in another browser or on a real phone, please [tell us](https://github.com/daiyanze/syndroo/issues).
 
 ## May I use it commercially
 

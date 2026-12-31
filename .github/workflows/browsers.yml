@@ -1,0 +1,114 @@
+# The engine in the browsers that people have. Chrome runs all tests. WebKit runs those it can. Then a page that tries
+# the engine is opened and touched in Safari on a Mac, Safari in an iPhone simulator and Chrome in an Android emulator.
+name: Browsers
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: ['src/**', 'test/**', 'examples/**', 'docs/**', 'package.json', 'bun.lock', 'tsconfig.json', '.github/workflows/browsers.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT_VERSION: 1.63.0
+jobs:
+  chrome:
+    name: Chrome, all tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
+      - run: |
+          npm install --silent --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - run: bun run test
+  mac:
+    name: Safari on a Mac
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
+      - run: |
+          bun test/make-fixtures.mjs && bun docs/build.mjs && bun examples/hop/build.mjs && bun examples/duo/build.mjs
+          npm install --silent --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install webkit
+      - name: The tests in WebKit
+        env:
+          PLAYWRIGHT: ${{ github.workspace }}/test/webkit.mjs
+        run: |
+          export PLAYWRIGHT_AT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          bad=
+          for t in hop sea heard assets docs dark pad controls shell fit settings typing mods; do
+            echo "::group::$t"
+            # A Mac has no timeout. One that hangs must not take the others with it.
+            perl -e 'alarm 180; exec @ARGV' bun "test/$t.mjs" || bad="$bad $t"
+            echo "::endgroup::"
+          done
+          [ -z "$bad" ] || { echo "failed:$bad"; exit 1; }
+      - name: The page in Safari
+        if: always()
+        run: |
+          sudo safaridriver --enable
+          bun test/phone/run.mjs safari
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: test/out/phone, retention-days: 7, if-no-files-found: ignore }
+  iphone:
+    name: Safari on an iPhone (simulator)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
+      - run: |
+          bun docs/build.mjs
+          which xcodegen || brew install xcodegen
+          xcodebuild -version
+          id=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices available | grep "$id"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b | tail -1
+      - name: The page in Safari
+        # A simulator that does not get going says nothing about the engine, so that is tried once more.
+        run: bun test/phone/run.mjs iphone || { [ $? = 2 ] && bun test/phone/run.mjs iphone; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: test/out/phone, retention-days: 7, if-no-files-found: ignore }
+  android:
+    name: Chrome on Android (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
+      - run: |
+          bun docs/build.mjs
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --silent --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          echo "PLAYWRIGHT=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The page in Chrome
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bun test/phone/run.mjs android || { [ $? = 2 ] && bun test/phone/run.mjs android; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: test/out/phone, retention-days: 7, if-no-files-found: ignore }

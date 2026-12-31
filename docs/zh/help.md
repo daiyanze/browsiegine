@@ -20,7 +20,7 @@
 
 ## 能在哪些浏览器里用
 
-引擎的例子按 Chrome 111 和 Safari 16.4 打包，自动检查只在 Chrome 里跑。手机操作用模拟的触屏检查过。碰到别的浏览器或真手机上的问题，请[告诉我们](https://github.com/daiyanze/syndroo/issues)。
+引擎的例子按 Chrome 111 和 Safari 16.4 打包，自动检查在 Chrome、Mac 的 Safari、iPhone 模拟器和安卓模拟器里跑，真手机和 Firefox 没有自动检查。碰到别的浏览器或真手机上的问题，请[告诉我们](https://github.com/daiyanze/syndroo/issues)。
 
 ## 能商用吗
 

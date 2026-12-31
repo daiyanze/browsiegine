@@ -1,0 +1,168 @@
+// Opens `page.ts` in a real browser, does what it asks for and prints what it found. Build the docs first.
+//   bun test/phone/run.mjs chrome    Chrome on this computer, made to look like a phone; for working on the page itself
+//   bun test/phone/run.mjs safari    Safari on this Mac, through safaridriver
+//   bun test/phone/run.mjs iphone    Safari in the simulator that is booted; Xcode does the touching, see ios/
+//   bun test/phone/run.mjs android   Chrome in the emulator or on the phone that adb knows
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, me = `?auto&run=${process.pid}`, url = `http://localhost:${PORT}/check.html${me}`;
+const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
+const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+const CHROME = 'com.android.chrome/com.google.android.apps.chrome.Main';
+const adb = (...a) => execFileSync('adb', ['shell', ...a], { encoding: 'utf8' });
+mkdirSync(out, { recursive: true });
+
+// ---- the page, and what it says ----
+const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
+const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
+let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, hung = false, told = Date.now();
+const asked = [];
+let last = 0;
+const hear = (r) => {
+  if (r.id <= last) return;
+  last = r.id;
+  told = Date.now();
+  if (r.about) console.log(`ON    ${r.about}  ${r.size.join(' ')}${r.secure ? '' : '  not secure'}`);
+  else if (r.ask) { console.log(`      ${r.ask}`); n++; now = `${n} ${r.ask}`; asked.push(r.ask); }
+  else if (r.done) { ended = true; now = `${++n} done`; }
+  else { if (r.ok === false) failures++; else if (r.ok) passes++; console.log(`${r.ok === null ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.more ? `  ${r.more}` : ''}`); }
+};
+const server = createServer((q, a) => {
+  const at = new URL(q.url, 'http://x').pathname;
+  // A page that an earlier run left open still talks.
+  if (at === '/report') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { a.end(); if (q.url.endsWith(me)) hear(JSON.parse(b)); }); return; }
+  if (at === '/hang.png' && !hung) { hung = true; return; }
+  if (at === '/start') { a.writeHead(302, { location: url }); a.end(); return; }
+  if (at === '/next') { a.end(now); return; }
+  if (at === '/demos.json') { a.end(JSON.stringify(readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)))); return; }
+  try { let b = readFileSync(`docs/out${at === '/hang.png' ? '/demos/files/stand.png' : at}`); if (q.url.includes('?heard')) b = `<!doctype html>${EAR}${q.url.endsWith('&blind') ? BLIND : ''}${b}`; a.writeHead(200, { 'content-type': types[at.split('.').pop()] ?? 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
+}).listen(PORT);
+
+// ---- hands ----
+/** Touches that go through the browser as a finger's do, so that it may scroll, zoom or click by itself. */
+async function fingers(page) {
+  const cdp = await page.context().newCDPSession(page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+  const middle = async (name) => { const b = await page.getByLabel(name, { exact: true }).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const press = async (name) => { const at = await middle(name); await send('touchStart', at); await wait(60); await send('touchEnd'); };
+  return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); } };
+}
+/** An emulator that is busy may not do what it is told the first time. */
+async function sure(act, done) {
+  for (let i = 0; i < 40; i++) { if (i % 10 === 0) act(); await wait(1000); if (done()) return; }
+  throw new Error(`the device does not obey: ${act}`);
+}
+const hands = {
+  async chrome() {
+    const { chromium } = await playwright(), browser = await chromium.launch();
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })).newPage();
+    await page.goto(url);
+    const see = (state) => page.evaluate((state) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+    return { ...(await fingers(page)), type: (t) => page.keyboard.type(t), turn: (on) => page.setViewportSize(on ? { width: 780, height: 390 } : { width: 390, height: 780 }), async leave() { await see(true); await wait(500); await see(false); }, shot: (name) => page.screenshot({ path: `${out}/${name}.png` }), close: () => browser.close() };
+  },
+  async android() {
+    console.log(`      ${adb('getprop', 'ro.product.model').trim()}, Chrome ${/versionName=(\S+)/.exec(adb('dumpsys', 'package', 'com.android.chrome'))?.[1]}`);
+    execFileSync('adb', ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
+    adb('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    adb('settings', 'put', 'system', 'user_rotation', '0');
+    // Otherwise a new Chrome asks its own questions over the page.
+    adb('am', 'set-debug-app', '--persistent', 'com.android.chrome');
+    adb(`echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line`);
+    adb('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS');
+    adb('am', 'force-stop', 'com.android.chrome');
+    adb('am', 'start', '-n', CHROME, '-a', 'android.intent.action.VIEW', '-d', 'about:blank');
+    execFileSync('adb', ['forward', 'tcp:8096', 'localabstract:chrome_devtools_remote']);
+    const { chromium } = await playwright();
+    let browser;
+    // `noDefaults`, or the page would believe that it is always looked at.
+    for (let i = 0; !browser; i++) try { browser = await chromium.connectOverCDP('http://localhost:8096', { noDefaults: true }); } catch (e) { if (i > 30) throw e; await wait(1000); }
+    const context = browser.contexts()[0], page = context.pages()[0] ?? await context.newPage();
+    await page.goto(url);
+    return {
+      ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
+      turn: (on) => sure(() => adb('wm', 'user-rotation', 'lock', on ? '1' : '0'), () => /mCurrentRotation=ROTATION_(\d+)/.exec(adb('dumpsys', 'window', 'displays'))?.[1] === (on ? '90' : '0')),
+      async leave() {
+        const front = () => /ResumedActivity.*com\.android\.chrome/.test(adb('dumpsys', 'activity', 'activities'));
+        await sure(() => adb('input', 'keyevent', 'KEYCODE_HOME'), () => !front());
+        await wait(3000);
+        await sure(() => adb('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', CHROME), front);
+      },
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })), close: () => browser.close(),
+    };
+  },
+  async safari() {
+    const driver = spawn('safaridriver', ['-p', '8097'], { stdio: 'inherit' }), base = 'http://localhost:8097/session';
+    const call = async (method, path, body) => { const r = await (await fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json(); if (r.value?.error) throw new Error(`${path}: ${r.value.message}`); return r.value; };
+    let s;
+    for (let i = 0; !s; i++) try { s = `/${(await call('POST', '', { capabilities: { alwaysMatch: { browserName: 'safari' } } })).sessionId}`; } catch (e) { if (i > 10) throw e; await wait(1000); }
+    await call('POST', `${s}/url`, { url });
+    return {
+      async press(name) { const e = Object.values(await call('POST', `${s}/element`, { using: 'css selector', value: `[aria-label="${name}"]` }))[0]; await call('POST', `${s}/element/${e}/click`, {}); },
+      type: (t) => call('POST', `${s}/actions`, { actions: [{ type: 'key', id: 'k', actions: [...t].flatMap((c) => [{ type: 'keyDown', value: c }, { type: 'keyUp', value: c }]) }] }),
+      shot: async (name) => writeFileSync(`${out}/${name}.png`, Buffer.from(await call('GET', `${s}/screenshot`), 'base64')),
+      async close() { await call('DELETE', s).catch(() => {}); driver.kill(); },
+    };
+  },
+  /** The test in ios/ looks at `/next` by itself. */
+  async iphone() {
+    const id = Object.values(JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'])).devices).flat()[0]?.udid;
+    if (!id) throw new Error('no simulator is booted');
+    execFileSync('xcodegen', ['-q'], { cwd: 'test/phone/ios' });
+    // Everything Xcode keeps is large, so only the pictures go to the rest.
+    const log = `${out}/xcode.log`, kept = `${mkdtempSync(join(tmpdir(), 'iphone-'))}/r.xcresult`;
+    const x = spawn('sh', ['-c', `exec xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${kept} CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
+    let over = false;
+    x.on('exit', () => { over = true; });
+    return { alone: true, over: () => over, shot: (name) => promisify(execFile)('xcrun', ['simctl', 'io', id, 'screenshot', `${out}/${name}.png`], { timeout: 20000 }), async close() {
+      // The test hears that it is over, or what it kept would be lost.
+      now = `${++n} done`;
+      for (let i = 0; i < 60 && !over; i++) await wait(1000);
+      x.kill();
+      const lines = readFileSync(log, 'utf8').split('\n');
+      console.log(why || failures ? lines.slice(-250).join('\n') : lines.filter((l) => /NOTE there|error:/.test(l)).join('\n'));
+      try { execFileSync('xcrun', ['xcresulttool', 'export', 'attachments', '--path', kept, '--output-path', out], { timeout: 60000, stdio: 'ignore' }); } catch { /* No pictures, then. */ }
+    } };
+  },
+};
+
+let hand;
+try {
+  hand = await hands[how]();
+  told = Date.now();
+  const begun = Date.now();
+  // The simulator has to build and begin first.
+  while (!ended && !why) {
+    await wait(50);
+    if (Date.now() - told > (hand.alone && !n ? 360000 : 120000)) why = 'the page says nothing any more';
+    if (Date.now() - begun > 660000) why = 'it takes too long';
+    if (hand.alone) {
+      // Before and after what Xcode does about it.
+      const next = asked.shift();
+      if (next) for (const when of ['a', 'b']) { await wait(1500); await hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}-${when}`).catch(() => {}); }
+      if (hand.over() && !ended) { await wait(1000); if (!ended) why = 'Xcode ended before the page did'; }
+      continue;
+    }
+    const next = asked.shift();
+    if (!next) continue;
+    await wait(300);
+    const [what, ...rest] = next.split(' '), name = rest.join(' ');
+    await hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}`);
+    if (what === 'press') await hand.press(name);
+    else if (what === 'push') await hand.push(name);
+    else if (what === 'type') { await hand.type(name); await wait(400); await hand.shot(`${how}-${n}-typed`); await hand.press('Send'); }
+    else if (what === 'turn') await hand.turn(name !== 'back');
+    else if (what === 'leave') await hand.leave();
+  }
+} catch (e) { why = String(e.stack ?? e); }
+await hand?.shot?.(`${how}-end`).catch(() => {});
+await hand?.close().catch((e) => console.log(String(e)));
+server.close();
+if (why) console.log(`BROKE  ${why}`);
+console.log(`${how}: ${passes} passed, ${failures} failed`);
+// 2 tells a machine that did not work from an engine that does not.
+process.exit(why ? 2 : failures ? 1 : 0);
