@@ -39,6 +39,12 @@ export { GroundView } from './ground';
 export type { Ball, BallRules, Knock, Solid } from './ball';
 export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
 
+// Flat things in each other's way: walls, shots, and ground seen from the side.
+export type { Box, Disc, Hit } from './hits';
+export { allHits, firstHit, moveRound, pushOut, touches } from './hits';
+export type { Body, Bump, Falling, Platform } from './platforms';
+export { letGo, moveBody, newBody, stepPlatforms, topAt } from './platforms';
+
 // Ground made of cells: standing on it, seeing and shooting over it, finding the way.
 export type { Way } from './grid';
 export { Grid, NO_WAY } from './grid';

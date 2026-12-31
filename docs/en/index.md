@@ -22,6 +22,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
 | Camera, effects, pixel figures | [Camera, Bits, Figures](draw.md) |
+| Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
 | A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
 | Ground with walls, finding the way, line of sight | [Grid](grid.md) |
 | A 3D world | [Stage and its companions](solid.md) |
