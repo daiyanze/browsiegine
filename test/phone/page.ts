@@ -86,6 +86,12 @@ async function draws(stage: Stage, c: HTMLCanvasElement): Promise<number[]> {
     await frame();
     red.begin(); red.put(0, 0, 0, 9, 1, 9, '#f00'); red.end();
     stage.air('#0000ff'); stage.lookDown({ x: 0, z: 0, tall: 14 }); stage.render();
+    const gl = stage.api === 'webgl' && c.getContext('webgl2');
+    if (gl) {
+      const read = (x: number, y: number) => { const p = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p]; };
+      at = [...read(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1), ...read(1, 1)];
+      continue;
+    }
     const s = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
     s.drawImage(c, 0, 0, 64, 64);
     at = [...s.getImageData(32, 32, 1, 1).data, ...s.getImageData(1, 1, 1, 1).data];

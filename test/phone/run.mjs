@@ -4,8 +4,10 @@
 //   bun test/phone/run.mjs iphone    Safari in the simulator that is booted; Xcode does the touching, see ios/
 //   bun test/phone/run.mjs android   Chrome in the emulator or on the phone that adb knows
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const how = process.argv[2] ?? 'chrome', out = 'test/out/phone', PORT = 8098, url = `http://localhost:${PORT}/check.html?auto`;
 const playwright = () => import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -18,7 +20,7 @@ mkdirSync(out, { recursive: true });
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
 const EAR = '<script>addEventListener("error",(e)=>parent.postMessage({wrong:String(e.message)},"*"));addEventListener("unhandledrejection",(e)=>parent.postMessage({wrong:String(e.reason)},"*"));const w=console.error;console.error=(...a)=>{parent.postMessage({wrong:a.join(" ")},"*");w(...a)}</script>';
 const BLIND = '<script>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,h){return real.call(this,k,k==="2d"?{...h,willReadFrequently:true}:h)}}</script>';
-let failures = 0, passes = 0, n = 0, now = '', ended = false, told = Date.now();
+let why = '', failures = 0, passes = 0, n = 0, now = '', ended = false, told = Date.now();
 const asked = [];
 const hear = (r) => {
   told = Date.now();
@@ -94,21 +96,29 @@ const hands = {
     const id = Object.values(JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'])).devices).flat()[0]?.udid;
     if (!id) throw new Error('no simulator is booted');
     execFileSync('xcodegen', ['-q'], { cwd: 'test/phone/ios' });
-    const log = `${process.cwd()}/${out}/xcode.log`, x = spawn('sh', ['-c', `xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${out}/iphone-${Date.now()}.xcresult CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
+    // Everything Xcode keeps is large, so only the pictures go to the rest.
+    const log = `${out}/xcode.log`, kept = `${mkdtempSync(join(tmpdir(), 'iphone-'))}/r.xcresult`;
+    const x = spawn('sh', ['-c', `exec xcodebuild test -project test/phone/ios/Check.xcodeproj -scheme Check -destination id=${id} -resultBundlePath ${kept} CODE_SIGNING_ALLOWED=NO > ${log} 2>&1`], { stdio: 'inherit' });
     let over = false;
     x.on('exit', () => { over = true; });
-    return { alone: true, over: () => over, async close() { for (let i = 0; i < 60 && !over; i++) await wait(1000); console.log(readFileSync(log, 'utf8').split('\n').filter((l) => /NOTE|error:|failed/.test(l)).slice(0, 30).join('\n')); } };
+    return { alone: true, over: () => over, async close() {
+      for (let i = 0; i < 60 && !over; i++) await wait(1000);
+      x.kill();
+      const lines = readFileSync(log, 'utf8').split('\n');
+      console.log(why ? lines.slice(-60).join('\n') : lines.filter((l) => /NOTE there|error:/.test(l)).join('\n'));
+      try { execFileSync('xcrun', ['xcresulttool', 'export', 'attachments', '--path', kept, '--output-path', out], { timeout: 60000, stdio: 'ignore' }); } catch { /* No pictures, then. */ }
+    } };
   },
 };
 
-let hand, why = '';
+let hand;
 try {
   hand = await hands[how]();
   told = Date.now();
   // The simulator has to build and begin first.
   while (!ended && !why) {
     await wait(50);
-    if (Date.now() - told > (hand.alone && !n ? 600000 : 120000)) why = 'the page says nothing any more';
+    if (Date.now() - told > (hand.alone && !n ? 360000 : 120000)) why = 'the page says nothing any more';
     if (hand.alone) { if (hand.over() && !ended) { await wait(1000); if (!ended) why = 'Xcode ended before the page did'; } continue; }
     const next = asked.shift();
     if (!next) continue;
