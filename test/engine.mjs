@@ -34,7 +34,7 @@ globalThis.removeEventListener = page.removeEventListener.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -157,6 +157,49 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Camera, keep, keepText, kept, kep
   more.draw({}, 0);
   check('and stands still while the game waits', Math.abs(last.x - 21.9) < 1e-9);
   check('a drawing begins after its wait and ends in time', seen.join() === '0.1,0.35,0.6,0.85', seen.join());
+}
+{
+  const all = { stand: { show: [0] }, walk: { show: [1, 0, 2, 0] }, hit: { show: [3, 4], secs: [0.2, 0.1] }, fall: { show: [5, 6], once: true } };
+  const run = (m, n, dt = 0.05, pace = 1) => Array.from({ length: n }, () => { m.step(dt, pace); return m.picture; }).join('');
+  const m = new Moves(all, 'stand'), seen = [];
+  m.be('walk'); seen.push(m.picture + run(m, 9));
+  check('a walk goes round, each picture as long as the others', seen[0] === '1100220011', seen[0]);
+  for (let i = 0; i < 4; i++) { m.be('walk'); m.step(0.05); }
+  check('to go on walking does not begin the walk anew', m.picture === 2, m.picture);
+  m.play('hit');
+  const blow = [m.picture + run(m, 5), m.busy, m.now];
+  m.be('stand'); m.step(0.05);
+  check('a blow covers the walk, each picture with its own time, and ends by itself', blow.join() === '333344,true,hit' && !m.busy && m.now === 'stand' && m.picture === 0, `${blow} ${m.now}`);
+  m.play('hit'); m.step(0.1); m.play('hit'); m.step(0.15); const anew = m.picture; m.stop();
+  check('a second blow begins anew, and one can be broken off', anew === 3 && m.now === 'stand');
+  m.be('fall');
+  check('what is done once stays on its last picture', run(m, 40).endsWith('666') && m.now === 'fall');
+  m.be('walk');
+  check('twice the pace shows twice the pictures', run(m, 4, 0.05, 2) === '0201' && !m.step(0) && m.step(0.1));
+  const long = new Moves(all, 'walk'); long.play('hit'); long.step(0.45);
+  check('time left over from a blow goes into the walk', long.picture === 0 && long.now === 'walk');
+  const exact = Array.from({ length: 80 }, (_, i) => pictureAt(all.walk, i * 0.1)).join('');
+  check('no picture is skipped or shown twice by a rounding error', exact === '1020'.repeat(20), exact);
+  check('the picture can be asked for by distance, also backwards', [0, 1.5, 4.9, -0.5].map((d) => pictureAt({ show: [7, 8, 9], secs: 1.5 }, d)).join() === '7,8,7,9');
+  let said = 0;
+  for (const bad of [{ show: [] }, { show: [1, 2], secs: [1] }, { show: [1], secs: 0 }]) try { new Moves({ bad }, 'bad'); } catch (e) { said += e.message.includes('bad'); }
+  check('a move without pictures or times is named', said === 3, said);
+}
+{
+  const names = Object.keys(ease), leap = (f) => { let most = 0; for (let i = 0; i < 1000; i++) most = Math.max(most, Math.abs(f((i + 1) / 1000) - f(i / 1000))); return most; };
+  check('every ease begins at 0, ends at 1 and never leaps', names.length === 7 && names.every((n) => ease[n](-1) === 0 && ease[n](0) === 0 && ease[n](1) === 1 && ease[n](9) === 1 && leap(ease[n]) < 0.02), names.map((n) => leap(ease[n]).toFixed(3)).join());
+  check('what pops up goes a little too far', Math.max(...Array.from({ length: 99 }, (_, i) => ease.back(i / 99))) > 1.05);
+  const v = new Tween(10);
+  v.to(20, 1, ease.line, 0.5);
+  const a = [v.step(0.4), v.step(0.35), v.step(0)];
+  v.to(0, 1, ease.line);
+  const b = [v.now, v.step(0.5), v.done, v.step(9), v.done];
+  check('a number waits, goes, and turns round without a leap', a.join() === '10,12.5,12.5' && b.join() === '12.5,6.25,false,0,true', `${a} | ${b}`);
+  v.to(1, 0.2).after(0, 0.2, ease.line, 1);
+  const c = [v.step(0.2), v.step(1), +v.step(0.1).toFixed(6), v.step(1)];
+  v.step(5); v.after(8, 1, ease.line);
+  check('one way after another, however long it rested in between', c.join() === '1,1,0.5,0' && v.step(0.5) === 4, `${c}`);
+  check('no time at all is there at once', new Tween().to(3, 0).step(0) === 3 && new Tween(4).to(9, 1).set(5).step(1) === 5);
 }
 {
   const log = [];
