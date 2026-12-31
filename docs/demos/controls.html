@@ -3,11 +3,34 @@
   <div id="stick"><i></i></div>
   <button data-b="jump">↑</button>
 </div>
+<p id="help"><kbd data-act="move"></kbd> {{move|走}} <kbd data-act="jump"></kbd> {{jump|跳}} <kbd data-act="pause"></kbd> {{settings|设置}}</p>
+<button id="open">{{Settings|设置}}</button>
+<div id="panel" hidden>
+  <p>{{Choose one, then press the new key or button.|点一个动作，再按新的键或手柄按钮。}}</p>
+  <div id="list">
+    <button data-ask="left">{{Left|左}} <kbd></kbd></button>
+    <button data-ask="right">{{Right|右}} <kbd></kbd></button>
+    <button data-ask="jump">{{Jump|跳}} <kbd></kbd></button>
+  </div>
+  <div><button id="reset">{{As it was|恢复默认}}</button> <button id="go" data-first>{{Play|继续玩}}</button></div>
+</div>
 <style>
+  body { font: 600 16px system-ui; color: #fff; }
   #pad { position: fixed; inset: 0; touch-action: none; }
   #stick { position: absolute; left: 24px; bottom: 20px; width: 92px; height: 92px; border-radius: 50%; background: #fff3; }
   #stick i { position: absolute; inset: 24px; border-radius: 50%; background: #fff; }
   #pad button { position: absolute; right: 24px; bottom: 28px; width: 76px; height: 76px; border: 0; border-radius: 50%; font-size: 30px; background: #ffd23d; color: #131a33; }
   #pad button.on { background: #fff; }
-  @media (hover: hover) { #pad { display: none; } }
+  #help { position: fixed; left: 0; right: 0; bottom: 10px; margin: 0; text-align: center; pointer-events: none; }
+  #open { position: fixed; right: 12px; top: 12px; }
+  #panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 0 16px; text-align: center; background: #131a33e6; }
+  #panel[hidden] { display: none; }
+  #panel p { margin: 0; }
+  #open, #panel button { border: 0; border-radius: 10px; padding: 10px 16px; margin: 3px; font: inherit; background: #ffd23d; color: #131a33; }
+  #panel button.asked { background: #7ce0b8; }
+  #panel button:focus-visible, [data-device=pad] #panel button:focus { outline: 4px solid #fff; outline-offset: 3px; }
+  kbd { font: inherit; padding: 1px 8px; border-radius: 6px; background: #fff; color: #131a33; }
+  kbd:empty { display: none; }
+  /* Only what is in use is shown. */
+  body:not([data-device=touch]) #pad, [data-device=touch] #help { display: none; }
 </style>
