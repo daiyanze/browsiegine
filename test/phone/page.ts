@@ -219,8 +219,12 @@ async function all(): Promise<void> {
     const host = await Room.open(about), guest = await Room.join(host.code, about), all = [host, guest].map((room) => new Teams(room, { size: 2 })), now = () => all.map((t) => JSON.stringify(t.all)).join(' ');
     const placed = await until(() => now() === '[[0],[1]] [[0],[1]]', 5000), asked = all[1].join(0);
     const over = await until(() => now() === '[[0,1],[]] [[0,1],[]]', 5000), end = now();
+    // Full teams: both want to change, so they do.
+    all[0].set({ size: 1 }); await until(() => now() === '[[0],[1]] [[0],[1]]', 5000);
+    all[1].want(0); const waits = await until(() => all[0].waits(1) === 0, 5000); all[0].want(1);
+    const swapped = await until(() => now() === '[[1],[0]] [[1],[0]]', 5000);
     guest.leave(); host.leave();
-    return [placed && asked && over, { placed, asked, end }];
+    return [placed && asked && over && waits && swapped, { placed, asked, end, waits, swapped }];
   });
 
   await attempt('two can play on a server that has no player', async () => {

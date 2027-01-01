@@ -41,7 +41,7 @@ async function begun(n, about) { const g = group(n), ts = g.all.map((o) => o.beg
   await wait(10);
   check('and one gets it', b.all[0].length === 4 && b.all[1].length === 2 && same(g) && five.mine + seven.mine === 1, text(b));
   check('only the one who leads may do more', ![five.even(), five.shuffle(), five.move(1, 0), five.set({ size: 1 }), five.lock()].some(Boolean));
-  for (const d of [null, 7, {}, { t: 'now', sizes: [9], at: [] }, { t: 'even' }, { t: 'shuffle' }, { t: 'lock', on: true }, { t: 'set', to: { teams: 3 } }, { t: 'move', id: 1, team: 0 }, { t: 'join' }, { t: 'join', team: '__proto__' }]) { g.all[1].hear(5, d); g.all[4].hear(5, d); }
+  for (const d of [null, 7, {}, { t: 'now', sizes: [9], at: [] }, { t: 'even' }, { t: 'shuffle' }, { t: 'lock', on: true }, { t: 'set', to: { teams: 3 } }, { t: 'move', id: 1, team: 0 }, { t: 'join' }, { t: 'want' }, { t: 'swap', id: 1, by: 4 }, { t: 'now', wants: 3, sizes: [1], at: [] }, { t: 'join', team: '__proto__' }]) { g.all[1].hear(5, d); g.all[4].hear(5, d); }
   await wait(10);
   check('not even with a changed game', b.size.join() === '4,4' && !b.locked && b.of(1) === 1 && same(g), text(b));
   check('it makes them even', b.even() && b.all.every((t) => t.length === 3) && !!b.move(b.all[0][0], 1) && b.all[1].length === 4);
@@ -68,6 +68,20 @@ async function begun(n, about) { const g = group(n), ts = g.all.map((o) => o.beg
   a.set({ teams: 3 }); check('three teams', a.size.join() === '3,3,3' && a.move(4, 2) && text(a) === '[[0,2],[1,3],[4]]', text(a));
   a.set({ teams: 2, size: [1, 4] }); await wait(10);
   check('who does not fit any more moves on', text(b) === '[[0],[1,2,3,4]]' && same(g), text(b));
+}
+{
+  const { g, ts } = await begun(8, { size: 4 }), [a, b, c, d] = ts, now = async (want) => { await wait(10); return text(a) === want && same(g) && ts.every((t) => g.seats.every((s) => t.waits(s.id) === a.waits(s.id))); };
+  check('one may wait for a full team', d.want(0) && !d.want(2) && !d.want(-1) && !d.want(NaN) && await now('[[0,2,4,6],[1,3,5,7]]') && c.waits(3) === 0 && c.waits(1) === -1, text(a));
+  check('and changes places with who wants to come over', c.want(1) && await now('[[0,3,4,6],[1,2,5,7]]') && a.waits(3) === -1 && a.waits(2) === -1, text(a));
+  check('one may stop waiting', c.want(0) && await now('[[0,3,4,6],[1,2,5,7]]') && a.waits(2) === 0 && c.want(1) && await now('[[0,3,4,6],[1,2,5,7]]') && a.waits(2) === -1);
+  check('whoever leads lets two change places', a.swap(0, 7) && await now('[[3,4,6,7],[0,1,2,5]]') && !a.swap(0, 1) && !a.swap(0, 99) && !b.swap(0, 3), text(a));
+  b.want(0); await wait(10); c.want(0); await wait(10);
+  g.seats = g.seats.filter((s) => s.id !== 4); g.all[4].teams.close(); ts.splice(4, 1); g.tell();
+  check('the first who waits gets the place that is free', await now('[[1,3,6,7],[0,2,5]]') && a.waits(2) === 0, text(a));
+  g.cut.add(1); b.want(1); await wait(10); g.cut.delete(1); g.tell();
+  check('who was cut off still gets over', await now('[[2,3,6,7],[0,1,5]]'), text(a));
+  a.want(0); const stood = text(a); a.lock();
+  check('nobody waits while it is locked', await now(stood) && g.seats.every((s) => b.waits(s.id) === -1) && !c.want(1) && !a.swap(0, 3));
 }
 {
   const { g, ts: [a, b, c] } = await begun(3, { size: 3 });

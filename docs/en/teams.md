@@ -31,8 +31,10 @@ mix.onclick = () => teams.shuffle();
 | `all`, `of(id)`, `mine` | The seats in each team; the team of one player; the own team. -1 is no place |
 | `size`, `full(team)` | How many fit into each; whether this one is full |
 | `join(team)` | Goes over to this team. Returns `false` when it is full or locked |
+| `want(team)`, `waits(id)` | Also takes a full team: this player goes over when somebody leaves, or changes places with somebody there who wants to come over too. The own team means it waits no more; which team somebody waits for, -1 for none |
 | `boss` | Who may do what follows: the seat of the host. On a [server](server.md), which has no host, the player in the lowest seat |
 | `move(id, team)` | Puts somebody into another team |
+| `swap(id, by)` | Two people from different teams change places, full or not |
 | `even()`, `shuffle()` | Makes the teams as big as each other by moving as few as it takes; or by chance |
 | `set({ teams, size, together })` | Another number or size of teams, or all on one side. Whoever still fits stays |
 | `lock(on)` | Nobody changes teams. Whoever comes in later still gets a place |
@@ -42,7 +44,7 @@ mix.onclick = () => teams.shuffle();
 - When `join` returns `true`, the host has only been asked. Of two who want the last place one gets it, so wait for `change` before you draw.
 - The list stays when another one becomes the host and when somebody drops out and comes back.
 - For teams of different sizes `size` is a list, such as `size: [1, 4]` for one against four.
-- When all teams are full nobody can go over, and only the host can shuffle.
+- When all teams are full, wait with `want` until somebody over there wants to change too. The host can also let two people change places with `swap`.
 
 ## Beginning a round
 
