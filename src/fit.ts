@@ -38,7 +38,8 @@ export class Fit {
     this.end.dataset.foldClose = '';
     this.end.addEventListener('click', () => this.close());
     this.size = new ResizeObserver(this.again);
-    this.size.observe(panel);
+    // The outer box: saving space changes the padding, and the browser would tell of that as an error, "ResizeObserver loop".
+    this.size.observe(panel, { box: 'border-box' });
     this.words = new MutationObserver(this.again);
     panel.addEventListener('load', this.again, true);
     panel.addEventListener('click', this.chosen);
