@@ -60,7 +60,9 @@ await page.keyboard.press('Enter');
 is('Enter chooses, and the focus stays', await look(), { focus: 'bear', heroes: 'f!,*b!' });
 
 // ---- what changes around it ----
-await page.evaluate(() => { window.open = 2; window.zh = true; window.level.show(); }); await page.click('#levels [data-value="2"]'); await page.evaluate(() => { window.level.show(); });
+await page.evaluate(() => { window.open = 2; window.zh = true; window.level.show(); }); await page.click('#levels [data-value="2"]');
+// Safari gives a button no focus when it is clicked.
+await page.focus('#levels [data-value="2"]'); await page.evaluate(() => { window.level.show(); });
 is('unlocked, in another language', await look(), { levels: '第1,*第2,第3-', focus: '2' });
 check('the class of a button follows', await page.evaluate(() => [...document.querySelectorAll('#levels button')].map((b) => b.className).join()) === ',,locked');
 is('a value from the game: one in the list is taken, others are not', await after(() => { window.level.value = 1; window.level.value = 3; window.level.value = 9; window.side.value = 'solo'; }), { values: ['bear', 1, 'solo', true], log: 'solo by itself' });
