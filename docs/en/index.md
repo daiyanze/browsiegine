@@ -8,7 +8,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 
 ## Where to begin
 
-- New here: [Getting started](start.md) takes you to a small game you can play.
+- New here: [Getting started](start.md) makes a small game you can play, with one command.
 - Wondering how to put a game together: read [Rules and pictures](rules.md).
 - Looking for a name: the [API](api.md) page is made from the source.
 

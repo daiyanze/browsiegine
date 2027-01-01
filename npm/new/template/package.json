@@ -1,0 +1,18 @@
+{
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.ts --bundle --format=esm --sourcemap=inline --inject:src/reload.js --outfile=public/main.js --servedir=public --watch",
+    "check": "tsc",
+    "build": "tsc && esbuild src/main.ts --bundle --format=esm --minify --outfile=public/main.js"
+  },
+  "dependencies": {
+    "syndroo": "__SYNDROO__"
+  },
+  "devDependencies": {
+    "esbuild": "__ESBUILD__",
+    "typescript": "__TYPESCRIPT__"
+  }
+}

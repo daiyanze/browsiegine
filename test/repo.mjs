@@ -63,6 +63,17 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   check('this version has notes in both languages', !existsSync(notes) ? [`no ${notes}`] : [/\p{Script=Han}/u, /^## English$/m].filter((r) => !r.test(read(notes))).map((r) => `${notes} has no ${r}`));
 }
 
+// ---- the front pages ----
+{
+  const [en, zh] = ['README.md', 'README.zh.md'].map(read), odd = [];
+  // The list of tests used to be in README.md, so a merge may bring lines of it back.
+  if (/\p{Script=Han}/u.test(en.replace('[中文](README.zh.md)', ''))) odd.push('README.md is in English; what is for those who change the engine goes into CONTRIBUTING.md');
+  for (const part of [/^#+ /gm, /^```\w*/gm, /^- /gm, /^\|/gm, /\]\((?!https:)[^)]+\)/g]) if (en.match(part)?.length !== zh.match(part)?.length) odd.push(`not as many ${part} in both`);
+  for (const text of [en, zh, read('CONTRIBUTING.md')]) for (const [, to] of text.matchAll(/\]\((?!https?:)([^)#]+)[^)]*\)/g)) if (!existsSync(to)) odd.push(`no ${to}`);
+  for (const [, lang, page] of (en + zh).matchAll(/https:\/\/syndroo\.com\/(en|zh)\/([\w-]+)/g)) if (!existsSync(`docs/${lang}/${page}.md`)) odd.push(`no page ${lang}/${page}`);
+  check('the front pages are in two languages, say the same and lead somewhere', odd);
+}
+
 // ---- AGENTS.md ----
 {
   const text = read('AGENTS.md'), made = /^(docs\/out|dist|test\/out)/;

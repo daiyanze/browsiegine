@@ -16,7 +16,7 @@ for (const f of readdirSync(join(out, 'dist'), { recursive: true })) if (/\.(js|
   writeFileSync(path, readFileSync(path, 'utf8').replace(/^((?:import|export)\b[^'"]*?\bfrom |import )(['"])(\.\.?\/[^'"]+)\2/gm, '$1$2$3.js$2'));
 }
 
-const { name, version, license, type, sideEffects, dependencies, exports } = JSON.parse(readFileSync('package.json', 'utf8'));
+const { name, version, license, type, sideEffects, dependencies, devDependencies, exports } = JSON.parse(readFileSync('package.json', 'utf8'));
 writeFileSync(join(out, 'package.json'), JSON.stringify({
   name, version,
   description: 'A small web game engine in TypeScript: 2D, 3D with WebGL or WebGPU, sound, input, web pages as maps, and LAN play.',
@@ -30,7 +30,8 @@ writeFileSync(join(out, 'package.json'), JSON.stringify({
     const to = f.replace('./src/', './dist/').replace(/\.ts$/, '');
     return [k, { types: `${to}.d.ts`, default: `${to}.js` }];
   })),
-  files: ['dist', 'skills'],
+  bin: { syndroo: 'bin/syndroo.js' },
+  files: ['dist', 'skills', 'bin', 'template'],
   dependencies,
   publishConfig: { access: 'public' },
 }, null, 2) + '\n');
@@ -40,3 +41,10 @@ cpSync('npm/README.md', join(out, 'README.md'));
 // The docs of this very version, where an AI assistant that works on a game finds them.
 mkdirSync(join(out, 'skills/syndroo/references'), { recursive: true });
 for (const [f, text] of skill(version)) writeFileSync(join(out, 'skills/syndroo', f), text);
+
+// `npx syndroo new`, and the game it makes: with this very engine and the tools it was tested with.
+mkdirSync(join(out, 'bin'));
+cpSync('npm/new/syndroo.js', join(out, 'bin/syndroo.js'));
+cpSync('npm/new/template', join(out, 'template'), { recursive: true });
+const game = join(out, 'template/package.json');
+writeFileSync(game, readFileSync(game, 'utf8').replace('__SYNDROO__', `^${version}`).replace('__ESBUILD__', devDependencies.esbuild).replace('__TYPESCRIPT__', devDependencies.typescript));
