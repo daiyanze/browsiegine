@@ -71,7 +71,7 @@ Object.assign(window, {
     await frame(); s.draw('above', 1);
     for (const view of ['above', 'eyes'] as const) { await frame(); shot(view, 10); }
     s.change(); await frame(); shot('above', 10);
-    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2)];
+    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2), s.stage.toward(1, 0, 2)];
     s.canvas.remove();
     return { shots, cost, api, at };
   },
@@ -138,6 +138,14 @@ Object.assign(window, {
     for (const s of all) if (s !== all[9]) s.dispose(); await shot();
     canvas.remove();
     return { shots, calls };
+  },
+  /** Where something is for somebody who looks north: ahead, farther than can be seen, to the sides behind, right behind, below behind, and beside. Then from above. */
+  toward() {
+    const canvas = document.createElement('canvas'), stage = new Stage(canvas);
+    stage.resize(400, 200); stage.look({ x: 0, y: 2, z: 0, yaw: 0, pitch: 0, fov: 60 });
+    const eyes = [[1, 2, -5], [9000, 2, -9000], [3, 2, 5], [-3, 2, 5], [0, 2, 5], [0, 0, 5], [5, 2, 0]].map(([x, y, z]) => stage.toward(x, y, z)), spot = stage.spot(1, 2, -5);
+    stage.lookDown({ x: 0, z: 0, tall: 5 });
+    return { eyes, spot, above: [stage.toward(0, 0, 0), stage.toward(0, 0, 500)] };
   },
   async without() {
     const canvas = document.createElement('canvas');

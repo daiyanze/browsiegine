@@ -17,11 +17,11 @@ const at = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch();
 const errors = [];
 const context = await browser.newContext({ locale: 'en-US', permissions: ['accelerometer', 'gyroscope'] });
-/** What a phone feels. `sweep` turns it from one angle to another. */
+/** What a phone feels. `sweep` turns it from one angle to another, and tells the longest time in which nothing was felt: a busy machine stands still at times, and then there was no swing to hear of. */
 await context.addInitScript(() => {
   window.lean = (beta, alpha) => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha, beta, gamma: 0 }));
   window.rest = (ms) => new Promise((f) => setTimeout(f, ms));
-  window.sweep = async (from, to, ms) => { const t = performance.now(); for (let k = 0; k < 1;) { await rest(8); k = Math.min(1, (performance.now() - t) / ms); const s = (1 - Math.cos(k * Math.PI)) / 2; lean(from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s); } await rest(40); lean(...to); await rest(40); lean(...to); };
+  window.sweep = async (from, to, ms) => { const t = performance.now(); let last = t, most = 0; for (let k = 0; k < 1;) { await rest(8); const now = performance.now(); most = Math.max(most, now - last); last = now; k = Math.min(1, (now - t) / ms); const s = (1 - Math.cos(k * Math.PI)) / 2; lean(from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s); } await rest(40); lean(...to); await rest(40); lean(...to); return most; };
   window.see = (state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); };
 });
 const open = async (path = '') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(at + path); return p; };
@@ -75,14 +75,20 @@ check('and pointing is an angle', await until(screen, () => Math.abs(all.all[0].
 }
 {
   await screen.evaluate(() => { window.found = []; const look = () => { const s = all.all[0].swung(); if (s) found.push(s); setTimeout(look, 4); }; look(); });
-  // Back to where it began, in one leap that is no swing of anybody's.
-  await a.evaluate(async () => { lean(0, 90); await rest(100); lean(0, 90); await rest(300); });
-  await screen.evaluate(() => { found.length = 0; });
-  // One packet that is lost must not take the swing with it.
-  await a.evaluate(async () => { const { quick } = hand.peer, send = quick.send.bind(quick); let n = 0; quick.send = (d) => { if (++n % 3) send(d); }; await sweep([0, 90], [0, 0], 200); quick.send = send; });
-  await a.waitForTimeout(150);
-  const s = await screen.evaluate(() => found);
-  check('a swing arrives once, with its way and speed, and soon', s.length === 1 && near(s[0].x, 1, 0.2) && near(s[0].y, 0, 0.2) && s[0].speed > 450 && s[0].ago > 5 && s[0].ago < 120, JSON.stringify(s));
+  let s, still;
+  // Once more only when the phone itself stood still in the middle of it, never because of what arrived.
+  for (let i = 0; i < 5; i++) {
+    // Back to where it began, in one leap that is no swing of anybody's.
+    await a.evaluate(async () => { lean(0, 90); await rest(100); lean(0, 90); await rest(300); });
+    await screen.evaluate(() => { found.length = 0; });
+    // One packet that is lost must not take the swing with it.
+    still = await a.evaluate(async () => { const { quick } = hand.peer, send = quick.send.bind(quick); let n = 0; quick.send = (d) => { if (++n % 3) send(d); }; const still = await sweep([0, 90], [0, 0], 200); quick.send = send; return still; });
+    await a.waitForTimeout(150);
+    s = await screen.evaluate(() => found);
+    if (still < 50) break;
+    console.log(`again: the phone stood still for ${Math.round(still)} ms`);
+  }
+  check('a swing arrives once, with its way and speed, and soon', s.length === 1 && near(s[0].x, 1, 0.2) && near(s[0].y, 0, 0.2) && s[0].speed > 450 && s[0].ago > 5 && s[0].ago < 120, `${JSON.stringify(s)}, still for ${Math.round(still)} ms`);
 }
 {
   // The clocks of two devices never agree, so the phone's is put an hour ahead here.

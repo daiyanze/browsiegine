@@ -1,6 +1,6 @@
 // How many can play together on a real Wi-Fi. No page leads here; it is for people with a few real phones, at /lan.html
 // beside `check.html`. One opens a room and the others scan its code. Then the host goes through 4, 8, 12… players, 60
-// times a second and then 30, with the same `Room` and `Match` that games use. There are never enough phones, so each
+// times a second and then 30, and the largest size once more with `Match` itself to decide, with the same `Room` and `Match` that games use. There are never enough phones, so each
 // guest also plays for some who are made up. Those share one antenna, which makes the result a little too good.
 //
 // `?meet=https://…` is the meeting service, `?meet=tabs` is for tabs of one browser. `MEET=https://… bun run docs` builds
@@ -50,11 +50,11 @@ interface One { id: number; x: number; y: number; a: number; hp: number }
 /** `c` is the clock of the host when it made this. It glides like everything that moves, so the picture says how old it is. */
 interface State { n: number; c: number; all: One[] }
 interface Act { x: number; y: number; fire: boolean }
-/** One size of the test: who plays, and how many steps lie between two messages. */
-interface Stage { round: number; ids: number[]; every: number }
-/** What one device or one who is made up saw in it, in milliseconds. `lost` is a share. The host sends `fps`, `slow` and `busy` alone. */
-interface Seen { id: number; name: string; extra: boolean; rtt?: number; rttBad?: number; age?: number; ageBad?: number; lost?: number; still?: number; gap?: number; fps?: number; slow?: number; busy?: number; away?: boolean }
-interface Done { players: number; every: number; seen: Seen[] }
+/** One size of the test: who plays, and how many steps lie between two messages. With `auto` the match sends less by itself when it is crowded. */
+interface Stage { round: number; ids: number[]; every: number; auto?: boolean }
+/** What one device or one who is made up saw in it, in milliseconds. `lost` is a share. The host sends `fps`, `slow`, `busy` and `less` alone; `less` is for which share of the time everybody sent less. */
+interface Seen { id: number; name: string; extra: boolean; rtt?: number; rttBad?: number; age?: number; ageBad?: number; lost?: number; still?: number; gap?: number; fps?: number; slow?: number; busy?: number; less?: number; away?: boolean }
+interface Done { players: number; every: number; auto?: boolean; seen: Seen[] }
 interface Result { at: string; net: string; secs: number; wanted: number; stages: Done[]; ended: string }
 
 let away = false;
@@ -71,6 +71,10 @@ class Player implements MatchRoom {
   private frames: number[] = [];
   private work: number[] = [];
   private sends = 0;
+  /** Steps that count, those of them in which less was sent, and the states that should have come. */
+  private all = 0;
+  private less = 0;
+  private due = 0;
   private from = performance.now() + WARM;
   private state: State;
   private stop: () => void;
@@ -86,7 +90,7 @@ class Player implements MatchRoom {
         for (const p of this.state.all) { const i = acts[p.id]; if (!i) continue; p.x = Math.max(0, Math.min(1000, p.x + i.x * 4)); p.y = Math.max(0, Math.min(600, p.y + i.y * 4)); p.a = Math.atan2(i.y, i.x); if (i.fire) p.hp = p.hp > 1 ? p.hp - 1 : 100; }
       },
       save: () => this.state,
-      glide: ['x', 'y', 'c'], turn: ['a'], late: true, every: stage.every,
+      glide: ['x', 'y', 'c'], turn: ['a'], late: true, every: stage.every, crowd: stage.auto ? {} : false,
     }, stage.round);
     this.stop = room.on('said', (from, m) => {
       const now = performance.now();
@@ -120,7 +124,7 @@ class Player implements MatchRoom {
   step(): void {
     const a = performance.now();
     this.match.step();
-    if (a > this.from) this.work.push(performance.now() - a);
+    if (a > this.from) { this.work.push(performance.now() - a); this.all++; if (this.match.slowed) this.less++; this.due += this.match.slowed ? 0.5 : 1; }
     if (!this.host && this.steps % 12 === 0) this.room.say({ ping: performance.now() }, { to: this.room.lead, fast: true });
   }
   picture(between: number): State | null {
@@ -137,12 +141,12 @@ class Player implements MatchRoom {
     const own = { id: this.me, name: this.room.seats.find((s) => s.id === this.me)?.name ?? '', extra: false, away };
     const gaps = this.frames.slice(1).map((f, i) => f - this.frames[i]);
     const pace = { fps: gaps.length ? 1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length) : 0, slow: at(gaps, 0.99) };
-    if (this.host) return { ...own, ...pace, busy: at(this.work, 0.95) };
+    if (this.host) return { ...own, ...pace, busy: at(this.work, 0.95), less: this.less / Math.max(1, this.all) };
     // What went there and back fastest says best how far the two clocks are apart.
     const off = [...this.trips].sort((a, b) => a.trip - b.trip)[0]?.off, trips = this.trips.map((p) => p.trip);
     const holes = [...this.came, end].map((c, i) => c - (this.came[i - 1] ?? this.from));
     const ages = off === undefined ? [] : this.ages.map(([now, c]) => now + off - c);
-    const seen: Seen = { ...own, lost: n ? Math.max(0, 1 - n / Math.max(1, (last - this.first) / this.stage.every)) : 1, still: holes.filter((h) => h > STILL).length, gap: Math.max(...holes) };
+    const seen: Seen = { ...own, lost: n ? Math.max(0, 1 - n / Math.max(1, this.stage.auto ? this.due : (last - this.first) / this.stage.every)) : 1, still: holes.filter((h) => h > STILL).length, gap: Math.max(...holes) };
     if (trips.length) Object.assign(seen, { rtt: at(trips, 0.5), rttBad: at(trips, 0.95) });
     if (ages.length) Object.assign(seen, pace, { age: at(ages, 0.5), ageBad: at(ages, 0.95) });
     return seen;
@@ -151,7 +155,7 @@ class Player implements MatchRoom {
 
 // ---- in the room ----
 const where = asked.get('meet') ?? MEET;
-const about = { game: 'lan-speed', version: 1, seats: Math.max(32, ...LEVELS), meet: where === 'tabs' ? meetTabs() : meet(where || location.origin) };
+const about = { game: 'lan-speed', version: 2, seats: Math.max(32, ...LEVELS), meet: where === 'tabs' ? meetTabs() : meet(where || location.origin) };
 /** The own seat first, then those who are made up here. */
 const rooms: Room[] = [];
 let players: Player[] = [];
@@ -167,7 +171,7 @@ const loop = new Loop((dt) => {
 field.width = 1000; field.height = 600;
 const show = (id: string) => { for (const m of ['begin', 'room', 'run', 'end']) q(`#${m}`).hidden = m !== id; };
 const start = (g: Stage) => { away = document.hidden; players = rooms.filter((r) => g.ids.includes(r.me)).map((r) => new Player(r, g)); loop.reset(); loop.rest(); };
-function told(players: number, every: number) { show('run'); q('#now').textContent = t(`${players} players, ${60 / every} times a second`, `${players} 人，每秒 ${60 / every} 次`); }
+function told({ ids: { length: n }, every, auto }: Stage) { show('run'); q('#now').textContent = auto ? t(`${n} players, less often when it is crowded`, `${n} 人，挤的时候自动少发`) : t(`${n} players, ${60 / every} times a second`, `${n} 人，每秒 ${60 / every} 次`); }
 
 async function enter(room: Room): Promise<void> {
   rooms.push(room);
@@ -190,7 +194,7 @@ async function enter(room: Room): Promise<void> {
   if (room.host) room.on('missed', (why) => trouble(new LanError(why)));
   else room.on('said', (_, m) => {
     if (m?.fill) void fill(room.code, Number(m.fill[tag]) || 0);
-    else if (m?.go) { told(m.go.ids.length, m.go.every); start(m.go); }
+    else if (m?.go) { told(m.go); start(m.go); }
     else if (m?.stop) { const all = players; players = []; for (const [i, p] of all.entries()) { p.tell({ ...p.end(), extra: i > 0 }); } }
     else if (m?.result) { over = true; tell(m.result); for (const r of rooms) r.leave(); }
   });
@@ -224,10 +228,11 @@ async function lead(room: Room, most: number, net: string): Promise<void> {
   const sizes = [...new Set([...LEVELS.filter((n) => n > real.length && n < order.length && n < most), ...(real.length < 4 ? [real.length] : []), Math.min(order.length, most)])].sort((a, b) => a - b);
   away = false;
   let round = 0;
-  for (const every of [1, 2]) for (const n of sizes) {
+  const plan: [every: number, n: number, auto: boolean][] = [...[1, 2].flatMap((every) => sizes.map((n) => [every, n, false] as [number, number, boolean])), [1, sizes.at(-1)!, true]];
+  for (const [every, n, auto] of plan) {
     if (away) break;
-    const g: Stage = { round: ++round, ids: order.slice(0, n), every };
-    told(n, every);
+    const g: Stage = { round: ++round, ids: order.slice(0, n), every, auto };
+    told(g);
     room.say({ go: g });
     seen.clear();
     start(g);
@@ -237,7 +242,7 @@ async function lead(room: Room, most: number, net: string): Promise<void> {
     room.say({ stop: true });
     const here = () => g.ids.filter((id) => id !== room.me && room.seats.some((s) => s.id === id));
     for (const end = performance.now() + 5000; here().some((id) => !seen.has(id)) && performance.now() < end; ) await wait(50);
-    r.stages.push({ players: n, every, seen: [own, ...seen.values()] });
+    r.stages.push({ players: n, every, auto, seen: [own, ...seen.values()] });
     // Whoever dropped out is not coming back, and the later sizes would not be what they say.
     if (here().length < n - 1) { r.ended = `somebody dropped out with ${n} players`; break; }
   }
@@ -263,7 +268,7 @@ function tell(r: Result): void {
   show('end');
   scrollTo(0, 0);
   let best = 0;
-  for (const d of r.stages.filter((d) => d.every === 1)) { if (!good(d, r.secs)) break; best = d.players; }
+  for (const d of r.stages.filter((d) => d.every === 1 && !d.auto)) { if (!good(d, r.secs)) break; best = d.players; }
   q('#verdict').textContent = best ? t(`Good for ${best} players`, `${best} 人以内都流畅`) : t('Not smooth with any number of players', '这次没有一档是流畅的');
   const lines = [t('Smooth means, on every device: without the time on the way the picture is less than 20 ms late, 95% of messages go there and back in 50 ms, under 2% is lost, and it stops for 0.1 s at most once in ten seconds.', '流畅的标准，每台设备都要做到：扣掉路上的时间，画面晚不到 20 毫秒；95% 的消息在 50 毫秒内往返；丢失少于 2%；每 10 秒最多停顿一次（0.1 秒以上）。'),
     t('Players who are made up share the antenna of a phone, so with as many real phones it is a little worse.', '假扮的玩家共用一台手机的天线，换成同样多的真手机会差一些。')];
@@ -280,13 +285,13 @@ function tell(r: Result): void {
   const ms = (v?: number) => (v === undefined ? '–' : v.toFixed(0)), share = (v?: number) => (v === undefined ? '–' : `${(v * 100).toFixed(1)}%`);
   q('#notes').replaceChildren(...lines.map(par));
   const last = r.stages.at(-1);
-  q('#tables').replaceChildren(...[1, 2].flatMap((every) => {
-    const some = r.stages.filter((d) => d.every === every);
-    return some.length ? [head(t(`${60 / every} times a second`, `每秒 ${60 / every} 次`)), table([t('Players', '人数'), t('Picture late, ms', '画面晚（毫秒）'), t('Worst 5%', '最差 5%'), t('There and back', '往返'), t('Worst 5%', '最差 5%'), t('Lost', '丢失'), t('Stops', '停顿')], some.map((d) => { const w = worst(d); return [[String(d.players), w.heard ? ms(w.age) : '–', w.heard ? ms(w.ageBad) : '–', ms(w.rtt), ms(w.rttBad), share(w.lost), String(w.still)], good(d, r.secs)]; }))] : [];
+  q('#tables').replaceChildren(...[1, 2, 0].flatMap((every) => {
+    const some = r.stages.filter((d) => (d.auto ? 0 : d.every) === every), less = some[0]?.seen.find((s) => s.less !== undefined)?.less;
+    return some.length ? [head(every ? t(`${60 / every} times a second`, `每秒 ${60 / every} 次`) : t(`Less often when crowded: ${share(less)} of the time`, `挤的时候自动少发：占 ${share(less)} 的时间`)), table([t('Players', '人数'), t('Picture late, ms', '画面晚（毫秒）'), t('Worst 5%', '最差 5%'), t('There and back', '往返'), t('Worst 5%', '最差 5%'), t('Lost', '丢失'), t('Stops', '停顿')], some.map((d) => { const w = worst(d); return [[String(d.players), w.heard ? ms(w.age) : '–', w.heard ? ms(w.ageBad) : '–', ms(w.rtt), ms(w.rttBad), share(w.lost), String(w.still)], good(d, r.secs)]; }))] : [];
   }), ...(last ? [head(t('Each device, last size', '每台设备，最后一档')), table([t('Device', '设备'), t('Picture late', '画面晚'), t('Lost', '丢失'), t('Pictures a second', '每秒帧数')], last.seen.filter((s) => !s.extra).map((s) => [[`${s.name}${s.busy === undefined ? '' : t(' (host)', '（房主）')}`, ms(s.age), share(s.lost), ms(s.fps)]]))] : []));
   const n = (v?: number) => (v === undefined ? '-' : +v.toFixed(v < 1 ? 3 : 1));
-  const raw = [`syndroo lan ${r.at} | ${r.net} | ${r.secs} s each | ${r.wanted} wanted, ${r.ended}`, 'players hz device rtt rtt95 late late95 lost stops longest fps frame99 hostwork95',
-    ...r.stages.flatMap((d) => d.seen.map((s) => [d.players, 60 / d.every, s.name.replace(/ /g, '_') + (s.away ? '_AWAY' : ''), n(s.rtt), n(s.rttBad), n(s.age), n(s.ageBad), n(s.lost), n(s.still), n(s.gap), n(s.fps), n(s.slow), n(s.busy)].join(' ')))].join('\n');
+  const raw = [`syndroo lan ${r.at} | ${r.net} | ${r.secs} s each | ${r.wanted} wanted, ${r.ended}`, 'players hz device rtt rtt95 late late95 lost stops longest fps frame99 hostwork95 less',
+    ...r.stages.flatMap((d) => d.seen.map((s) => [d.players, d.auto ? 'auto' : 60 / d.every, s.name.replace(/ /g, '_') + (s.away ? '_AWAY' : ''), n(s.rtt), n(s.rttBad), n(s.age), n(s.ageBad), n(s.lost), n(s.still), n(s.gap), n(s.fps), n(s.slow), n(s.busy), n(s.less)].join(' ')))].join('\n');
   q('#raw').textContent = raw;
   q('#copy').textContent = t('Copy the result', '复制结果');
   q('#copy').onclick = async () => { try { await navigator.clipboard.writeText(raw); q('#copy').textContent = t('Copied', '已复制'); } catch { getSelection()?.selectAllChildren(q('#raw')); } };

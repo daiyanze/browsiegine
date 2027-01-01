@@ -36,7 +36,7 @@ globalThis.dispatchEvent = page.dispatchEvent.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, autoSharp, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Notice, atEdge, Rng, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, autoSharp, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -273,6 +273,43 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   let said = 0;
   for (const bad of [{ show: [] }, { show: [1, 2], secs: [1] }, { show: [1], secs: 0 }]) try { new Moves({ bad }, 'bad'); } catch (e) { said += e.message.includes('bad'); }
   check('a move without pictures or times is named', said === 3, said);
+}
+{
+  const seen = [], n = new Notice((what) => seen.push(what)), told = () => seen.splice(0).join();
+  n.say('wave', 2);
+  const first = [told(), n.now, n.left].join(); n.step(1.5); n.say('wood', 2); n.step(1.5);
+  const second = [told(), n.now, n.left].join(); n.step(1);
+  check('a notice is there at once, gives way to the next and goes away', first === 'wave,wave,2' && second === 'wood,wood,0.5' && seen.length === 1 && seen.pop() === null && n.now === null && n.left === 0, `${first} ${second} ${n.now}`);
+  n.say('boss', 2, 3);
+  const no = n.say('wood', 9, 2), same = n.say('boss two', 2, 3), more = n.say('down', 1, 4);
+  check('what matters less does not wipe out what matters more', !no && same && more && told() === 'boss,boss two,down' && n.now === 'down' && n.left === 1);
+  n.step(1);
+  check('and may come once that is gone', n.say('wood', 1) && told() === ',wood');
+  n.after('a', 1); n.after('b', 1, 2); n.say('key', 1);
+  n.step(1.25);
+  const a = [told(), n.left].join(); n.step(2);
+  check('what waits comes in turn, and no time is lost between', a === 'key,a,0.75' && told() === 'b,' && n.now === null, a);
+  n.after('at once', 1); n.after('later', 1); n.clear(); n.step(5); n.clear();
+  check('clear takes all of it', told() === 'at once,' && n.now === null);
+  n.say('stays', Infinity); n.step(1e6);
+  check('one without an end stays', n.now === 'stays' && n.left === Infinity);
+  const deep = new Notice((what) => { if (what === 'one') deep.say('two', 1); });
+  deep.say('one', 5);
+  check('a notice may be answered with another', deep.now === 'two' && deep.left === 1);
+}
+{
+  const view = { x: 10, y: 20, w: 200, h: 100 }, at = (...a) => { const e = atEdge(...a); return e && [e.x, e.y, e.turn * 180 / Math.PI].map((v) => +v.toFixed(3)).join(); };
+  check('no arrow to what is in sight, up to the rim', [[110, 70], [10, 20], [210, 120]].every(([x, y]) => at(x, y, view) === null));
+  check('an arrow lies on the rim and points there', at(410, 70, view) === '210,70,0' && at(110, -500, view) === '110,20,-90' && at(-90, 70, view) === '10,70,180' && at(310, 170, view) === '210,120,26.565', [at(410, 70, view), at(310, 170, view)].join(' '));
+  check('it can start from somebody', at(300, 70, view, { x: 60, y: 70 }) === '210,70,0' && at(60, 300, view, { x: 60, y: 50 }) === '60,120,90' && at(230, 40, view, { x: 190, y: 120 }) === '210,80,-63.435', at(230, 40, view, { x: 190, y: 120 }));
+  const rng = new Rng(3), some = () => rng.next() * 1200 - 500, near = (a, b) => Math.abs(a - b) < 1e-9;
+  let odd = '';
+  for (let i = 0; i < 5000; i++) {
+    const x = some(), y = some(), from = i % 2 ? { x: some(), y: some() } : undefined, e = atEdge(x, y, view, from);
+    if (e && !(e.x > 10 - 1e-9 && e.x < 210 + 1e-9 && e.y > 20 - 1e-9 && e.y < 120 + 1e-9 && Number.isFinite(e.turn) && (near(e.x, 10) || near(e.x, 210) || near(e.y, 20) || near(e.y, 120)))) odd = JSON.stringify([x, y, from, e]);
+  }
+  check('it is always on the rim, also for somebody outside', !odd, odd);
+  check('what just leaves has its arrow right there', Math.abs(atEdge(210.001, 90, view).y - 90) < 0.01);
 }
 {
   const names = Object.keys(ease), leap = (f) => { let most = 0; for (let i = 0; i < 1000; i++) most = Math.max(most, Math.abs(f((i + 1) / 1000) - f(i / 1000))); return most; };
