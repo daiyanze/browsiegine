@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -190,6 +190,18 @@ async function all(): Promise<void> {
   await attempt('a flat picture fills the screen', async () => {
     const r = canvas.getBoundingClientRect(), p = [...g.getImageData(canvas.width - 2, canvas.height - 2, 1, 1).data];
     return [Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && p[2] > 100, [r.width, r.height, innerWidth, innerHeight, ...p]];
+  });
+  // Before there is a stage, which would look after itself. All the pixels take 70 ms here, so fewer of them do help.
+  await attempt('what is too slow is drawn less sharp, and never shown empty', async () => {
+    const wide = canvas.width, slow = new Loop(() => { const end = performance.now() + 70 * picture.eased ** 2; while (performance.now() < end); });
+    autoSharp(); slow.start();
+    const less = await until(() => picture.eased < 1, 30000);
+    // The page's own frame has drawn by then.
+    await frame(); await wait(0);
+    const now = canvas.width, p = [...g.getImageData(now - 2, canvas.height - 2, 1, 1).data];
+    slow.stop(); autoSharp(false);
+    await frame(); await wait(0);
+    return [less && now < wide && p[2] > 100 && canvas.width === wide, [wide, now, canvas.width, ...p]];
   });
   await attempt('WebGL draws', async () => { const c = document.createElement('canvas'), p = await draws(new Stage(c), c); return [right(p), p]; });
   await attempt('WebGPU draws', async () => {

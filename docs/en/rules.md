@@ -63,6 +63,25 @@ picture.sharp = 1.5;   // at most 1.5 canvas pixels for each CSS pixel; 2 by def
 - While a room with friends is open, `fps` does nothing, or everybody would see the others later. A game that is connected in another way than by a `Room` sets `picture.together = true` for as long as it is.
 - `fillWindow` and `Stage` go by `sharp` themselves. When you change it the window gets a `resize`, and the canvas is sized anew. If you size a canvas yourself, use `picture.scale()` in place of `devicePixelRatio`.
 
+## Less sharp rather than slow
+
+A weaker phone, or one that got warm, may not manage all the pixels in time. Better a little soft than stuttering. With one line a 2D game looks after that by itself:
+
+```ts
+import { autoSharp } from 'syndroo';
+
+autoSharp();
+```
+
+::demo sharp Hold the picture, and every pixel seems to take long. The number is how sharp it is: it falls after two seconds, and comes back once you let go
+
+- Two seconds with fewer than about 48 pictures each, and it goes a step down, with a fifth fewer pixels along each side. It never goes below half, nor below 0.75 canvas pixels for each CSS pixel, so words can still be read.
+- After 8 good seconds it tries a step up. If that is slow again it goes back, and waits twice as long before the next try, up to 5 minutes, so it does not keep changing.
+- Where fewer pixels do not help, everything is as it was. That is so on a phone that saves its battery and shows only 30 pictures a second, and when it is the rules that take long. For the two or three seconds of the try the picture is softer, and then it is left alone for at least 30.
+- It tells the pace from a `Loop` that was started, and the `resize` event makes the canvas take its new size, so size it in there with `fillWindow` or `picture.scale()`. It is off by default, and `autoSharp(false)` ends it.
+- `picture.eased` is how much is left, 1 for all of it.
+- On a page with a `Stage` it does nothing. For 3D there is [`stage.ease`](solid.md), which goes by the same rules and leaves the words on top sharp.
+
 Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again.
 
 ## One convention
