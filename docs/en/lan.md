@@ -208,6 +208,7 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `shut`, `close` | Closes the microphone but goes on listening; leaves the talk. Leaving the room does that by itself |
 
 - **Push to talk**: begin with `muted = true`, set it to `false` when the key goes down and back when it comes up.
+- **Only the own team**: give each team a channel of its own, see [Teams](teams.md#only-the-own-team-hears-you).
 - **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
 - Echo cancellation, noise suppression and automatic gain are on. They are those of the browser.
 - Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do.

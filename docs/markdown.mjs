@@ -18,7 +18,7 @@ export const GROUPS = [
   { zh: '开始', en: 'Begin', pages: ['index', 'start', 'rules'] },
   { zh: '通用部分', en: 'For every game', pages: ['shell', 'settings', 'controls', 'guide', 'sense', 'sound', 'assets', 'save', 'mods', 'draw'] },
   { zh: '世界', en: 'Worlds', pages: ['collide', 'ball', 'grid', 'solid', 'page'] },
-  { zh: '一起玩', en: 'Together', pages: ['lan', 'server', 'remote'] },
+  { zh: '一起玩', en: 'Together', pages: ['lan', 'teams', 'server', 'remote'] },
   { zh: '查阅', en: 'Look up', pages: ['api', 'help'] },
 ];
 export const PAGES = GROUPS.flatMap((g) => g.pages);

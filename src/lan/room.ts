@@ -45,10 +45,10 @@ interface Events {
   door: (open: boolean) => void;
 }
 
-/** What else uses the room, by the kind of its notes: `Voice`, `Chat` and `SharedMods`. */
-export type Part = 'call' | 'chat' | 'mods';
-export const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods';
-interface Hearer { heard(from: number, data: any): void; over(): void }
+/** What else uses the room, by the kind of its notes: `Voice`, `Chat`, `SharedMods` and `Teams`. */
+export type Part = 'call' | 'chat' | 'mods' | 'team';
+export const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods' || k === 'team';
+export interface Hearer { heard(from: number, data: any): void; over(): void }
 /** Between the engine's own parts. */
 export type Note = { k: string; [key: string]: unknown };
 /** What a device has with another one. The host has one with everybody, and with `handover` so have all the others. */
@@ -667,9 +667,9 @@ export class Room {
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
-  /** `Voice`, `Chat` or `SharedMods` begins to listen, or stops with null. @internal */
+  /** `Voice`, `Chat`, `SharedMods` or `Teams` begins to listen, or stops with null. @internal */
   answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
-  /** For `Voice`, `Chat` and `SharedMods`: to everybody else or to one seat, by way of the host. @internal */
+  /** For `Voice`, `Chat`, `SharedMods` and `Teams`: to everybody else or to one seat, by way of the host. @internal */
   call(part: Part, data: unknown, to?: number): void {
     const note: Note = { k: part, from: this.me, to, d: data };
     if (this.host) this.pass(note, false); else this.send(this.at, note);

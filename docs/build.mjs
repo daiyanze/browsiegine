@@ -31,9 +31,14 @@ const slug = (s) => s.toLowerCase().replace(/<[^>]+>|[`'’]/g, '').replace(/[^\
 
 function apiPage() {
   let html = '';
+  /** What two entrances have is linked where it comes first. */
+  const seen = new Set();
   for (const { title, parts } of api()) {
     html += `<h2 id="${slug(title)}">${title}</h2>`;
-    for (const { name, about, code, file } of parts) html += `<section class="api"><h3 id="${name}">${name}</h3>${about ? `<p lang="en">${esc(about).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>` : ''}${pre(code, 'ts')}<p class="from"><a href="${REPO}/blob/main/${file}">${file}</a></p></section>`;
+    for (const { name, about, code, file } of parts) {
+      html += `<section class="api"><h3${seen.has(name) ? '' : ` id="${name}"`}>${name}</h3>${about ? `<p lang="en">${esc(about).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>` : ''}${pre(code, 'ts')}<p class="from"><a href="${REPO}/blob/main/${file}">${file}</a></p></section>`;
+      seen.add(name);
+    }
   }
   return html;
 }

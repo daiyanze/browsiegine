@@ -49,6 +49,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
 - `test/server.mjs` 检查服务器上的房间，用真的 WebSocket，不用浏览器，约 16 秒。`bun test/lan.mjs server` 用两个网页在样例的服务器上玩一局。
+- `test/teams.mjs` 检查分队：换队、抢最后一个位置、换房主、断线回来，也在服务器的房间里试，不用浏览器。
 - `test/dark.mjs` 检查光照和被墙挡住的视线，也要用 Playwright 和 Chrome。
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
