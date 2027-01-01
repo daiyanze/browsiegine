@@ -75,6 +75,24 @@ Object.assign(window, {
     s.canvas.remove();
     return { shots, cost, api, at };
   },
+  /** A few cards, each an object of its own or one written over for all of them, and how many calls they take. */
+  async few(how: 'webgl' | 'webgpu', own: boolean) {
+    const canvas = document.body.appendChild(document.createElement('canvas')), stage = how === 'webgpu' ? await openWebGPU(canvas, [30, 21], 0) : new Stage(canvas, [30, 21], 0);
+    stage.resize(480, 320);
+    const atlas = new Atlas(128, 128, true, 8), spot = atlas.add(checks(16, 16, 4, '#e33', 'rgba(60,120,255,.5)')), cards = new Cards(stage, atlas, 9, 'face'), one = { x: 0, y: 1, z: 0, w: 2, h: 2, spot, fade: 1 };
+    await frame();
+    // More than there is room for, the nearest first, so that they have to be sorted.
+    for (let round = 0; round < 2; round++) {
+      cards.begin();
+      for (let i = 0; i < 12; i++) { one.x = i * 0.7 - 3; one.z = 3 - i * 0.5; one.fade = 1 - i * 0.05; cards.put(own ? { ...one } : one); }
+      cards.end();
+      stage.lookDown({ x: 0, z: 1, tall: 5 });
+      stage.render();
+    }
+    const shot = canvas.toDataURL(), { calls } = stage.cost;
+    canvas.remove();
+    return { shot, calls };
+  },
   /** What the graphics card is told, in order, for a picture in which shadows and a painted sheet are new, and how many programs it makes for what was hidden until then. */
   async order(warm: boolean) {
     const told: string[] = [], P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;

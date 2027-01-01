@@ -31,8 +31,10 @@ try {
   const sizes = (hz) => [...new Set(rows.filter((r) => +r[1] === hz).map((r) => +r[0]))].join();
   check('every size is measured, 60 and 30 times a second', sizes(60) === '3,4,6' && sizes(30) === '3,4,6', raw);
   check('and everybody in it says what they saw', [3, 4, 6].every((n) => rows.filter((r) => +r[0] === n && r[1] === '60').length === n), raw);
+  const auto = rows.filter((r) => r[1] === 'auto');
+  check('the largest size once more, where the match decides', auto.length === 6 && auto.every((r) => r[0] === '6') && auto.filter((r) => r[13] !== '-').length === 1, raw);
   const real = rows.filter((r) => !r[2].startsWith('+') && r[12] === '-');
-  check('real devices say how late the picture is', real.length === 12 && real.every((r) => +r[3] > 0 && r[5] !== '-' && Math.abs(+r[5]) < 1000), raw);
+  check('real devices say how late the picture is', real.length === 14 && real.every((r) => +r[3] > 0 && r[5] !== '-' && Math.abs(+r[5]) < 1000), raw);
   check('half as often is noticed', real.filter((r) => r[1] === '30').every((r) => +r[7] < 0.5), raw);
   check('every number is one', !/NaN|Infinity|undefined/.test(await host.textContent('#end')), raw);
   check('the guests get the same result', (await Promise.all(guests.map((g) => g.textContent('#raw')))).every((x) => x === raw));

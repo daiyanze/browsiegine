@@ -42,6 +42,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 - **给 `Room` 加的新属性，`Match` 都要当作可能没有。** 有的游戏自己写房间交给 `Match`。断线重连加了 `linked`，没有它的房间被当成断线，整局停住。判断写成 `=== false`，不要写 `!room.linked`。（`test/match.mjs` 里的假房间故意只有最早的属性，不要往里补。）
 - **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 的 `version` 也加一。不改的话，新旧版本会连在一起再出错。
+- **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
 - **列表里的位置有含义时不要删元素。** 平台碎了标 `gone`，因为人靠列表位置记住脚下是谁。
@@ -58,6 +59,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **WebGL 清空画布之后，不要再上传图或换画布。** 否则显卡要把整张画布存出再读回，4K 下每帧多约 3 ms。顺序是上传、阴影、最后清空。（`test/solid.mjs`）
 - **着色器两种画法各写一份**，都在 `src/solid/painter.ts` 和 `src/solid/gpu.ts` 里。`ShaderMaterial` 和 `onBeforeCompile` 在 WebGPU 上用不了；`src/solid/sea.ts` 是已知的例外，只能用 WebGL。（`test/solid.mjs`、`test/repo.mjs`）
 - **画布的像素倍数用 `picture.scale()`**，不要自己读 `devicePixelRatio`，否则玩家设的清晰度不起作用。（`test/repo.mjs`）
+- **每步每帧都跑的代码里，不留用完就扔的东西。** 浏览器清理它们时会停一下，就是偶发的小卡顿。求距离用 `src/math.ts` 的 `hyp`、`hyp3`，不用 `Math.hypot`；不为了循环写小数组（`for (const s of [-r, 0, r])`）、不拆数组、不在循环里建函数；排序的比较函数返回 1、-1、0，不返回小数。改完要用一样的输入和旧代码逐位对比。（`Math.hypot` 由 `test/repo.mjs` 拦）
 - **静止时不重画**，用 `loop.due(moves)`。联机时不能限帧，别人会看得更晚。
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
 
@@ -113,7 +115,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机和语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），Safari 里的断线重连和换房主，Firefox。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机和语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），Safari 里的断线重连和换房主，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

@@ -69,11 +69,23 @@ const frame = (dt: number) => {
 - When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
 - Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
 - Until the next state is there, numbers in `glide` and `turn` go on as fast as before, for 4 steps at most, and then glide to where they should be. After a sudden turn that may show as a slight bounce.
-- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later.
+- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later. A Wi-Fi that is crowded for a while needs nothing from you, see [When the Wi-Fi is crowded](#when-the-wi-fi-is-crowded).
 - The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.
 - For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
+
+### When the Wi-Fi is crowded
+
+With many players, what runs out first is how many messages a second the Wi-Fi can carry. Once it is full they wait in line, and the picture gets later and later. When the host finds that everybody's answers take longer, all go from 60 messages a second to 30 together, and back again when there is room. The game has to do nothing, and no input is lost.
+
+- Otherwise all is as before, with a message in every step. Up to four players never send less.
+- While less is sent the picture is about 30 milliseconds late, but it does not get later and later. `match.slowed` is `true` then, so a game can suggest a 5 GHz Wi-Fi, or a cable for the host.
+- After about 5 seconds without a crowd it tries to go back. If that was too early it sends less again at once, and waits twice as long the next time, a minute at most.
+- With far too many players even 30 is too much, and only fewer players help.
+- `crowd: false` turns it off. To change what counts as crowded, give the numbers that differ, such as `crowd: { late: 6 }`. Only those of the host count. `CROWD` has all of them and says what they mean.
+
+The numbers come from a made-up Wi-Fi. Nobody has tried them with a room full of real phones yet.
 
 ### The own player moves at once
 

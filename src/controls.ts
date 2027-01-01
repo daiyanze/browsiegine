@@ -378,7 +378,8 @@ export class Controls<A extends string> {
   /** Of two opposite keys the one pressed last counts. */
   private axis(less: Side, more: Side): number {
     let v = 0;
-    for (const [w, k] of [[less, -1], [more, 1]] as const) if (this.touched.has(w) || this.pad.down(w)) v += k;
+    if (this.touched.has(less) || this.pad.down(less)) v--;
+    if (this.touched.has(more) || this.pad.down(more)) v++;
     if (v) return v;
     for (const c of this.held) { const a = this.keyed.get(c); if (a === less) v = -1; else if (a === more) v = 1; }
     return v || +this.tapped.has(more) - +this.tapped.has(less);
