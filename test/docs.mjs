@@ -10,7 +10,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 
 {
-  // Inside the package, so that '@syndroo/engine' means this very engine.
+  // Inside the package, so that 'syndroo' means this very engine.
   const dir = 'test/out/snippets';
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -32,7 +32,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
   }
   check('both languages have the same parts', !odd.length, odd.join(' | '));
 }
-const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) => `${l}/${f}`));
+const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f) => f.endsWith('.html')).map((f) => `${l}/${f}`));
 {
   const html = new Map(pages.map((p) => [p, readFileSync(`docs/out/${p}`, 'utf8')])), odd = [];
   for (const [p, text] of html) for (const [, to] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -42,8 +42,27 @@ const pages = ['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).map((f) =
   }
   check('every link inside the docs leads somewhere', !odd.length, odd.join(' | '));
   check('a wrong address gets a page of its own', existsSync('docs/out/404.html') && !readFileSync('docs/out/404.html', 'utf8').includes('location'));
-  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  const names = [...`${readFileSync('src/index.ts', 'utf8')}${readFileSync('src/solid/index.ts', 'utf8')}${readFileSync('src/solid/webgpu.ts', 'utf8')}${readFileSync('src/lan/index.ts', 'utf8')}${readFileSync('src/mods/index.ts', 'utf8')}${readFileSync('src/workshop/index.ts', 'utf8')}`.matchAll(/\{([^}]+)\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
   check('everything the engine exports is on the API page', names.length > 50 && names.every((n) => html.get('en/api.html').includes(`id="${n}"`)));
+}
+{
+  // What AI assistants read: the same pages as Markdown.
+  const files = ['llms.txt', 'llms-full.txt', ...['zh', 'en'].flatMap((l) => readdirSync(`docs/out/${l}`).filter((f) => f.endsWith('.md')).map((f) => `${l}/${f}`))];
+  const odd = [];
+  for (const f of files) {
+    const text = readFileSync(`docs/out/${f}`, 'utf8');
+    if (/^::|<!-- given|\{\{/m.test(text)) odd.push(`${f} is not filled in`);
+    if (f === 'llms-full.txt') continue;   // Its pages keep the links they have on their own.
+    for (const [, to] of text.replace(/^```[\s\S]*?^```/gm, '').matchAll(/\]\(([^)]+)\)/g)) {
+      const at = to.startsWith('https://syndroo.com/') ? to.slice(20) : /^https?:/.test(to) ? '' : posix.join(posix.dirname(f), to.split('#')[0] || posix.basename(f));
+      if (at && ![at, `${at}.html`].some((x) => existsSync(`docs/out/${x}`))) odd.push(`${f}: ${to}`);
+    }
+  }
+  const list = readFileSync('docs/out/llms.txt', 'utf8');
+  for (const f of readdirSync('docs/en')) if (!list.includes(`/en/${f})`)) odd.push(`${f} is not in llms.txt`);
+  const all = readFileSync('docs/out/llms-full.txt', 'utf8');
+  for (const f of readdirSync('docs/demos').filter((f) => f.includes('.'))) if (!all.includes(`\`${f}\`:`)) odd.push(`${f} is not shown`);
+  check('the docs for AI assistants are whole and their links lead somewhere', files.length > 30 && !odd.length, odd.join(' | '));
 }
 
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
@@ -55,18 +74,24 @@ const server = createServer((q, a) => {
 const base = `http://localhost:${server.address().port}`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const eye = await browser.newPage();
+/** How many colours a picture has. One that stayed empty has only one. */
+const colors = (png) => eye.evaluate(async (src) => { const m = new Image(); m.src = src; await m.decode(); const g = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }).getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0); return new Set(new Uint32Array(g.getImageData(0, 0, m.width, m.height).data.buffer)).size; }, `data:image/png;base64,${png.toString('base64')}`);
 let wrong = [];
 page.on('pageerror', (e) => wrong.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
 for (const d of readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3))) {
   wrong = [];
   await page.goto(`${base}/demos/${d}.en.html`);
-  await page.waitForTimeout(250);
-  const seen = await page.screenshot({ clip: { x: 90, y: 40, width: 500, height: 240 } });
+  let n = 0;
+  // Some show nothing for a moment.
+  for (let i = 0; i < 10 && n < 2; i++) { await page.waitForTimeout(250); n = await colors(await page.screenshot({ clip: { x: 90, y: 40, width: 500, height: 240 } })); }
+  // The WebKit of Playwright connects nothing on a LAN, see test/repo.mjs, so there it can only say so.
+  if (d === 'teams' && browser.browserType().name() === 'webkit') console.log('SKIP  the example teams connects all five: no connection comes about');
+  else if (d === 'teams') check('the example teams connects all five', await page.waitForFunction(() => document.querySelectorAll('#guest .team > *').length === 5, null, { timeout: 30000 }).then(() => true, () => false), await page.locator('#note').textContent());
   await page.mouse.click(380, 150);
   for (const k of ['KeyD', 'Space']) await page.keyboard.press(k, { delay: 60 });
-  // A picture of one colour is a very small file.
-  check(`the example ${d} runs`, !wrong.length && seen.length > 1100, `${wrong.join(' | ')} ${seen.length}`);
+  check(`the example ${d} runs`, !wrong.length && n > 1, `${wrong.join(' | ')} ${n} colours`);
 }
 await page.setViewportSize({ width: 390, height: 800 });
 {

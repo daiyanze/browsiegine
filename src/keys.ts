@@ -1,3 +1,5 @@
+import { whenTyping } from './typing';
+
 /** Runs with each press of a key, for commands. Held keys and shortcuts of the browser do not count. */
 export function onPress(fn: (e: KeyboardEvent) => void): void {
   addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) fn(e); });
@@ -27,6 +29,7 @@ export class Keys<A extends string> {
       this.order.set(a, ++this.count);
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
+    whenTyping(() => this.clear());
   }
 
   down(a: A): boolean {
@@ -38,7 +41,7 @@ export class Keys<A extends string> {
   hit(a: A): boolean { return this.tapped.has(a); }
   /** -1, 0 or 1. Of two opposite keys the one pressed last counts. */
   axis(less: A, more: A): number {
-    const [l, m] = [this.down(less), this.down(more)];
+    const l = this.down(less), m = this.down(more);
     return l && m ? (this.order.get(more)! > this.order.get(less)! ? 1 : -1) : +m - +l;
   }
   /** Call after every step has read what it needs. */

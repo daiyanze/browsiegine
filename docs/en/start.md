@@ -7,19 +7,21 @@ You need Node.js and a tool that bundles TypeScript. This page uses esbuild, whi
 ```bash
 mkdir my-game && cd my-game
 npm init -y
-npm install git+https://github.com/daiyanze/syndroo.git
+npm install syndroo
 npm install -D esbuild
 ```
 
-The engine is not on npm, so it comes straight from GitHub. Then name the commit you use in `package.json`, and later changes to the engine will not touch your game:
+npm writes the version you got into `package.json`. The API still changes between versions such as 0.3 and 0.4, and you move on only when you ask for it, with `npm install syndroo@latest`. Every version says what changed under [Releases](https://github.com/daiyanze/syndroo/releases).
+
+To try something that is not out yet, take a commit from GitHub, by its number in the [history](https://github.com/daiyanze/syndroo/commits/develop). You then get the TypeScript source, which your bundler has to handle:
 
 ```json
 "dependencies": {
-  "@syndroo/engine": "git+https://github.com/daiyanze/syndroo.git#commit"
+  "syndroo": "git+https://github.com/daiyanze/syndroo.git#commit"
 }
 ```
 
-You find the commit in the [history](https://github.com/daiyanze/syndroo/commits/main). To move to another one, change what follows the `#` and run `npm install` again.
+Up to 0.2 the engine was called `@syndroo/engine` and came only from GitHub. [The notes of 0.3.0](https://github.com/daiyanze/syndroo/releases/tag/v0.3.0) say how to move.
 
 ## A page
 
@@ -62,7 +64,7 @@ Put `index.html` and `main.js` on any static host.
 
 ## Types in your editor
 
-You get the TypeScript source, so your editor can jump right into the engine. Your `tsconfig.json` needs at least this:
+The package brings its types, so your editor knows every part of the engine. Your `tsconfig.json` needs at least this:
 
 ```json
 {
@@ -77,3 +79,15 @@ You get the TypeScript source, so your editor can jump right into the engine. Yo
   }
 }
 ```
+
+## Writing with an AI assistant
+
+These docs come inside the package, so an assistant can look up how your very version works. Run this once in your game, and Claude Code, Cursor and others find them by themselves:
+
+```bash
+npx skills sync
+```
+
+It only links to the installed package, so after an update the assistant reads the new docs. Without that command you can tell it to read `node_modules/syndroo/skills/syndroo/SKILL.md` first.
+
+An assistant that only sees the web starts at [llms.txt](https://syndroo.com/llms.txt). Every page here is there as Markdown as well: put `.md` where the address has `.html`, or at its end. If you install from GitHub, use this too, because the package from there holds only the source.

@@ -87,11 +87,20 @@ export class Voice {
     this.timer = setInterval(() => this.listen(), 100) as unknown as number;
     for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true);
     this.wake();
-    const seats = room.on('seats', (seats) => { for (const id of [...this.others.keys()]) if (!seats.some((s) => s.id === id)) this.forget(id); });
+    const seats = room.on('seats', (seats) => { 
+      for (const [id, o] of [...this.others]) {
+        const seat = seats.find((s) => s.id === id);
+        if (!seat) this.forget(id);
+        // It may come back, and then it says where it is. How loud it is here stays as it was.
+        else if (seat.gone && o.is.channel) { o.is.channel = ''; o.is.mic = false; this.link(o); this.changed(); }
+      }
+    });
     // What was said on the way to a host that was gone did not arrive.
     const host = room.on('host', () => this.tell('at'));
-    this.unseat = () => { seats(); host(); };
-    room.answer({ heard: (from, word) => this.hear(from, word), over: () => this.close() });
+    // The others have hung up meanwhile.
+    const link = room.on('link', (up) => { if (!up) return; for (const o of this.others.values()) { this.hang(o); o.tries = 0; } this.tell('hi'); this.changed(); });
+    this.unseat = () => { seats(); host(); link(); };
+    room.answer('call', { heard: (from, word) => this.hear(from, word), over: () => this.close() });
     if (room.closed) this.close(); else this.tell('hi');
   }
 
@@ -189,7 +198,7 @@ export class Voice {
     this.over = true;
     this.asked++;
     this.unseat();
-    this.room.answer(null);
+    this.room.answer('call', null);
     clearInterval(this.timer);
     for (const e of ['pointerup', 'keydown']) removeEventListener(e, this.wake, true);
     for (const id of [...this.others.keys()]) this.forget(id);
@@ -210,7 +219,7 @@ export class Voice {
   }
   private shown(): void { this.tell('at'); this.changed(); }
   private tell(t: 'hi' | 'at' | 'bye', to?: number): void {
-    if (!this.over) this.room.call(t === 'bye' ? { t } : { t, channel: this.at, mic: !!this.mic && !this.hushed }, to);
+    if (!this.over) this.room.call('call', t === 'bye' ? { t } : { t, channel: this.at, mic: !!this.mic && !this.hushed }, to);
   }
 
   /** Looks who is talking. */
@@ -275,7 +284,7 @@ export class Voice {
     const call: Call = (o.call = { n, pc, early: [], told: false, own: [], late: 0 });
     call.late = setTimeout(() => this.broke(o, call), 15000) as unknown as number;
     if (this.leads(o)) pc.addTransceiver(this.out.stream.getAudioTracks()[0], { direction: 'sendrecv', streams: [this.out.stream] });
-    pc.onicecandidate = ({ candidate: c }) => { if (c?.candidate && stays(c.candidate)) { if (call.told) this.room.call({ t: 'call', n, ice: c.toJSON() }, o.is.id); else call.own.push(c.toJSON()); } };
+    pc.onicecandidate = ({ candidate: c }) => { if (c?.candidate && stays(c.candidate)) { if (call.told) this.room.call('call', { t: 'call', n, ice: c.toJSON() }, o.is.id); else call.own.push(c.toJSON()); } };
     pc.ontrack = ({ track }) => {
       if (o.call !== call || call.sound) return;
       const stream = new MediaStream([track]);
@@ -309,9 +318,9 @@ export class Voice {
     await call.pc.setLocalDescription();
     if (o.call !== call) return;
     const d = call.pc.localDescription!;
-    this.room.call({ t: 'call', n: call.n, sdp: { type: d.type, sdp: strip(d.sdp) } }, o.is.id);
+    this.room.call('call', { t: 'call', n: call.n, sdp: { type: d.type, sdp: strip(d.sdp) } }, o.is.id);
     call.told = true;
-    for (const ice of call.own.splice(0)) this.room.call({ t: 'call', n: call.n, ice }, o.is.id);
+    for (const ice of call.own.splice(0)) this.room.call('call', { t: 'call', n: call.n, ice }, o.is.id);
   }
   private async take(o: Other, call: Call, s: Signal): Promise<void> {
     const { pc } = call;
@@ -333,7 +342,7 @@ export class Voice {
   private broke(o: Other, call: Call): void {
     if (o.call !== call) return;
     if (this.leads(o)) this.retry(o);
-    else { this.room.call({ t: 'again', n: call.n }, o.is.id); this.hang(o); }
+    else { this.room.call('call', { t: 'again', n: call.n }, o.is.id); this.hang(o); }
     this.changed();
   }
   /** Once more, after a while that gets longer. */

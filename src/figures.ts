@@ -1,3 +1,5 @@
+import { picture } from './assets';
+
 const PAD = 3;
 const TAU = Math.PI * 2;
 
@@ -20,34 +22,33 @@ export interface Pose {
   size?: number;
 }
 
-/** A picture once it can be drawn. Not with `decode`, which refuses good pictures on some Androids. */
-const picture = (src: string): Promise<HTMLImageElement> => new Promise((done, fail) => {
-  const i = new Image();
-  i.onload = () => done(i);
-  i.onerror = () => fail(new Error(`no picture: ${src.slice(0, 60)}`));
-  i.src = src;
-});
-
 /** Pictures of pixel animals, all of one size, with a coloured edge all around. */
 export class Figures<Id extends string> {
   private pictures = new Map<Id, HTMLImageElement[]>();
-  private baked = new Map<string, HTMLCanvasElement>();
+  /** By animal, edge and colour all over, and then by number. */
+  private baked = new Map<Id, Map<string, Map<string, HTMLCanvasElement[]>>>();
 
   /** `w` by `h` pixels each, standing on pixel `footX`, `footY`. `sharp` is how many canvas pixels each of them is kept at. */
   constructor(private w: number, private h: number, private footX: number, private footY: number, private sharp = 4) {}
 
-  async load(all: Record<Id, string[]>): Promise<void> {
-    await Promise.all((Object.entries(all) as [Id, string[]][]).map(async ([id, list]) => {
-      this.pictures.set(id, await Promise.all(list.map(picture)));
+  /** Each picture as an address, or as `picture` of `Assets` gives it. */
+  async load(all: Record<Id, (string | HTMLImageElement)[]>): Promise<void> {
+    await Promise.all((Object.entries(all) as [Id, (string | HTMLImageElement)[]][]).map(async ([id, list]) => {
+      this.pictures.set(id, await Promise.all(list.map((p) => (typeof p === 'string' ? picture(p) : p))));
     }));
   }
   picture(id: Id, n = 0): HTMLImageElement { return this.pictures.get(id)![n]; }
 
   /** Picture `n` with an edge, or, with `all`, all in one colour. Made once and kept. */
   look(id: Id, n: number, edge: string, all = ''): HTMLCanvasElement {
-    const key = `${id} ${n} ${edge} ${all}`;
-    const had = this.baked.get(key);
-    if (had) return had;
+    // Asked for every figure in every picture, so without putting a name together.
+    let edges = this.baked.get(id), fills = edges?.get(edge), had = fills?.get(all);
+    if (!edges) this.baked.set(id, (edges = new Map()));
+    if (!fills) edges.set(edge, (fills = new Map()));
+    if (!had) fills.set(all, (had = []));
+    return (had[n] ??= this.bake(id, n, edge, all));
+  }
+  private bake(id: Id, n: number, edge: string, all: string): HTMLCanvasElement {
     const k = this.sharp;
     const img = this.picture(id, n);
     const make = () => {
@@ -64,7 +65,6 @@ export class Figures<Id extends string> {
     const rim = flat(edge);
     for (let i = 0; i < 12; i++) g.drawImage(rim, Math.cos((i / 12) * TAU) * k * 1.5, Math.sin((i / 12) * TAU) * k * 1.5);
     if (all) g.drawImage(flat(all), 0, 0); else put(g);
-    this.baked.set(key, c);
     return c;
   }
 

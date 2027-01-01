@@ -17,19 +17,32 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | What you want | What to use |
 |---|---|
 | Rules in fixed steps under a smooth picture | [Loop](rules.md) |
-| Keyboard, and touch for two thumbs | [Keys, Thumbs](controls.md) |
+| Title, pause and end, with a pause when the player looks away, on screens of any size | [Shell](shell.md) |
+| Volume, mute, rumble, language, power and other keys, remembered | [Settings](settings.md) |
+| Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
+| A page where players look up the keys, and change them right there | [Guide](guide.md) |
+| Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
+| Music that goes round, and fades from one track to the next | [Music](sound.md#music) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
+| Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
-| Camera, effects, pixel figures | [Camera, Bits, Figures](draw.md) |
 | Levels, weapons and stories made by the player's own AI | [AI workshop](workshop.md) |
+| Content that players bring themselves, also when playing together | [ModKind, ModFrame, SharedMods](mods.md) |
+| Notices that go away, arrows to what is out of sight | [Notice, atEdge](hud.md) |
+| Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
+| Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
+| Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
 | A field seen at a slant and a ball that bounces and rolls | [GroundView, stepBall](ball.md) |
 | Ground with walls, finding the way, line of sight | [Grid](grid.md) |
 | A 3D world | [Stage and its companions](solid.md) |
 | A web page as the map | [PageMap, PageFx](page.md) |
 | Several players on one Wi-Fi | [Room, Match, Voice](lan.md) |
+| Teams that players pick, shuffled or even | [Teams](teams.md) |
+| A computer that is only the server and need not play | [ServerRoom](server.md) |
+| A phone as the controller of a game on a computer | [Remotes, Handset](remote.md) |
 
 ## What is not in it
 
 There is no editor, no scene format, no ready-made physics world, animation system or set of interface parts. Each part is a small class that does not need the others, so you may use just one. What you do not use does not end up in your game.
 
-The engine is at 0.1 and its API will still change. So [name the commit you use](start.md#install) in your game, and move on when you want to.
+The engine is still at 0.x and its API will change. Your game [keeps the version it has](start.md#install) until you move on.

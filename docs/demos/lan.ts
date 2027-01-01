@@ -1,5 +1,5 @@
-import { Loop } from '@syndroo/engine';
-import { LanError, Match, meetTabs, Room } from '@syndroo/engine/lan';
+import { Loop } from 'syndroo';
+import { LanError, Match, meetTabs, Room } from 'syndroo/lan';
 
 interface Player { id: number; x: number; y: number }
 interface State { players: Player[] }

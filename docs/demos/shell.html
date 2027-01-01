@@ -1,0 +1,33 @@
+<canvas></canvas>
+<div id="pad"><div id="stick"><i></i></div></div>
+<p id="hud"><b id="score">0</b> <button id="hold">{{Pause|暂停}} <kbd data-act="pause"></kbd></button></p>
+<div id="title" class="panel">
+  <h1>{{Catch|接方块}}</h1>
+  <p class="keys"><kbd data-act="move"></kbd> {{move|走}}</p>
+  <p class="thumb">{{Drag on the left to move|按住左边拖动来走}}</p>
+  <button id="start" data-first>{{Start|开始}}</button>
+</div>
+<div id="paused" class="panel" hidden>
+  <h1>{{Paused|暂停}}</h1>
+  <div><button id="on" data-first>{{Go on|继续}}</button> <button id="leave">{{To the title|回标题}}</button></div>
+</div>
+<div id="done" class="panel" hidden>
+  <h1>{{Caught|接住了}} <span id="result"></span></h1>
+  <div><button id="again" data-first>{{Once more|再来一局}}</button> <button id="home">{{To the title|回标题}}</button></div>
+</div>
+<style>
+  body { font: 600 16px system-ui; color: #fff; }
+  #pad { position: fixed; inset: 0; touch-action: none; }
+  #stick { position: absolute; left: 24px; bottom: 20px; width: 92px; height: 92px; border-radius: 50%; background: #fff3; }
+  #stick i { position: absolute; inset: 24px; border-radius: 50%; background: #fff; }
+  #hud { position: fixed; right: 12px; top: 12px; margin: 0; display: flex; align-items: center; gap: 14px; font-size: 20px; }
+  .panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 0 16px; text-align: center; background: #131a33e6; }
+  .panel[hidden] { display: none; }
+  h1, p { margin: 0; }
+  button { border: 0; border-radius: 10px; padding: 10px 16px; margin: 3px; font: 600 16px system-ui; background: #ffd23d; color: #131a33; }
+  button:focus-visible, [data-device=pad] button:focus { outline: 4px solid #fff; outline-offset: 3px; }
+  kbd { font: inherit; padding: 1px 8px; border-radius: 6px; background: #fff; color: #131a33; }
+  kbd:empty { display: none; }
+  /* Each thing only on its screen and for its device. */
+  body:not([data-screen=play]) :is(#hud, #pad), body:not([data-device=touch]) :is(#pad, .thumb), [data-device=touch] .keys { display: none; }
+</style>

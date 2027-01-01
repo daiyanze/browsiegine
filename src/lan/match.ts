@@ -1,5 +1,21 @@
 import { ahead, blend, carry, copy, diff, patch, type Plain, type Smooth, swap } from './patch';
-import type { Room } from './room';
+import type { Seat } from './room';
+
+/** What a match needs of its room: a `Room`, the `FrameRoom` of a game with mods, or a `ServerRoom`. */
+export interface MatchRoom {
+  /** The own seat, or -1 for a server, which has none. */
+  readonly me: number;
+  readonly lead: number;
+  readonly host: boolean;
+  readonly closed: boolean;
+  readonly linked?: boolean;
+  readonly seats: readonly Seat[];
+  lock(on?: boolean): Promise<void>;
+  /** @internal */
+  send(to: number, note: any, fast?: boolean): void;
+  /** @internal */
+  attend(fn: ((from: number, note: any) => void) | null, swap?: (() => void) | null, how?: { round: number; fresh: (id: number) => void } | null): void;
+}
 
 export interface Rules<S, I> extends Smooth {
   /** What this player does in this step. Runs on every device. */
@@ -24,6 +40,12 @@ export interface Rules<S, I> extends Smooth {
   late?: boolean;
   /** Steps from one state that is sent to the next. 1 unless said otherwise; more sends less, and shows it later. */
   every?: number;
+  /**
+   * When the network is too crowded for everybody to send in every step, all send less often until it
+   * is calm again. Only the host looks, and only its numbers count. What is left out is as in `CROWD`;
+   * false never sends less.
+   */
+  crowd?: Partial<Crowd> | false;
   /** For a guest whose own player is to move at once, and not only when the host has answered. */
   own?: Own<S, I>;
 }
@@ -42,9 +64,37 @@ export interface Own<S, I> {
   move: (mine: any, input: I, state: S) => void;
 }
 
-/** `done` is the last input that was used, `spare` the fewest that were left over in the last `seen` steps. */
-interface Line { queue: [number, any][]; last: unknown; got: number; dry: number; ack: number; done: number; spare: number; seen: number }
+/** When a match sends less because the network is crowded, and when it goes back. Steps are 60 to a second. */
+export interface Crowd {
+  /** Fewer players than this, the host among them, never send less: they do not fill a network by themselves. */
+  players: number;
+  /** Steps from one message to the next while it is crowded, for the host and the guests. */
+  every: number;
+  /** An answer that takes this many steps more than the quickest one so far counts as late. */
+  late: number;
+  /** How many of those who answer have to be late, from 0 to 1. One alone may just be far from the router. */
+  share: number;
+  /** Steps over which the host looks, and how many such looks in a row have to be bad. */
+  look: number;
+  looks: number;
+  /** Steps without lateness before it tries to send everything again. Twice as long after each try that failed, up to `most`. */
+  calm: number;
+  most: number;
+}
+/** Worked out with a made-up Wi-Fi, not yet with real phones. This is the one place to change them. */
+export const CROWD: Readonly<Crowd> = { players: 5, every: 2, late: 4, share: 0.5, look: 30, looks: 2, calm: 300, most: 3600 };
 
+/**
+ * `ages` is how many steps old the newest state was that the guest knew, for each message since the last look,
+ * and `best` the least so far. `done` is the last input that was used, `spare` the fewest that were left over in the last `seen` steps.
+ */
+interface Line { queue: [number, any][]; last: unknown; got: number; dry: number; ack: number; done: number; spare: number; seen: number; ages: number[]; best: number }
+
+/** Messages in which a guest repeats an input, in case one gets lost, and the longest it may be told to wait between two. */
+const TIMES = 4;
+const RARE = 4;
+/** Looks after a try in which the host makes up its mind at once. */
+const TRIAL = 6;
 /** Steps for which a late input goes on, and inputs that may wait before some are left out. */
 const HOLD = 15;
 const QUEUE = 3;
@@ -57,7 +107,7 @@ const REACH = 4;
 const SMALL = 1000;
 /** Inputs without an answer after which the own player waits, too. */
 const AHEAD = 30;
-const line = (done: number): Line => ({ queue: [], last: undefined, got: done, dry: 0, ack: 0, done, spare: Infinity, seen: 0 });
+const line = (done: number): Line => ({ queue: [], last: undefined, got: done, dry: 0, ack: 0, done, spare: Infinity, seen: 0, ages: [], best: Infinity });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The first byte says whether the rest is packed. What is small goes out at once, without a promise in between. */
@@ -107,6 +157,13 @@ export class Match<S, I> {
   private events: [number, unknown][] = [];
   private sent: [number, unknown][] = [];
   private every: number;
+  private crowd: Crowd | null;
+  /** Steps from one input message to the next. More than 1 while the network is crowded. */
+  private gap = 1;
+  /** Host: bad looks in a row, steps since the last change or bad look, and how long it has to be calm before the next try. */
+  private bad = 0;
+  private quiet = 0;
+  private wait = 0;
   /** Tells this match from the one before in the same room. */
   private round: number;
   /** Whether this device runs the rules. It changes when another one becomes the host. */
@@ -118,11 +175,12 @@ export class Match<S, I> {
   /** The last picture under the old host, until there is one from the new one. */
   private kept: Plain = null;
 
-  constructor(readonly room: Room, private rules: Rules<S, I>, round = 0) {
+  constructor(readonly room: MatchRoom, private rules: Rules<S, I>, round = 0) {
     this.every = rules.every ?? 1;
+    this.crowd = rules.crowd === false ? null : { ...CROWD, ...rules.crowd };
     this.round = round;
     this.leading = room.host;
-    room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null);
+    room.attend((from, note) => (this.leading ? this.fromGuest(from, note) : this.fromHost(note)), rules.load ? () => this.swap() : null, { round, fresh: (id) => this.lines.delete(id) });
     if (room.host && !rules.late) void room.lock();
   }
 
@@ -162,7 +220,14 @@ export class Match<S, I> {
   /** Guests: nothing has come from the host for a second. It may be looking at something else. */
   get waiting(): boolean { return !this.leading && performance.now() - this.at > 1000; }
 
-  step(): void { if (this.room.closed) return; if (this.leading) this.lead(); else this.follow(); }
+  /** Whether everybody sends less at the moment, because the network is crowded. See `Rules.crowd`. */
+  get slowed(): boolean { return this.gap > 1; }
+
+  step(): void {
+    // Some games bring a room of their own, with only what they need. One that does not say that it is out is not.
+    if (this.room.closed || (this.leading && this.room.linked === false)) return;
+    if (this.leading) this.lead(); else this.follow();
+  }
 
   /** Only the host: goes to `told` on every device. */
   tell(what: unknown): void {
@@ -196,13 +261,15 @@ export class Match<S, I> {
       this.leads = [];
     }
     this.newest = this.head = this.knew = this.based = this.drawn = -1;
-    this.done = 0;
+    this.done = this.bad = this.quiet = this.wait = 0;
+    this.gap = 1;
   }
 
   // ---- host ----
   private lead(): void {
-    const inputs: Record<number, I> = { [this.room.me]: this.rules.read() };
-    for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id)) this.lines.delete(id);
+    // A server has no player of its own.
+    const inputs: Record<number, I> = this.room.me < 0 ? {} : { [this.room.me]: this.rules.read() };
+    for (const id of [...this.lines.keys()]) if (!this.room.seats.some((s) => s.id === id && !s.gone)) this.lines.delete(id);
     for (const [id, l] of this.lines) {
       // Too many waiting: those that say the same as the next one are not missed.
       while (l.queue.length > QUEUE && (l.queue.length > 12 || this.idle(l))) l.queue.shift();
@@ -216,18 +283,50 @@ export class Match<S, I> {
     this.now++;
     if (this.drift && (this.drift.k *= 0.85) < 0.01) this.drift = null;
     this.rules.step(inputs);
-    if (this.now % this.every === 0) this.publish();
+    if (this.crowd) this.look(this.crowd);
+    if (this.now % Math.max(this.every, this.gap) === 0) this.publish();
+  }
+  /**
+   * On a crowded network messages wait in line, so answers come later and later. Then the host and the
+   * guests send less, all at once: what one side saves alone goes into receipts for the other.
+   */
+  private look(c: Crowd): void {
+    this.quiet++;
+    if (this.now % c.look) return;
+    let heard = 0, late = 0;
+    for (const l of this.lines.values()) {
+      // Somebody who is looking at something else says nothing, and does not count.
+      if (!l.ages.length) continue;
+      const usual = l.ages.sort((a, b) => a - b)[l.ages.length >> 1];
+      l.best = Math.min(l.best, l.ages[0]);
+      l.ages = [];
+      heard++;
+      // While less is sent, the newest state is older for that reason alone.
+      if (usual - l.best - (this.gap - 1) >= c.late) late++;
+    }
+    const full = heard + 1 >= c.players && late >= heard * c.share;
+    this.bad = full ? this.bad + 1 : 0;
+    if (!this.slowed) {
+      // Just after a try it is known to have been crowded, so the first bad look is enough.
+      if (this.bad >= (this.wait && this.quiet <= c.look * TRIAL ? 1 : c.looks)) {
+        // Soon after a try: it came too early, so the next one waits longer.
+        this.wait = this.wait && this.quiet < c.most ? Math.min(c.most, this.wait * 2) : c.calm;
+        this.gap = c.every;
+        this.quiet = 0;
+      }
+    } else if (full) this.quiet = 0;
+    else if (this.quiet >= this.wait) { this.gap = 1; this.quiet = 0; }
   }
   /** Whether nobody misses the next input: the one after it says the same, or it has nothing that counts once. */
   private idle({ queue: [a, b] }: Line): boolean {
     return !!b && (same(a[1], b[1]) || (!!this.rules.hold && same(a[1], this.rules.hold(a[1]))));
   }
   private publish(): void {
-    const guests = this.room.seats.filter((s) => s.id !== this.room.me);
+    const guests = this.room.seats.filter((s) => s.id !== this.room.me && !s.gone);
     if (!guests.length) return;
     const now = copy(this.rules.save());
     this.states.set(this.now, now);
-    this.states.delete(this.now - Math.ceil(KEPT / this.every) * this.every);
+    for (const k of this.states.keys()) if (k <= this.now - KEPT) this.states.delete(k);
     // Most guests know the same state, so there is little to work out more than once.
     const by = new Map<number, number[]>();
     for (const { id } of guests) {
@@ -235,9 +334,10 @@ export class Match<S, I> {
       const base = this.states.has(ack) ? ack : 0;
       by.set(base, [...(by.get(base) ?? []), id]);
     }
+    const e = this.slowed ? this.gap : undefined;
     const i = this.rules.own && Object.fromEntries([...this.lines].map(([id, l]) => [id, l.done]));
     for (const [base, ids] of by) {
-      const text = JSON.stringify({ r: this.round, n: this.now, b: base, i, d: base ? diff(this.states.get(base), now) : now });
+      const text = JSON.stringify({ r: this.round, n: this.now, b: base, e, i, d: base ? diff(this.states.get(base), now) : now });
       squeeze(text, (data) => { for (const id of ids) this.room.send(id, data, true); });
     }
   }
@@ -248,9 +348,11 @@ export class Match<S, I> {
     if (!l) this.lines.set(from, (l = line(0)));
     const n = Number(m.n);
     if (!Number.isSafeInteger(n)) return;
-    if (Number(m.a) > l.ack) l.ack = Number(m.a);
+    const a = Number(m.a);
+    if (a > l.ack) l.ack = a;
+    if (a > 0 && a <= this.now) l.ages.push(this.now - a);
     // Each message repeats the last few inputs, in case one got lost.
-    const all = m.i.slice(0, 4);
+    const all = m.i.slice(0, TIMES * RARE);
     for (let i = all.length - 1; i >= 0; i--) if (n - i > l.got) {
       l.got = n - i;
       const input = this.legal(all[i]);
@@ -266,8 +368,8 @@ export class Match<S, I> {
   private follow(): void {
     this.now++;
     const input = this.rules.read();
-    this.sent = [[this.now, copy(input)] as [number, unknown], ...this.sent].slice(0, 4);
-    this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
+    this.sent = [[this.now, copy(input)] as [number, unknown], ...this.sent].slice(0, TIMES * this.gap);
+    if (this.now % this.gap === 0) this.room.send(this.room.lead, { k: 'do', r: this.round, n: this.now, a: Math.max(0, this.newest), i: this.sent.map((s) => s[1]) }, true);
     if (this.rules.own) this.guess(this.legal(this.sent[0][1]));
     if (this.newest < 0) return;
     if (this.drift && (this.drift.k *= 0.7) < 0.02) this.drift = null;
@@ -334,12 +436,12 @@ export class Match<S, I> {
     const era = this.era;
     unfold(m, (text) => {
       if (era !== this.era) return;
-      let s: { r: number; n: number; b: number; d: Plain; i?: Record<number, number> };
+      let s: { r: number; n: number; b: number; d: Plain; e?: number; i?: Record<number, number> };
       try { s = JSON.parse(text); } catch { return; }
       if (s.r !== this.round || (s.b && !this.states.has(s.b))) return;
       this.at = performance.now();
       this.states.set(s.n, s.b ? patch(this.states.get(s.b), s.d) : s.d);
-      if (s.n > this.newest) { this.newest = s.n; this.dones = s.i ?? {}; this.done = this.dones[this.room.me] ?? 0; }
+      if (s.n > this.newest) { this.newest = s.n; this.gap = Math.max(1, Math.min(RARE, Math.floor(Number(s.e)) || 1)); this.dones = s.i ?? {}; this.done = this.dones[this.room.me] ?? 0; }
     });
   }
 }

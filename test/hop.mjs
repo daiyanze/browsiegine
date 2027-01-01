@@ -1,9 +1,9 @@
 // The engine on its own: it imports nothing from outside, and the sample built on it can
 // walk, jump, break and put back pages it has never seen. Needs
 // `bun examples/hop/build.mjs` and `bun test/make-fixtures.mjs`.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => {
@@ -20,7 +20,7 @@ const imports = (dir, allowed) => {
   }
 };
 imports('src', /^\.\/\w+$/);
-imports('src/solid', /^(\.\/\w+|three(\/(webgpu|tsl))?)$/);
+imports('src/solid', /^(\.\/\w+|\.\.\/(pace|picture)|three(\/(webgpu|tsl))?)$/);
 imports('examples/hop', /^\.\.\/\.\.\/src$/);
 check('the engine and the sample stand alone', !outside.length, outside.join('; '));
 
@@ -33,7 +33,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 mkdirSync('test/out', { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+const browser = await chromium.launch();
 
 for (const url of Object.keys(pages)) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -83,7 +83,8 @@ for (const url of Object.keys(pages)) {
   await page.keyboard.down('s');
   const broke = await until((id) => window.__hop.broken.some((b) => b.id === id), target);
   await page.keyboard.up('s');
-  await page.waitForTimeout(500);
+  // It falls over first, and a slow machine takes its time for that.
+  await until((id) => getComputedStyle(window.__hop.map.blocks.find((b) => b.id === id).el).visibility === 'hidden', target);
   const hidden = await page.evaluate((id) => getComputedStyle(window.__hop.map.blocks.find((b) => b.id === id).el).visibility, target);
   check(`${url} slams through a heading`, broke && hidden === 'hidden', hidden);
   // Playwright hides carets by default, which leaves an empty style on every input.

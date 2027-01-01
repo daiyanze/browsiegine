@@ -1,6 +1,6 @@
 // One of everything the solid part can draw, for `solid.mjs` to draw with WebGL and with WebGPU.
-import { Atlas, Balls, Blocks, Cards, Reliefs, Shapes, Sheet, Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Atlas, Balls, Blocks, Cards, Reliefs, Shapes, Sheet, Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); return c; };
 const checks = (w: number, h: number, size: number, a: string, b: string): HTMLCanvasElement => paint(w, h, (g) => { for (let y = 0; y < h; y += size) for (let x = 0; x < w; x += size) { g.fillStyle = (x + y) / size % 2 ? a : b; g.fillRect(x, y, size, size); } });
@@ -24,6 +24,12 @@ async function scene(how: 'webgl' | 'webgpu', crisp: boolean) {
   const town = new Shapes(stage, atlas);
   town.box(-3, 0, -3, 2, 3, 2, brick, brick, brick, brick, '#f7f9ff');
   town.box(3, 0, -4, 2, 2, 2, '#ff7aa8', '#ff7aa8', '#ff7aa8', '#ff7aa8', '#ff7aa8');
+  // A model of every part, once as it is and once small, turned and in a mirror.
+  const model = (): void => {
+    town.tube([0, 0, 0], [0, 2.4, 0], 0.5, brick, { tip: 0.3, end: '#ffd23d' }); town.tube([0, 2.4, 0], [0, 3.4, 0], 0.7, '#2f8f4e', { tip: 0, sides: 6 });
+    town.tube([0.3, 1.2, 0], [1.8, 1.6, 0.6], 0.15, '#556'); town.block(0, 0.1, 0, 2, 0.2, 1.4, brick, { top: '#f7f9ff' }); town.slope([[-1, 0.2, 0.7], [1, 0.2, 0.7], [1, 1, -0.7], [-1, 1, -0.7]], brick);
+  };
+  town.group({ x: 0.4, z: -3.5 }, model); town.group({ x: 6.5, z: 0, yaw: 0.8, roll: 0.15, size: [-0.7, 0.7, 0.7] }, model);
   town.weld();
   const sign = new Shapes(stage, null, false, { lit: false, hazy: false });
   sign.box(-0.5, -0.5, -0.5, 1, 1, 1, '#0f8', '#0f8', '#0f8', '#0f8', '#0f8');
@@ -65,9 +71,27 @@ Object.assign(window, {
     await frame(); s.draw('above', 1);
     for (const view of ['above', 'eyes'] as const) { await frame(); shot(view, 10); }
     s.change(); await frame(); shot('above', 10);
-    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2)];
+    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2), s.stage.toward(1, 0, 2)];
     s.canvas.remove();
     return { shots, cost, api, at };
+  },
+  /** A few cards, each an object of its own or one written over for all of them, and how many calls they take. */
+  async few(how: 'webgl' | 'webgpu', own: boolean) {
+    const canvas = document.body.appendChild(document.createElement('canvas')), stage = how === 'webgpu' ? await openWebGPU(canvas, [30, 21], 0) : new Stage(canvas, [30, 21], 0);
+    stage.resize(480, 320);
+    const atlas = new Atlas(128, 128, true, 8), spot = atlas.add(checks(16, 16, 4, '#e33', 'rgba(60,120,255,.5)')), cards = new Cards(stage, atlas, 9, 'face'), one = { x: 0, y: 1, z: 0, w: 2, h: 2, spot, fade: 1 };
+    await frame();
+    // More than there is room for, the nearest first, so that they have to be sorted.
+    for (let round = 0; round < 2; round++) {
+      cards.begin();
+      for (let i = 0; i < 12; i++) { one.x = i * 0.7 - 3; one.z = 3 - i * 0.5; one.fade = 1 - i * 0.05; cards.put(own ? { ...one } : one); }
+      cards.end();
+      stage.lookDown({ x: 0, z: 1, tall: 5 });
+      stage.render();
+    }
+    const shot = canvas.toDataURL(), { calls } = stage.cost;
+    canvas.remove();
+    return { shot, calls };
   },
   /** What the graphics card is told, in order, for a picture in which shadows and a painted sheet are new, and how many programs it makes for what was hidden until then. */
   async order(warm: boolean) {
@@ -87,6 +111,41 @@ Object.assign(window, {
     s.draw('above', 10);
     s.canvas.remove();
     return { told: told.filter((t, i) => t !== told[i - 1]), late };
+  },
+  /** Many alike, each made by itself: drawn at once, or one by one. They come, move, hide, change and go, and there is a picture of each. */
+  async alike(how: 'webgl' | 'webgpu', single: boolean) {
+    const canvas = document.body.appendChild(document.createElement('canvas')), stage = how === 'webgpu' ? await openWebGPU(canvas, [30, 21], 1024) : new Stage(canvas, [30, 21], 1024);
+    stage.resize(480, 320);
+    stage.light({ sky: '#dfe7ff', ground: '#4c5f9e', soft: 1.6, sun: '#fff4d6', hard: 2.4, from: [-8, 16, 6], over: [0, 0], reach: 12 });
+    stage.lookDown({ x: 0, z: 0, tall: 9 });
+    const floor = new Shapes(stage, null); floor.box(-9, -0.2, -6, 18, 0.2, 12, '#7386c4', '#7386c4', '#7386c4', '#7386c4', '#7386c4'); floor.weld();
+    const shape = (s: Shapes, color: string): void => { s.clear(); s.block(0, 0.5, 0, 0.8, 1, 0.5, color, { top: '#fff' }); s.tube([0, 1, 0], [0.3, 1.6, 0], 0.15, '#222'); s.weld(); };
+    const make = (i: number, color = '#e64'): Shapes => { const s = new Shapes(stage, null); if (single) s.glow('#000', 1); shape(s, color); s.at(-6 + (i % 10) * 1.3, 0, -3 + Math.floor(i / 10) * 1.6); s.aim(i * 0.4, i % 3 ? 0 : 0.3); return s; };
+    const shots: string[] = [], calls: number[] = [];
+    const shot = async (): Promise<void> => { await frame(); stage.render(); shots.push(canvas.toDataURL()); calls.push(stage.cost.calls); };
+    const all = [0, 1, 2].map((i) => make(i)); await shot();
+    for (let i = 3; i < 24; i++) all.push(make(i)); await shot();
+    // Different ones that are as large, and more than there was room for.
+    for (let i = 24; i < 44; i++) all.push(make(i, i % 2 ? '#4b6' : '#e64')); await shot();
+    all[4].at(0, 1.5, 3, 1.6); all[5].stretch(2.5); all[6].visible = false; all[7].aim(2, 0.5); await shot();
+    all[6].visible = true; shape(all[8], '#36c'); all[9].dispose(); all[10].glow('#f0f', 0.4); await shot();
+    // Amid them: most are not in view, and some of those throw shadows into it.
+    for (const yaw of [0, 1.7, 3.5]) { stage.look({ x: 0, y: 1.5, z: 0, yaw, pitch: -0.5, fov: 60 }); await shot(); }
+    // Away from all.
+    stage.look({ x: 0, y: 1.5, z: 30, yaw: Math.PI, pitch: 0, fov: 60 }); await shot();
+    stage.lookDown({ x: 0, z: 0, tall: 9 });
+    for (const s of all.splice(12)) s.dispose(); await shot();
+    for (const s of all) if (s !== all[9]) s.dispose(); await shot();
+    canvas.remove();
+    return { shots, calls };
+  },
+  /** Where something is for somebody who looks north: ahead, farther than can be seen, to the sides behind, right behind, below behind, and beside. Then from above. */
+  toward() {
+    const canvas = document.createElement('canvas'), stage = new Stage(canvas);
+    stage.resize(400, 200); stage.look({ x: 0, y: 2, z: 0, yaw: 0, pitch: 0, fov: 60 });
+    const eyes = [[1, 2, -5], [9000, 2, -9000], [3, 2, 5], [-3, 2, 5], [0, 2, 5], [0, 0, 5], [5, 2, 0]].map(([x, y, z]) => stage.toward(x, y, z)), spot = stage.spot(1, 2, -5);
+    stage.lookDown({ x: 0, z: 0, tall: 5 });
+    return { eyes, spot, above: [stage.toward(0, 0, 0), stage.toward(0, 0, 500)] };
   },
   async without() {
     const canvas = document.createElement('canvas');

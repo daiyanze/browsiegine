@@ -23,6 +23,7 @@ async function play({ late, fps = 60, seconds = 20, own = false, quiet = () => f
   const post = [];
   const seats = [{ id: 0 }, { id: 1 }];
   const make = (me) => {
+    // Only what a room had before it could come back. Games that bring a room of their own have no more either.
     const room = { me, host: !me, lead: 0, seats, closed: false, lock: async () => {}, attend(fn) { this.fn = fn; }, send(to, note, fast) { let d = late(rnd, clock); if (!fast && d === Infinity) d = 200; if (d < Infinity) post.push([clock + d, to, note instanceof ArrayBuffer ? note : JSON.parse(JSON.stringify(note))]); } };
     return room;
   };
@@ -144,6 +145,82 @@ for (const [name, late] of Object.entries(nets)) {
   check('without the host the own player soon waits', gone.off > 0 && gone.off <= 31 * 5, `${gone.off / 5} steps ahead`);
   const back = await play({ late: nets.still, own: true, press: (n) => n < 900, quiet: (t) => t > 6000 && t < 9000 });
   check('and all is well when it comes back', back.off < 0.1 && back.guest.newest - back.guest.head < 6, `${back.off.toFixed(2)} off, ${(back.guest.newest - back.guest.head).toFixed(1)} steps behind`);
+}
+/**
+ * Many on one network where only one can send at a time, as on Wi-Fi: each message takes `cost` milliseconds
+ * of it, and `full(now)` more for what the neighbours send. What does not fit waits. With `late` messages take their own time instead.
+ */
+async function crowd({ n, cost = 0.5, full = () => 0, late, seconds = 30, rules = {}, lost = 0 }) {
+  clock = 0;
+  let seed = 7, free = 0, sent = 0;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const post = [], seats = Array.from({ length: n }, (_, id) => ({ id }));
+  const s = { t: 0, x: 0, taps: 0 };
+  const rooms = seats.map(({ id }) => ({
+    me: id, host: !id, lead: 0, seats, closed: false, lock: async () => {}, attend(fn, swap) { this.fn = fn; this.swap = swap; },
+    send(to, note) {
+      sent++;
+      let at;
+      if (late) at = clock + late(rnd, clock, id || to);
+      else { if (free - clock > 1000) return; at = free = Math.max(free, clock) + cost + full(clock); }
+      if (rnd() >= lost && at < Infinity) post.push([at + 1, to, id, note instanceof ArrayBuffer ? note : JSON.parse(JSON.stringify(note))]);
+    },
+  }));
+  let tapped = 0;
+  const all = rooms.map((room, me) => { let k = 0; return new Match(room, {
+    // One guest taps now and then, for one step.
+    read: () => { const tap = me === 1 && ++k % 23 === 0 && clock < (seconds - 2) * 1000; if (tap) tapped++; return tap ? 1 : 0; },
+    step: (i) => { s.t++; s.x += 5; if (i[1]) s.taps++; }, hold: () => 0, save: () => s, load: () => {}, glide: ['t', 'x'], ...rules,
+  }); });
+  const next = all.map((_, i) => (i * 7.3) % STEP), ages = [], turns = [];
+  let hostAt = 0, was = false, together = 0;
+  while (clock < seconds * 1000) {
+    const t = Math.min(...next), i = next.indexOf(t);
+    for (const p of post.filter((p) => p[0] <= t).sort((a, b) => a[0] - b[0])) { post.splice(post.indexOf(p), 1); clock = p[0]; rooms[p[1]].fn(p[2], p[3]); await null; }
+    await settle();
+    clock = t; next[i] += STEP;
+    all[i].step();
+    if (!i) hostAt = t;
+    else { const st = all[i].state(0); if (st) ages.push([t, (s.t + (t - hostAt) / STEP - st.t) * STEP]); }
+    if (all[0].slowed !== was) turns.push([(was = !was), t / 1000]);
+    if (was && all.every((m) => m.slowed)) together++;
+  }
+  const age = (from, to) => { const l = ages.filter(([t]) => t > from * 1000 && t < to * 1000); return l.reduce((a, [, x]) => a + x, 0) / l.length; };
+  return { age, turns, sent, together, tapped, taps: s.taps, all, rooms };
+}
+{
+  const show = (r) => r.turns.map(([on, t]) => `${on ? 'less' : 'all'} from ${t.toFixed(1)} s`).join(', ');
+  const nets = { 'one with room': { cost: 0.3 }, 'an ordinary one': { late: jitter(3, 6, 0.005) }, 'a bad one where nobody waits for another': { late: jitter(5, 20, 0.02) }, 'one that is far away': { late: jitter(60, 5) }, 'one where a single guest is badly placed': { late: (rnd, now, who) => jitter(...(who === 1 ? [5, 60, 0.1] : [3, 6]))(rnd) } };
+  for (const [name, net] of Object.entries(nets)) {
+    const r = await crowd({ n: 8, ...net, seconds: 20 }), without = await crowd({ n: 8, ...net, seconds: 20, rules: { crowd: false } });
+    check(`eight on ${name} send in every step`, !r.turns.length && r.sent === without.sent, show(r));
+  }
+  const few = await crowd({ n: 4, cost: 3.5 });
+  check('four never send less, as they are not what fills it', !few.turns.length);
+
+  // From 10 to 30 s the neighbours take so much that two thirds of the messages fit.
+  const busy = { n: 12, cost: 0.5, full: (t) => (t > 10000 && t < 30000 ? 0.6 : 0), seconds: 75 };
+  const r = await crowd(busy), without = await crowd({ ...busy, rules: { crowd: false } });
+  check('before it is crowded everything is as it was', r.turns[0]?.[1] > 10 && Math.abs(r.age(3, 10) - without.age(3, 10)) < 0.01, `${r.age(3, 10).toFixed(0)} ms late`);
+  check('soon after it is, all send less, the guests too', r.turns[0][0] && r.turns[0][1] < 13 && r.together > 0, show(r));
+  check('and the picture is far less late', r.age(14, 30) < 60 && r.age(14, 30) < without.age(14, 30) / 4, `${r.age(14, 30).toFixed(0)} ms, and ${without.age(14, 30).toFixed(0)} without`);
+  check('once there is room again, so does everybody', !r.all.some((m) => m.slowed) && Math.abs(r.age(70, 75) - without.age(3, 10)) < 2, `${r.age(70, 75).toFixed(0)} ms late`);
+
+  const always = await crowd({ n: 12, cost: 1.1, seconds: 100 });
+  const less = always.turns.filter(([on]) => on).map(([, t]) => t), again = always.turns.filter(([on]) => !on).map(([, t]) => t);
+  const rests = again.map((t, i) => t - less[i]), tries = again.map((t, i) => (less[i + 1] ?? t) - t);
+  check('where it stays crowded it tries again more and more seldom', rests.length >= 3 && rests.every((x, i) => !i || x > rests[i - 1] * 1.5), show(always));
+  check('and a try is over at once', Math.max(...tries) < 2.5, `${Math.max(...tries).toFixed(1)} s at most`);
+
+  const lossy = await crowd({ n: 12, cost: 1.1, seconds: 30, lost: 0.1, rules: { crowd: { calm: 1e6 } } });
+  check('with less sent and a tenth lost, every short tap still counts', lossy.all[1].slowed && lossy.taps === lossy.tapped, `${lossy.taps} of ${lossy.tapped}`);
+  const fixed = await crowd({ n: 12, cost: 1.1, seconds: 10, rules: { crowd: false } });
+  check('`crowd: false` never sends less', !fixed.turns.length);
+
+  for (const room of always.rooms) { room.host = room.me === 1; room.lead = 1; }
+  always.all[0].gap = always.all[2].gap = 2;
+  for (const i of [1, 2, 0]) always.rooms[i].swap();
+  check('a new host begins with everything again', !always.all.slice(0, 3).some((m) => m.slowed));
 }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

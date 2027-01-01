@@ -21,7 +21,7 @@
 
 它只读网页，从不改动。网页可能很大，所以每帧只读一小会儿。
 
-<!-- given: import { PageMap } from '@syndroo/engine'; declare const dt: number; let look = 0; const me = { x: 0, y: 0 }; const map = new PageMap({ hp: () => 1, wall: () => 0, dress: (b) => b }, 'x'); -->
+<!-- given: import { PageMap } from 'syndroo'; declare const dt: number; let look = 0; const me = { x: 0, y: 0 }; const map = new PageMap({ hp: () => 1, wall: () => 0, dress: (b) => b }, 'x'); -->
 ```ts
 map.observe();       // 开始留意网页的变化
 map.startScan();
@@ -51,8 +51,8 @@ const touched = map.resolve(me, 12);        // 把半径 12 的圆推出去，�
 引擎只说它是什么，在游戏里意味着什么由你决定。这就是构造函数的第一个参数：
 
 ```ts
-import { PageMap } from '@syndroo/engine';
-import type { PageBlock } from '@syndroo/engine';
+import { PageMap } from 'syndroo';
+import type { PageBlock } from 'syndroo';
 
 interface Thing extends PageBlock { loot: number }
 
@@ -70,7 +70,7 @@ const map = new PageMap<Thing>({
 
 ## PageFx
 
-<!-- given: import { PageFx } from '@syndroo/engine'; declare const map: import('@syndroo/engine').PageMap, block: import('@syndroo/engine').PageBlock; -->
+<!-- given: import { PageFx } from 'syndroo'; declare const map: import('syndroo').PageMap, block: import('syndroo').PageBlock; -->
 ```ts
 const fx = new PageFx('my-game');
 fx.init();
@@ -91,7 +91,7 @@ fx.restore();                  // 全部复原
 
 游戏期间键盘、鼠标和滚轮都归游戏，网页一个也收不到。
 
-<!-- given: import { Input } from '@syndroo/engine'; -->
+<!-- given: import { Input } from 'syndroo'; -->
 ```ts
 const input = new Input();
 input.attach();

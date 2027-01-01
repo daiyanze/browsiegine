@@ -3,7 +3,7 @@
 The 3D part is imported by itself, so a flat game does not carry it:
 
 ```ts
-import { Blocks, Shapes, Stage } from '@syndroo/engine/solid';
+import { Blocks, Shapes, Stage } from 'syndroo/solid';
 ```
 
 ::demo solid The button at the lower left switches between a raised view and a pair of eyes
@@ -17,7 +17,7 @@ x goes right, z towards the camera and y up, the same as in [Grid](grid.md), so 
 The scene, its light, its haze and its camera. A game has one.
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
+import { Stage } from 'syndroo/solid';
 
 const canvas = document.querySelector('canvas')!;
 let stage: Stage;
@@ -39,8 +39,8 @@ stage.render();
 
 - A `yaw` of 0 looks along -z, up the map, and more turns right. More `pitch` looks up.
 - The raised camera is 60 units away from what it looks at, so haze would cover everything. With `lookDown`, leave the haze out or let it begin beyond 60.
-- `under(px, py)` finds the ground under a point of the screen, for `lookDown` only. `spot(x, y, z)` goes the other way, for names and health bars.
-- Call `ease(milliseconds)` for every picture, and it is drawn less sharp when it gets slow.
+- `under(px, py)` finds the ground under a point of the screen, for `lookDown` only. `spot(x, y, z)` goes the other way, for names and health bars. For an arrow to what is out of sight there is `toward(x, y, z)`, see [atEdge](hud.md#atedge).
+- Call `ease(milliseconds)` for every picture, and it is drawn less sharp when it gets slow, and sharp again when it can be, never above the `sharp` you have set. Where that does not help, all is as it was; the rules are under [Less sharp rather than slow](rules.md#less-sharp-rather-than-slow).
 - `cost` tells how many calls and triangles the last picture took.
 - Names, crosshairs and scores go on a 2D canvas on top.
 
@@ -49,8 +49,8 @@ stage.render();
 There are both, and you choose. `new Stage(canvas)` draws with WebGL and `await openWebGPU(canvas)` with WebGPU. Either gives you a `Stage`, and everything after that is written the same:
 
 ```ts
-import { Stage } from '@syndroo/engine/solid';
-import { openWebGPU } from '@syndroo/engine/solid/webgpu';
+import { Stage } from 'syndroo/solid';
+import { openWebGPU } from 'syndroo/solid/webgpu';
 
 const canvas = document.querySelector('canvas')!;
 // WebGPU, or WebGL where the browser has none
@@ -70,7 +70,7 @@ console.log(stage.api);   // 'webgpu' or 'webgl'
 - When in doubt, take WebGL. WebGPU is not always faster: where shadows or too many pixels make a picture slow, there is just as much to draw with either. Compare them on the devices you care about.
 - Both look the same, but for single pixels at the rims of things and of shadows.
 - A canvas that was drawn on with one can not change to the other. To let players switch, load the page anew or take a new canvas.
-- The code for WebGPU is only packed into your game when you import `@syndroo/engine/solid/webgpu`.
+- The code for WebGPU is only packed into your game when you import `syndroo/solid/webgpu`.
 
 ## Putting things in
 
@@ -88,7 +88,7 @@ console.log(stage.api);   // 'webgpu' or 'webgl'
 
 To put things anew, call `begin`, then `put` for each, then `end`:
 
-<!-- given: import { Atlas, Cards } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
+<!-- given: import { Atlas, Cards } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, people: { x: number; z: number; hurt: boolean }[], picture: HTMLCanvasElement; -->
 ```ts
 const atlas = new Atlas(1024, 1024, true, 8);        // true for pixel art, 8 is the gap between pictures
 const spot = atlas.add(picture);
@@ -102,7 +102,7 @@ crowd.end();
 
 Balls that roll go like this. The picture is twice as wide as it is high and wraps around once. `roll` takes the spin around the same three axes, x, y and z:
 
-<!-- given: import { Balls } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
+<!-- given: import { Balls } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, skin: HTMLCanvasElement, dt: number; let x = 0; -->
 ```ts
 const balls = new Balls(stage, 0.5, [skin]);   // a radius of 0.5, one ball for each picture
 
@@ -114,11 +114,53 @@ balls.roll(0, 0, 0, -2 / 0.5, dt);
 
 A `Shapes` that moves as a whole, such as a cue or a barrel, is moved with `at` and pointed with `aim`. Build it so that it lies towards -z.
 
+## Building a model
+
+A model needs no file. It is a function that is given a `Shapes` or a `Copies` and adds parts to it. The source of a tree, a street lamp, a crate and a car is below, to be copied and given other colours and sizes.
+
+::demo models A street built from parts. The button at the lower left builds another one
+
+| Part | What it is for | How |
+|---|---|---|
+| `block` | Boxes, by their middle | `block(x, y, z, width, height, length, colour)` |
+| `tube` | Cylinders, cones and discs that point anywhere | `tube(from, to, radius, colour, { tip: radius at the other end })`, and `tip: 0` is a cone |
+| `slope` | A slanted face of three or four corners | `slope([corner, corner, corner, corner], colour)` finds out which way it looks |
+| `box` | Boxes, by their lower left corner at the back | Each side is given by itself, which suits maps of cells |
+| `group` | Places, turns and sizes many parts as one | `group({ x, z, yaw, size }, () => { … })` |
+
+A street lamp takes three parts. What shines is welded by itself, so there are two `Shapes`:
+
+<!-- given: import type { Stage } from 'syndroo/solid'; declare const stage: Stage; -->
+```ts
+import { type Faces, Shapes } from 'syndroo/solid';
+
+function lamp(m: Faces, light: Faces) {
+  m.tube([0, 0, 0], [0, 0.1, 0], 0.28, '#25305c');     // a disc to stand on
+  m.tube([0, 0.1, 0], [0, 2.1, 0], 0.05, '#25305c');   // a thin pole
+  light.block(0, 2.25, 0, 0.34, 0.3, 0.34, '#ffe9a8'); // a box that shines
+}
+
+const town = new Shapes(stage, null), glow = new Shapes(stage, null, false, { lit: false });
+for (const x of [-4, 0, 4]) {
+  const at = { x, z: 2, size: 1.2 };
+  town.group(at, () => glow.group(at, () => lamp(town, glow)));
+}
+town.weld();
+glow.weld();
+```
+
+- Let a model stand on the origin with its front towards -z. Then `yaw` means the same as everywhere else: 0 looks up the map, and more turns right.
+- The corners of a `slope` begin at the lower left and go against the clock as seen from the front. If you can not tell, add roughly which way it looks, such as `[0, 1, 0]` for up, and they may go either way around.
+- A `group` may be inside another: build a wheel, then a car, then a row of cars. `size` also takes three numbers for width, height and length. A negative one makes a mirror picture, for a pair of wings.
+- `block` and `tube` are closed on all sides. `null` leaves out what nobody sees, as in `block(…, { bottom: null })` or `tube(…, { start: null })`.
+- Where a colour goes, a picture of the atlas may go too. A `tube` wraps it around once.
+- Do not weld anew for every picture what keeps moving. Use `Copies` for many of a kind, or for a single one a `Shapes` of its own with `at` and `aim`.
+
 ## Wide worlds
 
 The eyes see 200 units far unless told otherwise. For a sea or a wide land, say how far, and take the shadows along:
 
-<!-- given: import { Copies, Sea } from '@syndroo/engine/solid'; declare const stage: import('@syndroo/engine/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
+<!-- given: import { Copies, Sea } from 'syndroo/solid'; declare const stage: import('syndroo/solid').Stage, boat: { x: number; z: number; yaw: number }, trees: { x: number; y: number; z: number }[], dt: number; -->
 ```ts
 stage.reach(1, 3000);                      // from 1 to 3000 units
 const sea = new Sea(stage, { deep: '#0a4a8c', shallow: '#2f9fd0', mirror: '#9cc8f0', high: '#2f7fe0', low: '#cfe8fb', sun: [-0.5, 0.6, 0.4], haze: [400, 2400] });
@@ -146,7 +188,9 @@ The water is at a height of 0 and only a picture of waves, so what floats has to
 ## Keeping it fast
 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
+- `Cards` copies what you `put`, so you can change one object and put it again instead of making a new one for each. With hundreds of them, that spares the browser some of the short stops in which it cleans up memory.
 - Only `Shapes` and `Copies` throw shadows. Those of `Shapes` are worked out only when they change. With `Copies` it is off unless you ask for it, and then it happens for every picture. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
+- Several `Shapes` that look exactly the same, such as crates, are drawn at once from four on, by themselves. For hundreds that move, `Copies` is still less work. One that you give a `glow` is drawn by itself from then on.
 - Put your pictures on the same `Atlas` where you can.
 - Call `stage.warm()` once when everything is on the stage and the player still waits. It draws all of it once, hidden things too, so that nothing stutters when it first shows in the middle of the game.
 - When a level ends, call `dispose` on what you no longer need.

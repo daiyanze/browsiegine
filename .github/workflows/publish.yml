@@ -1,0 +1,70 @@
+# A new version on main gets a GitHub Release, with releases/<version>.md as its text, and goes to npm as
+# syndroo. What is already out is left alone, so a run that failed halfway can simply run again.
+# npm lets this file publish without a token ("trusted publisher" in the settings of the package), so
+# do not rename it.
+name: Publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version has its notes
+        run: |
+          v=$(jq -r .version package.json)
+          test -s "releases/${v%%-*}.md"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: The repository keeps its own rules
+        run: bun test/repo.mjs
+      - run: bun install --frozen-lockfile
+      - name: The package for npm works
+        run: bun run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: dist/npm/engine.tgz
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(jq -r .version package.json)
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | grep -qxF "v$v"; then echo "v$v is already released"; exit 0; fi
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Syndroo $v" --notes-file "releases/$v.md"
+  # Only this job may publish, so it runs nothing but npm on the package that was checked above.
+  npm:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    concurrency: npm
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - run: |
+          spec=$(tar -xzOf engine.tgz package/package.json | jq -r '"\(.name)@\(.version)"')
+          if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then echo "$spec is already on npm"; exit 0; fi
+          npm publish ./engine.tgz

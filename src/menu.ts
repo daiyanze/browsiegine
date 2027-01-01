@@ -1,6 +1,8 @@
 import type { Pad } from './pad';
 import { Nudges } from './nudges';
 
+/** Keys that lead from one button to the next. */
+export const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 const ABLE = 'button, a[href], summary, input, select, textarea, [tabindex="0"]';
 /**
  * Panels made of ordinary buttons and links, used with a gamepad. The cross or the left stick
@@ -23,12 +25,11 @@ export class Menu {
 
   /** Call for every picture, after `pad.read()`, with the seconds since the last one. */
   read(dt: number): void {
-    const { pad } = this, root = this.open();
-    if (root !== this.root) { this.root = root; this.last = null; this.nudges.clear(); }
+    const { pad } = this, root = this.now();
     if (!root || !pad.active) return;
     const now = this.focused(root);
     // The first press only shows where one is.
-    if (!now) { this.enter(root); this.nudges.clear(); return; }
+    if (!now) { this.focus(this.start(root)); this.nudges.clear(); return; }
     if (pad.pressed(pad.no)) return this.back();
     if (pad.pressed(pad.yes)) return now.click();
     if (pad.right.y) this.scroller(now, root).scrollBy(0, pad.right.y * 900 * dt);
@@ -36,6 +37,20 @@ export class Menu {
     if (way) this.focus(ahead(this.list(root), now, way));
   }
 
+  /** Moves the focus without a gamepad, such as with arrow keys: [1, 0] is to the right. Where nothing has it yet, it goes to the first one. False when there is nothing that way. */
+  move(way: [number, number]): boolean {
+    const root = this.now(), at = root && this.focused(root), to = !root ? undefined : at ? ahead(this.list(root), at, way) : this.start(root);
+    this.focus(to);
+    return !!to;
+  }
+  /** Where the focus begins in a panel. */
+  first(root: HTMLElement): HTMLElement | undefined { const all = this.list(root); return all.find((e) => 'first' in e.dataset) ?? all[0]; }
+
+  private now(): HTMLElement | null {
+    const root = this.open();
+    if (root !== this.root) { this.root = root; this.last = null; this.nudges.clear(); }
+    return root;
+  }
   private list(root: HTMLElement): HTMLElement[] {
     return Array.from(root.querySelectorAll<HTMLElement>(ABLE)).filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
   }
@@ -46,11 +61,11 @@ export class Menu {
     this.last = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     return el;
   }
-  private enter(root: HTMLElement): void {
-    const all = this.list(root), { last } = this;
-    const far = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - last!.x, r.top + r.height / 2 - last!.y); };
-    const el = last ? all.sort((a, b) => far(a) - far(b))[0] : all.find((e) => 'first' in e.dataset) ?? all[0];
-    this.focus(el);
+  private start(root: HTMLElement): HTMLElement | undefined {
+    const { last } = this;
+    if (!last) return this.first(root);
+    const far = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - last.x, r.top + r.height / 2 - last.y); };
+    return this.list(root).sort((a, b) => far(a) - far(b))[0];
   }
   private focus(el: HTMLElement | undefined): void {
     if (!el) return;

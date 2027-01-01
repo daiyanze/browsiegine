@@ -1,11 +1,12 @@
 // Playing together: how states are sent, then the sample for two in a browser, without a service,
-// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser.
+// and with the real one when `services/meet` is installed. `parts` runs only what needs no browser, `chat` only the chat,
+// `server` only a round on a server.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import jsqr from 'jsqr';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright/index.mjs');
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
@@ -147,6 +148,13 @@ async function talk(browser, at) {
   await a.waitForSelector('body[data-at=play]');
   const round = await hears(b);
   check('voice: it goes on in the round', round > 0.02, round.toFixed(3));
+  await b.reload();
+  await b.waitForFunction(() => duo().voice() && duo().state, null, { timeout: 15000 });
+  await b.click('#talk'); await b.click('#talk');
+  await b.evaluate(() => { duo().voice().channel = '2'; });
+  await Promise.all([linked(a, 1), linked(b, 1)]);
+  const anew = await hears(b);
+  check('voice: whoever loads the page anew hears the others again', anew > 0.02, anew.toFixed(3));
   const mic = await a.evaluateHandle(() => duo().voice());
   await a.evaluate(() => { const v = duo().voice(); window.track = v.mic.stream.getTracks()[0]; });
   await host.close();
@@ -160,6 +168,141 @@ async function talk(browser, at) {
   check('voice: no errors', !errors.length, errors.join(' | '));
   await context.close();
 }
+/** Writing in the sample: with keys, with an input method, and on a phone. */
+async function write(browser, at) {
+  const context = await browser.newContext({ locale: 'en-US' }), errors = [];
+  const watch = (p) => { p.on('pageerror', (e) => errors.push(e.message)); return p; };
+  const host = watch(await context.newPage());
+  await host.goto(`${at}?meet=tabs`);
+  await host.click('#open');
+  await host.waitForSelector('body[data-at=lobby]');
+  const link = `${at}?meet=tabs#${await host.locator('#code').textContent()}`;
+  const guest = watch(await context.newPage());
+  await guest.goto(link); await guest.click('#join button');
+  await guest.waitForSelector('body[data-at=lobby]', { timeout: 15000 });
+  const lines = (p) => p.locator('#lines li').allTextContents();
+  const reads = (p, text) => p.waitForFunction((t) => document.querySelector('#lines li:last-child')?.textContent === t, text, { timeout: 4000 });
+  const typing = (p) => p.locator('#typing').isVisible();
+
+  await guest.keyboard.press('Enter');
+  await guest.keyboard.type('<b>hi</b>');
+  await guest.keyboard.press('Enter');
+  await reads(host, 'Player 2<b>hi</b>');
+  check('chat: Enter opens the line and sends it, in the lobby too', !(await typing(guest)) && (await lines(guest)).join() === 'You<b>hi</b>');
+  await host.click('#begin');
+  await guest.waitForSelector('body[data-at=play]');
+  await guest.waitForFunction(() => duo().state);
+  const x = (p) => p.evaluate(() => { const { me, state: s } = duo(); return s.players.find((q) => q.id === me).x; });
+  const still = async (p) => { const a = await x(p); await p.waitForTimeout(300); return Math.abs((await x(p)) - a) < 1; };
+  await guest.keyboard.down('KeyD');
+  await guest.waitForTimeout(150);
+  await guest.keyboard.press('Enter');
+  await guest.waitForTimeout(1200);
+  // The wall would stop it as well.
+  check('chat: a key that was held is let go', await typing(guest) && await still(guest) && (await x(guest)) < 900, await x(guest));
+  await guest.keyboard.up('KeyD');
+  const from = await x(guest), n = (await lines(guest)).length;
+  for (const k of ['a', 'a', 'd', 'w', 'v', '1', 'Space']) await guest.keyboard.press(k, { delay: 60 });
+  check('chat: what is typed does not move the player', Math.abs((await x(guest)) - from) < 1 && (await guest.inputValue('#text')) === 'aadwv1 ' && (await lines(guest)).length === n);
+  await guest.keyboard.press('Escape');
+  await guest.keyboard.press('Enter');
+  check('chat: Escape keeps what was typed', (await guest.inputValue('#text')) === 'aadwv1 ');
+  await guest.fill('#text', '');
+  const ime = await context.newCDPSession(guest);
+  await ime.send('Input.imeSetComposition', { text: 'ni hao', selectionStart: 6, selectionEnd: 6 });
+  await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+  const during = await typing(guest);
+  await ime.send('Input.insertText', { text: '你好' });
+  // Safari has already ended the composition when this key comes.
+  await guest.evaluate(() => document.getElementById('text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 229, bubbles: true, cancelable: true })));
+  check('chat: the Enter that picks a word does not send', during && await typing(guest) && (await lines(guest)).length === n && (await guest.inputValue('#text')) === '你好');
+  await guest.click('#whom');
+  await guest.keyboard.press('Enter');
+  await reads(host, 'Player 2 (channel 1)你好');
+  check('chat: the next one does, to the own channel', true);
+  await guest.keyboard.press('Enter'); await guest.keyboard.type('draft');
+  await guest.mouse.click(300, 400);
+  check('chat: a press on the game ends the typing', !(await typing(guest)));
+  await guest.keyboard.down('KeyA');
+  await guest.waitForTimeout(300);
+  await guest.keyboard.up('KeyA');
+  check('chat: and then the keys play again', (await x(guest)) < from - 20);
+  await host.keyboard.press('Digit2');
+  await reads(guest, 'Player 1Wait for me');
+  check('chat: a digit says a quick line', true);
+
+  await guest.click('#talk');
+  await guest.locator('#voices button').click();
+  check('chat: who is blocked is gone from the chat and the voice', !(await lines(guest)).some((l) => l.startsWith('Player 1')) && await guest.evaluate(() => duo().voice().speakers[0].muted));
+  await host.keyboard.press('Digit1');
+  await guest.waitForTimeout(300);
+  check('chat: and stays so', !(await lines(guest)).some((l) => l.startsWith('Player 1')));
+  await guest.click('#talk');
+  await host.close();
+  await guest.waitForFunction(() => duo().room.host, null, { timeout: 10000 });
+  await guest.click('#leave', { force: true, timeout: 1000 }).catch(() => guest.evaluate(() => { duo().room.leave(); }));
+  await context.close();
+
+  const phone = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const one = watch(await phone.newPage());
+  await one.goto(`${at}?meet=tabs`);
+  await one.tap('#open');
+  await one.waitForSelector('body[data-at=lobby]');
+  const two = watch(await phone.newPage());
+  await two.goto(`${at}?meet=tabs#${await one.locator('#code').textContent()}`);
+  await two.tap('#join button');
+  await two.waitForSelector('body[data-at=lobby]', { timeout: 15000 });
+  await one.tap('#begin');
+  await two.waitForSelector('body[data-at=play]');
+  await two.tap('#short'); await two.tap('#quick button');
+  await reads(one, '玩家 2集合');
+  check('chat: on a phone a quick line takes two taps, and no keyboard', await two.evaluate(() => document.activeElement === document.body || document.activeElement.id !== 'text'));
+  await two.tap('#write');
+  check('chat: a button opens the line', await two.evaluate(() => document.activeElement.id === 'text'));
+  await two.keyboard.type('这边');
+  await two.tap('#whom');
+  check('chat: other buttons of the form leave the keyboard open', await two.evaluate(() => document.activeElement.id === 'text') && await typing(two));
+  if (process.env.SHOTS) await two.screenshot({ path: `${process.env.SHOTS}/phone-typing.png` });
+  await two.tap('#typing button:last-child');
+  await reads(one, '玩家 2（频道 1）这边');
+  check('chat: and so is one to send', !(await typing(two)));
+  if (process.env.SHOTS) { await one.tap('#short'); await one.screenshot({ path: `${process.env.SHOTS}/phone.png` }); }
+  check('chat: no errors', !errors.length, errors.join(' | '));
+  await phone.close();
+}
+/** The sample on its server, which holds the room and plays nobody. */
+async function served(browser) {
+  const run = spawn('bun', ['examples/duo/server.mjs', '0', 'STAR'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const at = await new Promise((yes, no) => { let all = ''; run.stdout.on('data', (d) => { all += d; const m = /http:\/\/localhost:\d+\//.exec(all); if (m) yes(m[0]); }); setTimeout(() => no(new Error('the server did not start')), 10000).unref(); });
+    const context = await browser.newContext({ locale: 'en-US' }), errors = [];
+    const open = async (code = 'STAR') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${at}?meet=server#${code}`); return p; };
+    const note = (p, what) => p.waitForFunction((t) => new RegExp(t).test(document.getElementById('note').textContent), what);
+    const a = await open(), b = await open(), lost = await open('NOPE');
+    check('server: a page cannot open a room of its own', !(await a.locator('#open').isVisible()));
+    await lost.click('#join button'); await note(lost, 'no room');
+    for (const p of [a, b]) { await p.click('#join button'); await p.waitForSelector('body[data-at=lobby]'); }
+    await a.waitForFunction(() => document.querySelectorAll('#seats li').length === 2);
+    check('server: nobody is the host, and anybody may begin', !/host/.test(await a.locator('#seats').textContent()) && await a.locator('#begin').isEnabled() && await b.locator('#begin').isEnabled());
+    await b.click('#begin');
+    for (const p of [a, b]) await p.waitForFunction(() => duo().state?.players.length === 2);
+    const x = (p) => p.evaluate(() => duo().state.players.map((q) => q.x)), was = await x(b);
+    await a.keyboard.down('KeyD');
+    await b.waitForFunction((x) => duo().state.players[0].x > x + 150, was[0], { timeout: 5000 });
+    await a.keyboard.up('KeyD');
+    check('server: what one does is seen by the other', Math.abs((await x(a))[1] - was[1]) < 1);
+    await a.reload();
+    await a.waitForFunction(() => duo().state?.players[0].x > 0 && duo().me === 0, null, { timeout: 10000 });
+    check('server: whose page was loaded anew is back in the round', (await x(a))[0] > was[0] + 100);
+    await a.evaluate(() => duo().room.leave()); await b.waitForFunction(() => duo().room.seats.length === 1);
+    await b.waitForFunction(() => document.getElementById('hold').hidden);
+    check('server: the round goes on without whoever left', true);
+    run.kill(); await b.waitForFunction(() => /Trying to come back/.test(document.getElementById('note').textContent));
+    check('server: when it is gone, the page looks for it', true);
+    check('server: no errors', !errors.length, errors.join(' | '));
+    await context.close();
+  } finally { run.kill(); }
+}
 if (process.argv[2] !== 'parts') {
   const real = existsSync('services/meet/node_modules/.bin/wrangler');
   const html = readFileSync('examples/duo/out/index.html');
@@ -171,6 +314,9 @@ if (process.argv[2] !== 'parts') {
   else console.log('SKIP  services/meet is not installed');
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
+    if (process.argv[2] === 'chat') { await write(browser, at); throw null; }
+    await served(browser);
+    if (process.argv[2] === 'server') throw null;
     for (const [how, where] of [['tabs', 'tabs'], ...(real ? [['service', 'http://127.0.0.1:8799']] : [])]) {
       const context = await browser.newContext({ locale: 'en-US' });
       const errors = [];
@@ -227,6 +373,18 @@ if (process.argv[2] !== 'parts') {
       await Promise.all([hunt(host, 0.08), hunt(guest, 0.08)]);
       await host.waitForTimeout(400);
       check(`${how}: both have a star, and see the same score`, /^[1-9]\d*,[1-9]/.test(await read(host)) && (await read(host)) === (await read(guest)), `${await read(host)} and ${await read(guest)}`);
+      const back = async (p, id, score) => {
+        await p.reload();
+        await p.waitForFunction((id) => duo().me === id && duo().room.linked && duo().state, id, { timeout: 15000 });
+        await p.waitForTimeout(300);
+        return (await read(p)) === score && await p.locator('body').getAttribute('data-at') === 'play';
+      };
+      check(`${how}: a guest who loads the page anew is back in the round, with its score`, await back(guest, 1, await read(host)), await read(guest));
+      check(`${how}: and the host is told`, await host.waitForFunction(() => /Player 2 is back/.test(document.getElementById('note').textContent), null, { timeout: 3000 }).then(() => true, () => false));
+      await guest.evaluate(() => { for (const l of duo().room.links.values()) l.peer.pc.close(); });
+      await guest.waitForFunction(() => /Trying to come back/.test(document.getElementById('hold').textContent) && !document.getElementById('hold').hidden, null, { timeout: 9000 });
+      await guest.waitForFunction(() => duo().room.linked && document.getElementById('hold').hidden, null, { timeout: 9000 });
+      check(`${how}: and so is one whose connection broke`, (await read(guest)) === (await read(host)) && await host.evaluate(() => duo().room.host && !duo().room.seats[1].gone));
       // The host shows something else for a while: the guest goes on with the round, and the old host finds its place in it.
       const see = (p, state) => p.evaluate((state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); }, state);
       const leads = (p) => p.waitForFunction(() => duo().room.host, null, { timeout: 12000 });
@@ -241,6 +399,7 @@ if (process.argv[2] !== 'parts') {
       await guest.waitForFunction((x) => Math.abs(duo().state.players[0].x - x) > 100, x, { timeout: 5000 });
       await host.keyboard.up(x > 480 ? 'KeyA' : 'KeyD');
       check(`${how}: and the old one plays on as a guest`, true);
+      check(`${how}: under the same code the new host is found`, await guest.evaluate((c) => duo().room.code === c, code) && await back(host, 0, await read(guest)));
       // And back again, this time because its page is closed.
       await guest.close();
       await leads(host);
@@ -249,7 +408,8 @@ if (process.argv[2] !== 'parts') {
       await context.close();
     }
     await talk(browser, at);
-  } catch (e) { check('the sample runs through', false, e.message); }
+    await write(browser, at);
+  } catch (e) { if (e) check('the sample runs through', false, e.message); }
   finally { await browser.close(); server.close(); if (service) process.kill(-service.pid); }
 }
 console.log(failures ? `${failures} failed` : 'all passed');

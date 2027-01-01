@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { Atlas } from './atlas';
 import { WebGLPainter } from './painter';
 import type { Painter } from './painter';
+import { Same } from './same';
+import { Pace } from '../pace';
+import { picture, watch } from '../picture';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -26,6 +29,7 @@ export interface Light {
  */
 export class Stage {
   /** @internal */ readonly scene = new THREE.Scene();
+  /** @internal */ readonly same = new Same(this.scene);
   /** @internal */ readonly held = new THREE.Group();
   /** @internal */ readonly painter: Painter;
   private hands = new THREE.Scene();
@@ -38,16 +42,18 @@ export class Stage {
   private soft = new THREE.HemisphereLight();
   private sun = new THREE.DirectionalLight();
   private v = new THREE.Vector3();
-  /** How sharp it is drawn, as a share of what the screen can show. `ease` lowers it. */
+  /** How sharp it is drawn, as a share of what the screen can show. `ease` lowers it and never goes above what you have set. */
   sharp = 1;
-  private slow = 0;
-  private frames = 0;
-  private time = 0;
+  private pace = new Pace();
+  /** What the game has set, and what `ease` has made of it. */
+  private top = 1;
+  private eased = 1;
 
   /** `slant` is the way from the ground to a raised camera, as height and distance towards the viewer. `shadows` is how fine they are, 0 for none. */
   constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number);
   /** @internal */ constructor(canvas: HTMLCanvasElement, slant?: [up: number, back: number], shadows?: number, painter?: Painter);
   constructor(canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096, painter?: Painter) {
+    watch.staged = true;
     this.painter = painter ?? new WebGLPainter(canvas, shadows > 0);
     // Only what stands still throws shadows, so they are worked out once and again when it changes.
     this.shadowsChanged();
@@ -100,20 +106,18 @@ export class Stage {
   resize(w: number, h: number): void {
     this.w = w;
     this.h = h;
-    this.painter.size(w, h, Math.min(devicePixelRatio || 1, 2) * this.sharp);
+    this.painter.size(w, h, picture.scale() * this.sharp);
     this.eyes.aspect = this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
   }
-  /** Call with the time since the last picture. Rather less sharp than slow: true when it has just lowered it. */
+  /**
+   * Call for every picture with the time since the last one. Rather less sharp than slow, and sharp again when it can be: true when it
+   * has just changed. Where fewer pixels do not help, such as on a phone that saves its battery and shows only 30 pictures a second, it stays sharp.
+   */
   ease(ms: number, least = 0.5): boolean {
-    if (ms > 250) return false;
-    this.time += ms;
-    if (++this.frames < 60) return false;
-    this.slow = this.time / this.frames > 21 ? this.slow + 1 : 0;
-    this.time = this.frames = 0;
-    if (this.slow < 2 || this.sharp <= least) return false;
-    this.sharp = Math.max(least, this.sharp * 0.8);
-    this.slow = 0;
+    if (this.sharp !== this.eased) { this.top = this.sharp; this.pace = new Pace(); this.eased = this.sharp; }
+    if (!this.pace.tell(ms, picture.limit, this.top, least)) return false;
+    this.sharp = this.eased = this.pace.share(this.top, least);
     this.resize(this.w, this.h);
     // Another size empties the canvas, and it would be shown empty for as long as one picture.
     this.render();
@@ -148,14 +152,29 @@ export class Stage {
     this.v.set(x, y, z).project(this.camera);
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
+  /**
+   * Like `spot`, but never null: what is behind the camera comes far outside the window, on the side on which it is.
+   * For the arrow of `atEdge`, which needs to know where to point.
+   */
+  toward(x: number, y: number, z: number): [px: number, py: number] {
+    this.v.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    if (this.isEye && this.v.z > -1e-3) {
+      // Exactly behind, either side will do.
+      const side = this.v.x || 1e-6, k = (1e4 * (this.w + this.h)) / Math.hypot(side, this.v.y);
+      return [this.w / 2 + side * k, this.h / 2 - this.v.y * k];
+    }
+    this.v.set(x, y, z).project(this.camera);
+    return [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
+  }
 
-  render(): void { this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
+  render(): void { this.same.ready(this.camera); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
   /**
    * Draws everything there is once, also what is hidden now, so that the graphics card does not stop
    * to prepare it when it first shows in the middle of the game. It takes a moment: call it when all
    * is on the stage and the player still waits.
    */
   warm(): void {
+    this.same.ready(this.camera);
     const back: (() => void)[] = [];
     for (const all of [this.scene, this.hands]) all.traverse((o) => {
       const { visible, frustumCulled } = o, crowd = o as THREE.InstancedMesh, count = crowd.isInstancedMesh ? crowd.count : null;

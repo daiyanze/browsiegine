@@ -1,15 +1,115 @@
 # 操作
 
-游戏在你自己的网页上时，用 `Keys` 读键盘，用 `Thumbs` 读触屏，用 [`Pad`](#pad) 读手柄。游戏跑在别人的网页上时，前两样都换成 [`Input`](page.md#input)，它会挡住网页，不让网页也收到这些操作。
+`Controls` 把键盘、鼠标、触屏和手柄合成一套动作：游戏只写一次“跳”“开火”“移动”，玩家用哪种设备都行。只想单独用其中一种，也可以直接用 [`Keys`](#keys)、[`Thumbs`](#thumbs) 和 [`Pad`](#pad)。
 
-::demo controls 电脑上用 A D 和空格，可以连跳两次；手机上用两个拇指
+::demo controls 用键盘、两个拇指或手柄都能玩，可以连跳两次；点“设置”能改键，刷新后还在
+
+## Controls
+
+<!-- given: declare const thumbs: import('syndroo').Thumbs<any>; declare function pause(): void; -->
+```ts
+import { Controls } from 'syndroo';
+
+let playing = true;
+const controls = new Controls({
+  jump: { keys: ['Space'], pad: ['south'] },
+  fire: { keys: ['KeyJ', 'Mouse0'], pad: ['r2'] },
+  pause: { keys: ['KeyP'], pad: ['menu'], run: () => pause() },   // 命令：按下就执行
+}, {
+  on: () => playing,               // 现在要不要听玩家的
+  thumbs,                          // 触屏，见下面的 Thumbs；不做触屏就不写
+  save: 'my-game.controls',        // 玩家改过的键存在哪个名字下
+  change: (lost) => {              // 换了设备或改了键，该更新提示了
+    document.body.dataset.device = controls.device;
+    controls.caps();
+    if (lost) pause();             // 正在用的手柄断开了
+  },
+});
+
+function frame(): void {
+  controls.read();                 // 每一帧开头读一次
+}
+function step(): void {
+  const { x, y } = controls.move;  // 想往哪走，长度 0 到 1，向下为正
+  const jump = controls.hit('jump');    // 只在按下后的那一步是真
+  const fire = controls.down('fire');   // 一直按着就一直是真
+  controls.flush();                // 每一步读完后调用
+}
+```
+
+- 移动不用写：WASD、方向键、十字键、左摇杆和左手拇指都会变成 `move`。它们就是 `up` `down` `left` `right` 四个动作，写上同名的动作就能换掉，写 `{}` 就是不要。别的动作用了 W，W 就不再管移动。
+- 同时往两个方向走不会更快：斜着走时 `x` 和 `y` 各约 0.7。只看左右的游戏，把 `up` 和 `down` 写成 `{}`。
+- `aim` 是右摇杆，或者按钮以外的右手拇指。
+- 触屏按钮的 `data-b` 写动作的名字，例如 `data-b="jump"`。
+- 键盘写 [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code)，鼠标写 `Mouse0`（左键）、`Mouse1`（中键）、`Mouse2`（右键），手柄写[按位置起的名字](#pad)。
+- 带 `run` 的是命令，`on` 返回假时也会执行，适合暂停和静音。
+- `on` 变成假时，按着的都会自动松开，回来后要重新按。
+- 菜单用 `new Menu(controls.pad, …)`，见 [`Menu`](#menu)。
+- `Thumbs` 交给 `Controls` 后，不要再自己调用它的 `take`。`turned`、`poked` 这些照常能用。
+
+### 按钮提示
+
+`device` 是玩家现在用的：`keys`（键盘和鼠标）、`touch` 或 `pad`。玩家一换设备，`change` 就会运行。
+
+网页里写 `<kbd data-act="jump"></kbd>`，`caps()` 会填上现在该按的键：键盘上是 Space，Xbox 手柄上是 A，PlayStation 手柄上是 ✕。`data-act="move"` 是移动。一整句话用 `fill('按 {jump} 跳')`。用触屏时填的是空的，因为按钮自己就写着字。
+
+想换个说法，在第二个参数里写 `names: { Space: '空格', Mouse0: '左键' }`。
+
+### 玩家自己改键
+
+<!-- given: declare const controls: import('syndroo').Controls<'jump'>; declare const button: HTMLElement; -->
+```ts
+button.onclick = async () => {
+  button.textContent = '按一个键……';
+  await controls.ask('jump');              // 等玩家按下新的键或手柄按钮
+  button.textContent = controls.cap('jump');
+};
+```
+
+- 新的键要是别的动作在用，两个动作就对调。
+- 按 Esc 不改，这时得到假；`cancel()` 也一样。
+- 键盘和手柄各改各的，按的是哪种就改哪种。鼠标按钮和触屏按钮不能改。
+- `cap('jump', 'keys')` 和 `cap('jump', 'pad')` 分别给出两种设备上的名字，适合设置页。
+- `ask('jump', 'pad')` 只等手柄，`ask('jump', 'keys')` 只等键盘。
+- `suggest({ left: 'KeyJ' })` 换掉一开始的键，例如玩家给所有游戏统一设好的。玩家在这个游戏里改过的优先。
+- 改过以后，这个动作原来的键都不再管用，第二个键（例如方向键）也一样。提示里要写两个键时，先用 `keys('left')` 看看它们还在不在。
+- `reset()` 恢复成一开始的。
+- 让玩家查看和改掉所有按键的一页，现成的有 [`Guide`](guide.md)。整个设置页可以交给 [`Settings`](settings.md)。
+- 写了 `save` 就会记住。这个名字发布后不要改。
+
+### 震动
+
+`controls.rumble(0.5, 0.1)` 让手柄用一半的力震 0.1 秒；用触屏时震手机。不是每个手柄和浏览器都行，iPhone 上的网页不能震，所以别只靠它告诉玩家什么。
+
+### 别的来源
+
+`more` 接上其他能指方向的东西，例如手机的倾斜，或者 [`Input`](page.md#input) 的摇杆。给出长度 0 到 1 的方向，没有就给 `null`：
+
+<!-- given: import { Controls, Input } from 'syndroo'; declare const input: Input; -->
+```ts
+const controls = new Controls({ jump: { keys: ['Space'] } }, {
+  on: () => true,
+  more: { move: () => input.push() },
+});
+input.attach();   // 在建好 Controls 之后
+```
+
+`more` 里的 `acts` 给出现在按着的动作名，按钮就能从别处来，例如[另一部手机](remote.md)：`acts: () => remote.take()`。
+
+### 哪些设备能用
+
+- 键盘、鼠标、触屏，以及浏览器认得的手柄，见[浏览器的限制](#浏览器的限制)。
+- 把自己当成键盘或标准手柄的设备也能用，很多街机摇杆是这样。电视遥控器的方向键和确定键，如果电视的浏览器当成方向键和 `Enter` 发给网页，也能绑定。这两种没有用真机试过。
+- 方向盘和不标准的手柄还不行。
 
 ## Keys
+
+只读键盘。游戏跑在别人的网页上时换成 [`Input`](page.md#input)，它会挡住网页，不让网页也收到这些操作；触屏也一样。
 
 把按键映射成动作，规则只认动作。按键名是 [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code)，按位置算，所以换了键盘布局 WASD 还是那四个位置。
 
 ```ts
-import { Keys } from '@syndroo/engine';
+import { Keys } from 'syndroo';
 
 let playing = true;
 const keys = new Keys({ KeyA: 'left', KeyD: 'right', Space: 'jump' }, () => playing);
@@ -31,7 +131,7 @@ function step(): void {
 
 <!-- given: declare function pause(): void; -->
 ```ts
-import { onPress } from '@syndroo/engine';
+import { onPress } from 'syndroo';
 
 onPress((e) => { if (e.code === 'KeyP') pause(); });
 ```
@@ -50,7 +150,7 @@ onPress((e) => { if (e.code === 'KeyP') pause(); });
 
 <!-- given: declare const sound: { wake(): void }; -->
 ```ts
-import { Thumbs } from '@syndroo/engine';
+import { Thumbs } from 'syndroo';
 
 const thumbs = new Thumbs<'jump' | 'fire'>(
   document.querySelector('#pad')!, document.querySelector('#stick')!,
@@ -85,7 +185,7 @@ function step(): void {
 ::demo pad 接上手柄，按一下任意键，提示就会换成手柄的；没有手柄也能用键盘玩
 
 ```ts
-import { Pad } from '@syndroo/engine';
+import { Pad } from 'syndroo';
 
 let playing = true;
 const pad = new Pad({ south: 'jump', r2: 'fire' }, () => playing, (lost) => {
@@ -134,13 +234,42 @@ function step(): void {
 - 只认浏览器认得的手柄（`mapping` 是 `standard`）。别的手柄按钮位置不定，会被忽略。安卓上 `mapping` 是空的也认，只要至少有 16 个按钮和 4 个轴：Chrome 已经按标准顺序排好，只是没有标明。
 - 只有 https 和本机的网页能保证读到手柄。放在别的网站的内嵌框里时，框上最好写 `allow="gamepad"`。
 
+## Typing
+
+游戏里打字用的输入框，比如发[聊天](lan.md#文字聊天)。输入框是你自己网页上的，`Typing` 管它什么时候出现、按键归谁。
+
+```html
+<form id="chat"><input maxlength="120" aria-label="聊天"><button>发送</button></form>
+<button id="write">聊天</button>
+```
+
+<!-- given: import type { Chat } from 'syndroo/lan'; declare const chat: Chat, playing: boolean; -->
+```ts
+import { Typing } from 'syndroo';
+
+const typing = new Typing(document.querySelector<HTMLInputElement>('#chat input')!, {
+  on: () => playing,                            // 现在能不能用回车打开
+  say: (text) => chat.say(text) !== 'soon',     // 返回 false 就留在输入框里
+});
+document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
+```
+
+- 电脑上按回车打开，再按一次发送并收起；`Esc` 或点别处收起，打了一半的字还在。
+- 打字时游戏收不到按键，正按着的键会先松开，角色不会一直走。`Keys` 和 `Input` 都不用另外处理。
+- 中文、日文输入法里按回车选字，不会误发。
+- 手机上没有回车可按，给一个按钮调用 `open`。要在点击里调用，否则键盘不会弹出来。
+- 输入框放在 `form` 里时，整个 `form` 一起显示和隐藏。点里面别的按钮，手机键盘不会收起。
+- 手机键盘会挡住屏幕下半部分，输入框放在上面。字不要小于 16 像素，否则 iPhone 会放大网页。
+- 和 `Input` 一起用时，要在它的 `attach` 之前建。
+- 在 Chrome、Safari 和手机模拟器里测过，也在一部真 iPhone 上打过英文。真 iPhone 的中文、日文输入法和真的安卓手机还没有试过。
+
 ## Menu
 
 用手柄操作普通网页按钮做的菜单。十字键或左摇杆移动焦点，确定键点下去，右摇杆滚动。按钮不用改，原来的 `click` 照样触发。
 
-<!-- given: import { Pad } from '@syndroo/engine'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
+<!-- given: import { Pad } from 'syndroo'; declare const pad: Pad; declare const panel: HTMLElement; declare function resume(): void; -->
 ```ts
-import { Menu } from '@syndroo/engine';
+import { Menu } from 'syndroo';
 
 const menu = new Menu(pad, () => (panel.hidden ? null : panel), resume);
 

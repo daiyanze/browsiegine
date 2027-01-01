@@ -1,4 +1,4 @@
-import { Loop, fillWindow } from '@syndroo/engine';
+import { Loop, fillWindow } from 'syndroo';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;

@@ -1,4 +1,4 @@
-import { Synth } from '@syndroo/engine';
+import { Synth } from 'syndroo';
 
 const sound = new Synth({
   // wave, from Hz, to Hz, seconds, loudness

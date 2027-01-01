@@ -4,7 +4,7 @@ export type { Eye, Light, Raised } from './stage';
 export { Stage } from './stage';
 export type { Spot } from './atlas';
 export { Atlas } from './atlas';
-export type { Side } from './faces';
+export type { Place, Side, Sides, Tube } from './faces';
 export { Faces } from './faces';
 export type { SeaLook } from './sea';
 export { Shapes } from './shapes';

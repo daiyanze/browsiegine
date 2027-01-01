@@ -17,19 +17,32 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 要做的事 | 用什么 |
 |---|---|
 | 按固定步长跑规则，画面照样顺滑 | [Loop](rules.md) |
-| 键盘和两个拇指的触屏操作 | [Keys、Thumbs](controls.md) |
+| 标题、暂停、结束画面，切走自动暂停，各种屏幕都放得下 | [Shell](shell.md) |
+| 音量、静音、震动、语言、省电和改键，自动记住 | [Settings](settings.md) |
+| 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
+| 玩家随时能查按键，觉得不顺手当场就改 | [Guide](guide.md) |
+| 倾斜手机、麦克风、摄像头 | [Motion、Mic、Webcam](sense.md) |
+| 背景音乐循环，换曲时淡入淡出 | [Music](sound.md#music) |
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
+| 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
-| 镜头、特效、像素角色 | [Camera、Bits、Figures](draw.md) |
 | 让玩家用自己的 AI 做关卡、武器、故事 | [AI 工坊](workshop.md) |
+| 让玩家自己加内容，联机时也能一起用 | [ModKind、ModFrame、SharedMods](mods.md) |
+| 显示几秒的提示、指向画面外目标的箭头 | [Notice、atEdge](hud.md) |
+| 镜头、特效、像素角色、动画 | [Camera、Bits、Figures、Moves、Tween](draw.md) |
+| 夜晚、灯光、被墙挡住的视线 | [Dark、sight](draw.md#明暗) |
+| 撞墙、站上平台、子弹打中 | [moveRound、moveBody、firstHit](collide.md) |
 | 斜看的场地和会弹会滚的球 | [GroundView、stepBall](ball.md) |
 | 有墙的格子地面、寻路、视线 | [Grid](grid.md) |
 | 3D 世界 | [Stage 和它的伙伴](solid.md) |
 | 把网页变成地图 | [PageMap、PageFx](page.md) |
 | 同一个 Wi-Fi 下几个人一起玩 | [Room、Match、Voice](lan.md) |
+| 分队：自己选、随机、平均 | [Teams](teams.md) |
+| 一台机器只当服务器，不用玩 | [ServerRoom](server.md) |
+| 手机当手柄，画面在电脑上 | [Remotes、Handset](remote.md) |
 
 ## 它没有什么
 
 没有编辑器，没有场景文件，没有现成的物理世界、动画系统和界面组件。每个部分都是一个小类，互相不依赖，只用一个也可以。没用到的部分不会进你的成品。
 
-引擎现在是 0.1，接口还会变。所以请在自己的游戏里[写明用哪一次提交](start.md#装上)，想换的时候再换。
+引擎还在 0.x，接口还会变。你的游戏会[停在装好的版本](start.md#装上)，想换的时候再换。

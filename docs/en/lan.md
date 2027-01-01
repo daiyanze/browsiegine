@@ -1,15 +1,15 @@
 # Playing on one network
 
-One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `@syndroo/engine/lan`, so that games for one player stay as small as they are.
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are. For a computer that is only the server and does not play, see [A server](server.md).
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
-The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby, voice and touch.
+The two players of this example share one page, but their connection is real. For a whole game see [examples/duo](https://github.com/daiyanze/syndroo/tree/main/examples/duo), with a room code, a QR code, a lobby, voice, chat and touch.
 
 ## Opening and joining a room
 
 ```ts
-import { LanError, meet, Room } from '@syndroo/engine/lan';
+import { LanError, meet, Room } from 'syndroo/lan';
 
 const about = {
   game: 'mygame', version: 1,           // others cannot come in
@@ -44,9 +44,9 @@ A game that only wants to pass messages and keeps itself in step needs no more t
 
 The rules run on the host alone. Guests send what they do in every step, get the state after every step and draw it at once. When the network itself takes no time, only the wait for the next frame is left: about 8 milliseconds on average at 60 frames, and half of that at 120.
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; import { Loop } from '@syndroo/engine'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; import { Loop } from 'syndroo'; type Act = { x: number; jump: boolean }; type State = { players: { id: number; x: number; y: number; aim: number }[] }; declare const room: Room, sim: { s: State; step(i: Record<number, Act>): void }, loop: Loop, readKeys: () => Act, playSound: (e: string) => void, draw: (s: State | null) => void; -->
 ```ts
-import { Match } from '@syndroo/engine/lan';
+import { Match } from 'syndroo/lan';
 
 const match = new Match<State, Act>(room, {
   read: () => readKeys(),                    // every device: what its player does in this step
@@ -69,17 +69,29 @@ const frame = (dt: number) => {
 - When an input is late, the last one goes on. `hold` takes out what must count only once, such as a jump.
 - Numbers in `glide` move smoothly from one state to the next, and those in `turn` are angles that go the short way round. A change of more than `leap` is a jump.
 - Until the next state is there, numbers in `glide` and `turn` go on as fast as before, for 4 steps at most, and then glide to where they should be. After a sudden turn that may show as a slight bounce.
-- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later.
+- With very many things and a busy network, `every: 2` or `3` sends the state less often and shows it later. A Wi-Fi that is crowded for a while needs nothing from you, see [When the Wi-Fi is crowded](#when-the-wi-fi-is-crowded).
 - The state is [plain data](rules.md#one-convention) without `NaN` or infinity, and numbers keep three decimals. Give things in lists an `id`, so that they are matched.
 - Sounds and sparks are not in the state. The host says `match.tell(e)`, and `told` runs on a guest when its picture gets there.
 - The door closes when a round begins. With `late: true` others may still come in.
 - For another round call `match.end()`, then make a new `Match` on every device with the same new number as its last argument.
 
+### When the Wi-Fi is crowded
+
+With many players, what runs out first is how many messages a second the Wi-Fi can carry. Once it is full they wait in line, and the picture gets later and later. When the host finds that everybody's answers take longer, all go from 60 messages a second to 30 together, and back again when there is room. The game has to do nothing, and no input is lost.
+
+- Otherwise all is as before, with a message in every step. Up to four players never send less.
+- While less is sent the picture is about 30 milliseconds late, but it does not get later and later. `match.slowed` is `true` then, so a game can suggest a 5 GHz Wi-Fi, or a cable for the host.
+- After about 5 seconds without a crowd it tries to go back. If that was too early it sends less again at once, and waits twice as long the next time, a minute at most.
+- With far too many players even 30 is too much, and only fewer players help.
+- `crowd: false` turns it off. To change what counts as crowded, give the numbers that differ, such as `crowd: { late: 6 }`. Only those of the host count. `CROWD` has all of them and says what they mean.
+
+The numbers come from a made-up Wi-Fi. Nobody has tried them with a room full of real phones yet.
+
 ### The own player moves at once
 
 By default guests see themselves move only when the host has answered. With `own`, for games of action, the own player moves at once and glides to where the host has it when the answer is there. Billiards or cards do not need it, and without it all stays as it was.
 
-<!-- given: import type { Rules } from '@syndroo/engine/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
+<!-- given: import type { Rules } from 'syndroo/lan'; type Act = { x: number }; type Player = { id: number; x: number; vx: number }; type State = { players: Player[] }; declare const sim: { s: State }, readKeys: () => Act; -->
 ```ts
 // One step of one player. The rules of the host and the guess of a guest are the same function.
 function walk(p: Player, a: Act) {
@@ -110,7 +122,7 @@ When the host looks at another tab or locks the phone, the browser stops the gam
 
 With `handover: true` one of the guests takes over when the host leaves, drops out or looks at something else for too long, and the round goes on.
 
-<!-- given: import { Rng } from '@syndroo/engine'; import type { Meet, Rules } from '@syndroo/engine/lan'; import { Match, Room } from '@syndroo/engine/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
+<!-- given: import { Rng } from 'syndroo'; import type { Meet, Rules } from 'syndroo/lan'; import { Match, Room } from 'syndroo/lan'; type Act = { x: number }; type State = { players: { id: number; x: number }[]; chance: number }; declare const lobby: Meet, rules: Rules<State, Act>, newSim: () => { s: State; rng: Rng }, show: (text: string) => void; let sim: { s: State; rng: Rng }; -->
 ```ts
 const room = await Room.open({ game: 'mygame', version: 1, meet: lobby, handover: true });
 
@@ -129,19 +141,62 @@ room.on('host', (id) => show(id === room.me ? 'You are the host now' : `Player $
 - Seats stay the same, but the host need not be 0 and may change. Ask `room.host` and `room.lead`.
 - When the host leaves or closes the page, somebody follows almost at once. After silence, or when the host looks at something else or locks the phone, it takes 5 seconds. Before a round, silence has to last 15 seconds, and looking away does not count.
 - The lowest seat follows whose player is not looking at something else. It takes over the door and the code as well.
-- A host who is back within 15 seconds still has the seat and plays on as a guest. After that there is no way in, and `ended` says so.
-- No two hosts ever lead the same people. With three or more, a device that alone lost the network gets `ended` and does not become a host. With two, nobody can tell whose line broke, so both may play on alone, and become one round again only if they connect within 15 seconds.
+- A host who is back within 15 seconds still has the seat and plays on as a guest. After that there is no way in, and `ended` says so, unless there is `back`, see below.
+- No two hosts ever lead the same people. With three or more, a device that alone lost the network gets `ended` and does not become a host. With two, nobody can tell whose line broke, so both may play on alone, and become one round again only if they connect within 15 seconds. With `back` that does not happen.
 - Guests are connected to each other beforehand, so none of this needs the meeting service. If two of them cannot reach each other, one has to leave when the host changes.
 - What is said with `say` or `tell` just then may get lost, and the last few steps may be played again.
 - Everybody in the room has to be trusted: a game that was tampered with can make itself the host.
+
+### Coming back after dropping out
+
+With `back: 60` the seat of somebody who dropped out is kept for 60 seconds. The device comes back by itself, and so does a page that was loaded anew, into the same seat with the same score.
+
+<!-- given: import type { Meet } from 'syndroo/lan'; import { Room } from 'syndroo/lan'; declare const lobby: Meet, enter: (room: Room) => void, begin: (round: number) => void, show: (text: string) => void; -->
+```ts
+const about = { game: 'mygame', version: 1, meet: lobby, handover: true, back: 60 };
+
+function listen(room: Room) {
+  room.on('seats', (all) => { for (const s of all) if (s.gone) show(`Player ${s.id} is reconnecting`); });
+  room.on('link', (up) => {                  // this device dropped out, or is back
+    show(up ? 'Connected again' : 'Trying to come back');
+    if (up && room.round !== null) begin(room.round);   // the same number as before needs no new Match
+  });
+}
+
+// The page was just opened: back to the room it was in, if there was one.
+if (Room.before(about)) {
+  const room = await Room.back(about);       // throws a LanError if there is no way back
+  listen(room);
+  enter(room);
+  if (room.round !== null) begin(room.round);           // they are playing: make a Match with this number
+}
+```
+
+| For coming back | What it does |
+|---|---|
+| `gone` in `seats` | This player dropped out, and the seat is kept |
+| `linked`, `on('link')` | Whether this device is connected; it dropped out or is back |
+| `round` | The number of the match that is on, or `null` |
+| `Room.before(about)` | The code of the room this page was just in, or `''` |
+| `Room.back(about)` | Goes back to it, trying for 20 seconds at most. A `why` of `closed` means that the seat is not kept any more |
+
+- Whoever dropped out has no input, but the rules should leave that player in. A game that takes players out by `seats` should wait until the seat is really gone.
+- A seat is free at once when its player leaves with `leave`. A page that is closed looks just like one that is loaded anew, so that seat is kept. The host can give a seat free earlier with `remove(id)`.
+- When the time is up, the device that dropped out gets `ended` with `lost`.
+- The way back goes by the meeting service, so the code stays taken during a round. Nobody new comes in by it. A device that lost the local network but still has the internet tries until the time is up.
+- **It is best together with `handover`.** When the host drops out, somebody else takes over, and the old host comes back as a guest. With only two, the other one first asks whether the host is still there and takes over only if not: about 6 seconds after a crash, about 10 when the host is offline. Should there be two hosts after all, they become one round again once they are connected, and the one who took over last counts.
+- Without `handover` the round is over when the host loads the page anew. A host whose network is gone for a while does no harm, because the guests wait.
+- When everybody is offline at once, the round goes on too: whoever is back first is the host, and the others come back to it.
+- The voice connects again by itself, but after loading the page anew the microphone has to be opened again. The chat brings what was missed in the last 30 seconds; a page that was loaded anew has lost the lines from before.
+- What proves whose seat it is stays in the browser of that device. With `handover` every device in the room knows it for all seats, because any of them may become the host.
 
 ## Talking
 
 People in one room can talk. Every device makes a `Voice`, and the sound goes straight from one to the other without a server. Games that make none do not carry the code.
 
-<!-- given: import type { Room } from '@syndroo/engine/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, button: HTMLButtonElement, show: (text: string) => void; -->
 ```ts
-import { MicError, Voice } from '@syndroo/engine/lan';
+import { MicError, Voice } from 'syndroo/lan';
 
 const voice = new Voice(room, 'all');        // in the channel all, hearing the others at once
 
@@ -165,6 +220,7 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `shut`, `close` | Closes the microphone but goes on listening; leaves the talk. Leaving the room does that by itself |
 
 - **Push to talk**: begin with `muted = true`, set it to `false` when the key goes down and back when it comes up.
+- **Only the own team**: give each team a channel of its own, see [Teams](teams.md#only-the-own-team-hears-you).
 - **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
 - Echo cancellation, noise suppression and automatic gain are on. They are those of the browser.
 - Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do.
@@ -180,11 +236,57 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `busy` | There is one, but it cannot be used now. Another program may have it |
 | `unsupported` | The browser cannot do it, or the page was not opened over https |
 
+## Writing
+
+People in one room can write to each other, to everybody or only to their own channel. Every device makes a `Chat`, and the lines go the same way as the game does, over no server. The engine only sends and receives them; how they look is up to the game.
+
+<!-- given: import type { Room } from 'syndroo/lan'; declare const room: Room, list: HTMLElement, show: (text: string) => void; -->
+```ts
+import { Chat } from 'syndroo/lan';
+
+const chat = new Chat(room, {                // make it on entering; earlier lines do not come
+  channel: 'red',
+  quick: { gather: 'Gather here', wait: 'Wait for me' },   // everybody reads these in their own language
+});
+
+chat.on('line', (line) => {                  // a new one, the own ones too
+  const p = document.createElement('p');
+  p.textContent = `${line.from}: ${line.text}`;   // never innerHTML
+  list.append(p);
+});
+if (chat.say('Hello') === 'soon') show('Too many at once');
+chat.say('Go left', { channel: true });      // only to those in the same channel
+chat.quick('gather');
+```
+
+| Of a chat | What it does |
+|---|---|
+| `say(text, { channel })`, `quick(name, { channel })` | Says a line; says one of the quick ones |
+| `lines` | What was said in this room so far, the last 100 at most |
+| `channel` | Where this player is, `''` for nowhere. It is apart from that of the voice; to keep them the same, set both |
+| `mute(id, on)`, `muted(id)` | Blocks one player and takes away the lines that are there. Only on this device, and that player does not learn of it |
+| `on('line')`, `on('change')` | A new line came; the lines, the channel or who is blocked changed |
+| `close` | Leaves the chat. Leaving the room does that by itself |
+
+`say` and `quick` tell what became of it: `ok` it was sent, `empty` there was nothing in it, `soon` too many in a short time, `nowhere` this player is in no channel, `over` the room has ended.
+
+- **Show it with `textContent`.** Others can send anything, and as HTML it could take over the page.
+- A line has 120 letters at most, and line breaks become spaces. Five can go at once, then one every 1.5 seconds. A game that was tampered with and floods the others is cut off by those who receive it.
+- With `handover` nothing is lost when the host goes: what is said in those seconds arrives once the new host is there, and only once.
+- A line for a channel only goes to those in it, but by way of the host's device. A host with a game that was tampered with could read it. That is different from the voice.
+- Nothing is kept once the page is closed. The engine does not filter bad language.
+
+For the line to type in there is [`Typing`](controls.md#typing), which takes care of the Enter key, input methods and the keyboard of a phone.
+
 ## Finding each other
 
-A browser cannot look for devices nearby, so a small service passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
+A browser cannot look for devices nearby, so a small service, also used to come back after dropping out, passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
+
+## Mods
+
+The host picks mods and the others get the same ones once they agree, or everybody brings their own. See [Mods with friends](mods.md).
 
 ## Only on one network
 
@@ -208,4 +310,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-The automatic tests only run in Chrome. Safari, real phones, real Wi-Fi and real microphones have not been tried yet.
+Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Real phones, real Wi-Fi and real microphones have not been tried yet.

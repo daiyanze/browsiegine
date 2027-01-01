@@ -6,7 +6,7 @@
 
 <!-- given: declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; -->
 ```ts
-import { Loop } from '@syndroo/engine';
+import { Loop } from 'syndroo';
 
 const loop = new Loop((dt) => {
   loop.steps(dt, () => { sim.step(read()); });   // 规则，每秒 60 步
@@ -24,6 +24,7 @@ loop.start();
 | `between` | 画面处在最后两步之间的哪里，0 到 1 |
 | `rest` | 暂停结束时调用，暂停的时间不算 |
 | `reset` | 新开一局时调用，不留上一局的零头 |
+| `due(moves)` | 这一帧要不要重画，见[省电](#省电) |
 
 不需要固定步长的游戏可以只用 `dt`，不调用 `steps`。
 
@@ -34,6 +35,54 @@ loop.start();
 ::demo between 上面没有补间，下面有补间
 
 做法是每一步开始时记下旧位置，画的时候取 `旧 + (新 - 旧) * loop.between`。代价是画面比规则晚不到一步，60 步时约 17 毫秒。
+
+## 省电
+
+暂停页后面的画面不动，但每帧照样重画一遍的话，和正在玩一样费电。用 `due` 问一声这一帧要不要画：
+
+<!-- given: import { Loop } from 'syndroo'; declare const sim: { step(i: unknown): void }; declare function read(): unknown; declare function draw(between: number, dt: number): void; declare const playing: boolean; -->
+```ts
+const loop = new Loop((dt) => {
+  if (playing) loop.steps(dt, () => { sim.step(read()); });
+  if (loop.due(playing)) draw(loop.between, dt);
+});
+```
+
+参数是现在有没有东西在动。不动以后它还会说半秒“要画”，窗口变了、玩家按了什么，也再画半秒，所以改窗口大小不会留下空画布。标题后面有演示、联机时别人还在玩，都算在动。
+
+正在玩的时候，费电的是每秒画多少次、每次画多少像素。两样都可以设上限，整个网页一起生效：
+
+```ts
+import { picture } from 'syndroo';
+
+picture.fps = 60;      // 每秒最多画 60 次，0 是屏幕能画多少就画多少（默认）
+picture.sharp = 1.5;   // 每个 CSS 像素最多 1.5 个画布像素，默认 2
+```
+
+- `Loop` 按 `fps` 跳过多余的帧，规则走得一样快。在 120 Hz 的屏幕上，60 就是少画一半，手感也会差一点，所以最好让玩家自己选，见[设置](settings.md#省电的两项)。
+- 开着和朋友联机的房间时，`fps` 不起作用，不然每个人看到别人都会晚一点。游戏不用 `Room`、自己连线的，联机时写 `picture.together = true`，结束后改回来。
+- `fillWindow` 和 `Stage` 自己会按 `sharp` 来。改了它，窗口会收到一次 `resize`，画布就重新铺一遍。自己定画布大小的，用 `picture.scale()` 代替 `devicePixelRatio`。
+
+## 画不动时降低清晰度
+
+弱一点的手机，或者发热以后的手机，可能来不及画完所有像素。宁可糊一点，也不要卡。写一行，2D 游戏就会自己调：
+
+```ts
+import { autoSharp } from 'syndroo';
+
+autoSharp();
+```
+
+::demo sharp 按住画面，假装每个像素都很费时间。数字是现在的清晰度，过两秒会降，松开后会慢慢升回来
+
+- 连续两秒达不到每秒约 48 帧，就降一级，每边少两成像素。最低到一半，并且每个 CSS 像素至少留 0.75 个画布像素，字还能看清。
+- 顺畅了 8 秒，就试着升一级。升了又慢就退回去，下次隔两倍的时间再试，最多隔 5 分钟，所以不会忽清忽糊。
+- 降了也没变快，就恢复原样。手机的省电模式只给每秒 30 帧，或者慢在规则上，都是这样。试的那两三秒画面会糊一下，之后至少 30 秒不再试。
+- 它靠 `start` 过的 `Loop` 看快慢，靠 `resize` 事件让画布换大小，所以画布要在 `resize` 里用 `fillWindow` 或 `picture.scale()` 重新定大小。默认不开，`autoSharp(false)` 关掉。
+- `picture.eased` 是现在留下的比例，1 是没有降。
+- 网页里有 `Stage` 时它不起作用。3D 用 [`stage.ease`](solid.md)，规则一样，而且盖在上面的字不会变糊。
+
+声音不用管：`Synth`、`Clips` 和 `Stereo` 安静 20 秒后自己关掉声卡，下一个声音再打开。
 
 ## 一条约定
 
