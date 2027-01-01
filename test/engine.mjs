@@ -32,10 +32,11 @@ Object.assign(globalThis, {
 const page = new EventTarget();
 globalThis.addEventListener = page.addEventListener.bind(page);
 globalThis.removeEventListener = page.removeEventListener.bind(page);
+globalThis.dispatchEvent = page.dispatchEvent.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Notice, atEdge, Rng, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Notice, atEdge, Rng, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, autoSharp, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -63,6 +64,52 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Notice, atEdge,
     const r = rate(hz, fps);
     check(`a screen of ${hz} Hz shows ${want} when ${fps || 'all'} are wanted, and time runs as fast`, Math.abs(r.fps - want) < 0.3 && Math.abs(r.secs - 20) < 0.1 && r.wide < 2.2 / (fps || hz), JSON.stringify(r));
   }
+}
+{
+  // Devices that are made up: what the rules take, what all pixels at full sharpness take, and how long the screen needs for a picture at least.
+  globalThis.devicePixelRatio = 2;
+  const device = (secs, on, { stage = false, draws = () => true } = {}) => {
+    const said = []; let t = 1000, blank = 0, empty = false;
+    const size = () => { empty = true; said.push(+picture.eased.toFixed(2)); };
+    addEventListener('resize', size);
+    autoSharp();
+    const loop = new Loop(() => { if (draws(t / 1000 - 1)) empty = false; else if (loop.due(false)) empty = false; if (empty) blank++; });
+    loop.start();
+    const steady = [];
+    while (t < 1000 + secs * 1000) {
+      const { rules = 3, pixels, beat = 1000 / 60 } = on(t / 1000 - 1), f = frames; frames = [];
+      t += Math.ceil(Math.max(rules, pixels * (picture.scale() / 2) ** 2) / beat - 1e-6) * beat;
+      for (const g of f) g(t);
+      steady.push(picture.eased);
+    }
+    loop.stop(); removeEventListener('resize', size);
+    const at = (share) => steady.filter((v) => Math.abs(v - share) < 0.01).length / steady.length, last = picture.eased;
+    autoSharp(false);
+    return { said, last, at, blank, after: picture.scale() };
+  };
+  const quick = device(120, () => ({ pixels: 8 }));
+  check('a quick device stays sharp', !quick.said.length, quick.said.join());
+  const slow = device(600, () => ({ pixels: 20 }));
+  check('one that is a little slow is drawn a step less sharp, and seldom tried sharper', slow.at(0.8) > 0.95 && slow.said.length < 15, slow.said.join());
+  const slower = device(600, () => ({ pixels: 30 }));
+  check('one that is slower goes further down', slower.at(0.64) > 0.8, slower.said.join());
+  const weak = device(300, () => ({ pixels: 300 }));
+  check('and never below half', Math.min(...weak.said) === 0.5, weak.said.join());
+  const saving = device(600, () => ({ pixels: 5, beat: 1000 / 30 }));
+  check('a phone that saves its battery with 30 pictures a second is sharp again after seconds', saving.at(1) > 0.99 && saving.last === 1, saving.said.join());
+  const rules = device(600, () => ({ rules: 25, pixels: 5 }));
+  check('and so is a game whose rules take long', rules.at(1) > 0.95 && rules.last === 1, rules.said.join());
+  const hot = device(900, (s) => ({ pixels: s > 60 && s < 200 ? 22 : 12 }));
+  check('once it has cooled down it is sharp again', hot.said.includes(0.8) && hot.last === 1, hot.said.join());
+  check('the canvas is never shown empty', ![slow, slower, weak, saving, rules, hot].some((r) => r.blank));
+  check('turned off, all is sharp at once', slower.after === 2 && weak.after === 2);
+  const still = device(300, () => ({ pixels: 20 }), { draws: (s) => s < 5 });
+  check('what stands still and is not drawn says nothing about the pace', still.said.join() === '0.8', still.said.join());
+  picture.fps = 30;
+  const wanted = device(60, () => ({ pixels: 5 }));
+  picture.fps = 0;
+  check('fewer pictures because the player wants fewer are not slow', !wanted.said.length, wanted.said.join());
+  delete globalThis.devicePixelRatio;
 }
 {
   let moves = true, drawn = 0, t = 0;

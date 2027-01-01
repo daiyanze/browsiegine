@@ -59,6 +59,10 @@ const [rough, calm] = await tab.evaluate(() => [0, 1].map((much) => {
 await tab.evaluate(() => sea.calm(0));
 check('calm water does not glitter', rough > 20 && calm < rough / 10, `${calm} / ${rough}`);
 const eased = await tab.evaluate(() => { const gl = document.querySelector('canvas').getContext('webgl2'), mid = () => { const p = new Uint8Array(4); gl.readPixels(gl.drawingBufferWidth >> 1, 9, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p]; }; shot(0, 0); let n = 0; while (!stage.ease(40) && ++n < 400); return { n, wide: gl.drawingBufferWidth, now: mid() }; });
+// 40 ms at first, and as quick as can be once it is less sharp. Where that does not help it gives up.
+const back = await tab.evaluate(() => { const gl = document.querySelector('canvas').getContext('webgl2'), run = (ms, most) => { for (let i = 0; i < most; i++) if (stage.ease(ms)) return gl.drawingBufferWidth; return 0; }; const up = [run(16, 2000)]; stage.sharp = 0.8; const down = []; for (let i = 0; i < 600; i++) if (stage.ease(34)) down.push(+stage.sharp.toFixed(2)); return { up, down, now: stage.sharp }; });
+check('and sharp again when it can be', back.up[0] === 400, JSON.stringify(back));
+check('where fewer pixels do not help it goes back to what the game has set, and not above', back.down.at(-1) === 0.8 && back.now === 0.8 && Math.min(...back.down) === 0.5, JSON.stringify(back));
 check('less sharp, the picture is still there at once', eased.wide < 400 && eased.now[2] > 60 && eased.now[3] === 255, JSON.stringify(eased));
 check('no errors', !wrong.length, wrong.join(' '));
 await browser.close();
