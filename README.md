@@ -55,6 +55,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
 - `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮。
 - `test/settings.mjs` 检查 `Settings`：设置页上的按钮、实际多响、改键、外面的网页统一控制，以及下次打开还记得。
+- `test/guide.mjs` 检查 `Guide`：操作说明页怎么打开和关掉，按键跟着设备变，当场改键，和朋友一起玩时不停下。
 - `test/fit.mjs` 检查 `Fit`：画面放不下时先收紧、再把设定收成按钮，转方向、换语言后重新排。
 - `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，不用真设备。
 - `test/mods.mjs` 用真的浏览器检查 Mod：写错时报的位置和行号对不对，坏的 Mod 会不会拖垮游戏，能不能联网或读到网页的存储。
@@ -63,7 +64,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/handover.mjs` 会让房主退出、崩溃、睡着或断网，看别人能不能接着当，聊天会不会丢，约半分钟。
 - `test/back.mjs` 会让人断网、刷新或关掉网页，看能不能回到原来的座位，两个房主会不会合成一局，约半分钟。
 - `test/phone/lan.ts` 是量真 Wi-Fi 能几个人一起玩的网页 `/lan.html`：一台开房间，其他扫码，从 4 人测到最多 32 人，每台手机会假扮几个人，最后复制结果。它要连配对服务，用 `MEET=https://… bun run docs` 写进去，或在网址后加 `?meet=https://…`。`test/lan-page.mjs` 只检查这一页能从头走到尾，不看快慢。
-- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/fit.mjs`、`test/settings.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/together.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
+- `test/solid.mjs`、`test/hop.mjs`、`test/docs.mjs`、`test/typing.mjs`、`test/controls.mjs`、`test/shell.mjs`、`test/fit.mjs`、`test/settings.mjs`、`test/guide.mjs`、`test/senses.mjs`、`test/assets.mjs`、`test/mods.mjs`、`test/together.mjs`、`test/handover.mjs`、`test/back.mjs` 和 `test/lan.mjs` 要用 Playwright 和 Chrome，路径写在文件开头。
 - 每个 PR 都会在 GitHub 上跑 `.github/workflows/browsers.yml`：Chrome 跑全部测试，WebKit 跑它能跑的，再在 Mac 的 Safari、iPhone 模拟器和安卓模拟器里打开 `test/phone/page.ts` 真的点一遍。做法和命令写在 `test/phone/run.mjs` 开头。加了新功能，在 `page.ts` 里也加一项；文档的例子会自动跟着试。
 - 真手机打开 https://staging.syndroo.com/check.html ，照着提示点，最后把结果复制下来。传感器、麦克风、摄像头和声音好不好听，只有这样才试得到。
 - 量真手机有多快，打开 https://staging.syndroo.com/speed.html ：反复画 2D 和 3D 的场景 10 分钟，看发热后会不会变慢，最后复制结果。代码在 `test/phone/speed.ts`；`test/speed.mjs` 只检查这一页能从头走到尾，不看快慢。
