@@ -1,4 +1,5 @@
 <div class="two"><section aria-label="{{The host|房主}}"><div id="host"></div><button id="mix">{{Shuffle|随机分队}}</button><button id="even">{{Make even|平均分队}}</button></section><section aria-label="{{A friend|朋友}}"><div id="guest"></div></section></div>
+<output id="note"></output>
 <style>
   body { background: #131a33; color: #fff; font: 600 15px/1.3 system-ui; }
   .two { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -9,4 +10,5 @@
   .team + .team { background: #2f6fb0; }
   .team.mine { border-color: #fff; }
   .team b { color: #ffd23d; }
+  #note { position: fixed; left: 10px; bottom: 10px; }
 </style>

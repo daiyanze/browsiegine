@@ -1,4 +1,4 @@
-import { type About, meetTabs, Room, Teams } from 'syndroo/lan';
+import { type About, LanError, meetTabs, Room, Teams } from 'syndroo/lan';
 
 // Five devices in one page; two of them are shown. In a game each player has one.
 const about: About = { game: 'demo', version: 1, seats: 5, meet: meetTabs() };
@@ -23,14 +23,18 @@ function show(room: Room, teams: Teams, box: HTMLElement) {
   draw();
 }
 
-const host = await Room.open(about);
-const rooms = [host];
-for (const name of names.slice(1)) rooms.push(await Room.join(host.code, { ...about, name }));
+try {
+  const host = await Room.open(about);
+  const rooms = [host];
+  for (const name of names.slice(1)) rooms.push(await Room.join(host.code, { ...about, name }));
 
-const all = rooms.map((room) => new Teams(room, { teams: 2, size: 4 }));
-show(rooms[0], all[0], document.querySelector('#host')!);
-show(rooms[1], all[1], document.querySelector('#guest')!);
+  const all = rooms.map((room) => new Teams(room, { teams: 2, size: 4 }));
+  show(rooms[0], all[0], document.querySelector('#host')!);
+  show(rooms[1], all[1], document.querySelector('#guest')!);
 
-// Only the host may do these.
-document.querySelector<HTMLButtonElement>('#mix')!.onclick = () => all[0].shuffle();
-document.querySelector<HTMLButtonElement>('#even')!.onclick = () => all[0].even();
+  // Only the host may do these.
+  document.querySelector<HTMLButtonElement>('#mix')!.onclick = () => all[0].shuffle();
+  document.querySelector<HTMLButtonElement>('#even')!.onclick = () => all[0].even();
+} catch (e) {
+  document.querySelector('#note')!.textContent = e instanceof LanError ? `LanError: ${e.why}` : String(e);
+}
