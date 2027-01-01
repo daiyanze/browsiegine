@@ -40,7 +40,7 @@ stage.render();
 - A `yaw` of 0 looks along -z, up the map, and more turns right. More `pitch` looks up.
 - The raised camera is 60 units away from what it looks at, so haze would cover everything. With `lookDown`, leave the haze out or let it begin beyond 60.
 - `under(px, py)` finds the ground under a point of the screen, for `lookDown` only. `spot(x, y, z)` goes the other way, for names and health bars.
-- Call `ease(milliseconds)` for every picture, and it is drawn less sharp when it gets slow.
+- Call `ease(milliseconds)` for every picture, and it is drawn less sharp when it gets slow, and sharp again when it can be, never above the `sharp` you have set. Where that does not help, all is as it was; the rules are under [Less sharp rather than slow](rules.md#less-sharp-rather-than-slow).
 - `cost` tells how many calls and triangles the last picture took.
 - Names, crosshairs and scores go on a 2D canvas on top.
 
