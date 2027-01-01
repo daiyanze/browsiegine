@@ -75,8 +75,9 @@ check('and pointing is an angle', await until(screen, () => Math.abs(all.all[0].
 }
 {
   await screen.evaluate(() => { window.found = []; const look = () => { const s = all.all[0].swung(); if (s) found.push(s); setTimeout(look, 4); }; look(); });
-  // Back to where it began, in one leap that is no swing of anybody's.
-  await a.evaluate(async () => { lean(0, 90); await rest(100); lean(0, 90); await rest(300); });
+  // Back to where it began, in one leap that is no swing of anybody's. The leaps before this came within a few
+  // milliseconds, which is a very fast swing, and the one tried here would pass for the rest of it or the way back. After half a second they are forgotten.
+  await a.evaluate(async () => { await rest(600); lean(0, 90); await rest(100); lean(0, 90); await rest(300); });
   await screen.evaluate(() => { found.length = 0; });
   // One packet that is lost must not take the swing with it.
   await a.evaluate(async () => { const { quick } = hand.peer, send = quick.send.bind(quick); let n = 0; quick.send = (d) => { if (++n % 3) send(d); }; await sweep([0, 90], [0, 0], 200); quick.send = send; });
