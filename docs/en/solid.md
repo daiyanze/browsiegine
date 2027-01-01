@@ -188,6 +188,7 @@ The water is at a height of 0 and only a picture of waves, so what floats has to
 ## Keeping it fast
 
 - All of one kind are drawn at once, however many there are. So make one `Cards` for everybody and not one for each.
+- `Cards` copies what you `put`, so you can change one object and put it again instead of making a new one for each. With hundreds of them, that spares the browser some of the short stops in which it cleans up memory.
 - Only `Shapes` and `Copies` throw shadows. Those of `Shapes` are worked out only when they change. With `Copies` it is off unless you ask for it, and then it happens for every picture. Make a separate one with `shade` off for what moves, or the shadows are worked out for every picture.
 - Several `Shapes` that look exactly the same, such as crates, are drawn at once from four on, by themselves. For hundreds that move, `Copies` is still less work. One that you give a `glow` is drawn by itself from then on.
 - Put your pictures on the same `Atlas` where you can.

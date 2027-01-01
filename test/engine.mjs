@@ -92,6 +92,16 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   const p = { x: 2.5, z: 1.5 };
   for (let i = 0; i < 400 && Math.hypot(p.x - 18.5, p.z - 1.5) > 0.3; i++) { const [x, z] = g.next(way, p.x, p.z) ?? [18.5, 1.5], d = Math.hypot(x - p.x, z - p.z) || 1; p.x += ((x - p.x) / d) * Math.min(d, 0.2); p.z += ((z - p.z) / d) * Math.min(d, 0.2); g.push(p, 0.3, 0); }
   check('whoever follows it arrives', Math.hypot(p.x - 18.5, p.z - 1.5) <= 0.3);
+  {
+    let odd = 0;
+    // `straight` goes along its three lines by itself, and has to say what `cast` says.
+    for (let i = 0; i < 2000; i++) {
+      const [a, b, c, e] = [(i * 7.31) % 20, (i * 3.77) % 12, i % 5 ? (i * 5.13) % 20 : (i * 7.31) % 20, (i * 9.91) % 12], d = Math.hypot(c - a, e - b), ux = (c - a) / d, uz = (e - b) / d;
+      const free = d < 1e-3 || [-0.33, 0, 0.33].every((s) => g.cast(a - uz * s, 0.1, b + ux * s, ux, 0, uz, d) >= d - 1e-3);
+      if (free !== g.straight(a, b, c, e)) odd++;
+    }
+    check('a straight way is one that no ray along it is stopped on', odd === 0, `${odd} of 2000`);
+  }
   const far = at(2, 1);
   g.fill(10, 1, 1, 1, 0); g.work();
   check('a hole in the wall is a shorter way', way.done && at(2, 1) < far && at(2, 1) === 16 * 5);

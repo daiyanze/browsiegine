@@ -87,6 +87,11 @@ mkdirSync('test/out', { recursive: true });
     }
     check(`and take far fewer calls, ${api}`, once.calls[2] < 10 && single.calls[2] > 80, JSON.stringify([once.calls, single.calls]));
   }
+  for (const api of ['webgl', 'webgpu']) {
+    const [own, one] = [await page.evaluate((a) => window.few(a, true), api), await page.evaluate((a) => window.few(a, false), api)], d = await differ(page, own.shot, one.shot);
+    check(`a game may use one card for all of them, ${api}`, d.mean === 0 && d.colors > 5, JSON.stringify(d));
+    check(`and they are drawn once, not twice, ${api}`, own.calls === 1, `${own.calls} calls`);
+  }
   check('and nothing is complained about', !wrong.length, wrong.slice(0, 5).join(' | '));
   await browser.close();
 }
