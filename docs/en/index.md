@@ -18,6 +18,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 |---|---|
 | Rules in fixed steps under a smooth picture | [Loop](rules.md) |
 | Title, pause and end, with a pause when the player looks away, on screens of any size | [Shell](shell.md) |
+| Buttons to choose the hero, the level and the map, some of them locked, remembered | [Choice](choice.md) |
 | Volume, mute, rumble, language, power and other keys, remembered | [Settings](settings.md) |
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
 | A page where players look up the keys, and change them right there | [Guide](guide.md) |

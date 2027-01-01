@@ -20,6 +20,7 @@ export { Menu, ahead } from './menu';
 export type { Screen } from './shell';
 export { Shell } from './shell';
 export { Fit, base } from './fit';
+export { Choice } from './choice';
 export type { Host, Setting } from './settings';
 export { Settings } from './settings';
 export type { GuideRow, GuideWords } from './guide';
