@@ -1,4 +1,4 @@
-// What all our games are built on. Nothing in this folder may import from outside of it. See README.md.
+// What all our games are built on. Nothing in this folder may import from outside of it. See CONTRIBUTING.md.
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
@@ -21,6 +21,7 @@ export { Menu, ahead } from './menu';
 export type { Screen } from './shell';
 export { Shell } from './shell';
 export { Fit, base } from './fit';
+export { Choice } from './choice';
 export { Notice } from './notice';
 export type { Host, Setting } from './settings';
 export { Settings } from './settings';

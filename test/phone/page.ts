@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -374,6 +374,16 @@ async function all(): Promise<void> {
       const { front } = guide, end = front?.querySelector<HTMLElement>('[data-first]'), r = end?.getBoundingClientRect(), rows = front?.querySelectorAll('[data-guide-row]').length, wide = front?.scrollWidth, ok = !!front && rows! >= 2 && !!r && r.height >= 44 && r.bottom <= innerHeight && wide! <= innerWidth + 1;
       end?.click();
       return [ok && !guide.front && shell.now === 'paused', [controls.device, rows, r?.bottom, innerHeight, wide, innerWidth]];
+    });
+    await attempt('one of several is chosen, and a locked one is not', async () => {
+      const box = document.createElement('div'), said: string[] = [];
+      q('#paused').append(box);
+      const c = new Choice(box, { of: ['easy', 'hard', 'mad'], may: (v) => v !== 'mad', draw: (v) => { const i = document.createElement('i'); i.textContent = v; return i; }, change: (v) => { said.push(v); c.show(); } });
+      // Looked up each time, as the words are drawn anew after each choice.
+      for (const n of [2, 1, 0, 1]) box.querySelectorAll('i')[n]!.click();
+      const on = Array.from(box.querySelectorAll('[aria-pressed="true"]'), (b) => b.textContent);
+      box.remove();
+      return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';

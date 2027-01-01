@@ -107,8 +107,9 @@ export class Fit {
   private over(): boolean { return this.panel.scrollHeight > this.panel.clientHeight + 1; }
 
   private chosen = (e: Event): void => {
-    const { at } = this, el = e.target as Element;
-    if (at?.hasAttribute('data-once') && at.contains(el) && el.closest('[aria-pressed], [aria-checked]')) this.close();
+    // By the way the click took: what was clicked may have been drawn anew since.
+    const { at } = this, path = e.composedPath(), inside = at ? path.slice(0, path.indexOf(at) + 1) : [];
+    if (at?.hasAttribute('data-once') && inside.some((el) => (el as Element).matches('[aria-pressed], [aria-checked]'))) this.close();
   };
 
   /** The parts there are now, each with its button. */

@@ -202,15 +202,15 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> 
 }
 
 /** What the player chose the last time. */
-export interface Choice extends Place { model: string; most?: number }
+export interface KeptLink extends Place { model: string; most?: number }
 
 /** `name` is the key under which the browser keeps it. */
-export function choice(name: string): Choice {
+export function keptLink(name: string): KeptLink {
   const v = kept(name);
   const s = (k: string): string => (typeof v[k] === 'string' ? v[k] as string : '');
   return { url: s('url'), key: s('key'), model: s('model'), ...(typeof v.most === 'number' && { most: v.most }) };
 }
 /** Address and model are always kept. The key only if the player said so: any script on the same site can read it. */
-export function choose(name: string, c: Choice, withKey: boolean): void {
+export function keepLink(name: string, c: KeptLink, withKey: boolean): void {
   keep(name, { url: c.url, model: c.model, most: c.most, ...(withKey && { key: c.key.trim() }) });
 }

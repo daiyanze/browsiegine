@@ -90,11 +90,11 @@ const stop = new AbortController();
 setTimeout(() => stop.abort(), 100);
 check('it can be stopped', (await fails(open(hello, { signal: stop.signal }))).name === 'AbortError');
 
-W.choose('c', { url: at, key: KEY, model: 'big' }, false);
-check('the key is not kept unless asked for', !store.get('c').includes(KEY) && W.choice('c').model === 'big' && W.choice('c').key === '');
-W.choose('c', { url: at, key: KEY, model: 'big' }, true);
-check('and kept if so', W.choice('c').key === KEY);
-W.choose('c', { url: at, key: KEY, model: 'big' }, false);
+W.keepLink('c', { url: at, key: KEY, model: 'big' }, false);
+check('the key is not kept unless asked for', !store.get('c').includes(KEY) && W.keptLink('c').model === 'big' && W.keptLink('c').key === '');
+W.keepLink('c', { url: at, key: KEY, model: 'big' }, true);
+check('and kept if so', W.keptLink('c').key === KEY);
+W.keepLink('c', { url: at, key: KEY, model: 'big' }, false);
 check('and forgotten again', !store.get('c').includes(KEY));
 
 // ---- fields and levels ----------------------------------------------------------------
@@ -205,6 +205,8 @@ const small = await phone.newPage();
 await small.goto(home);
 check('phone: nothing is too wide', await small.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 await small.screenshot({ path: 'test/out/level-phone.png', fullPage: true });
+// The one for WebKit taps where the button is, without going there first.
+await small.locator('#play').scrollIntoViewIfNeeded();
 await small.tap('#play');
 await small.waitForFunction(() => window.__hop?.state().ready);
 check('phone: it is played, with stars', (await small.evaluate(() => window.__hop.state())).stars >= 10);

@@ -53,7 +53,7 @@ const ask = connect({ url, key: typed.key }, model);
 - `findModels` 也用来检查地址和密钥对不对。它会补全地址，之后用它给回来的 `url`。
 - Claude 用它自己的格式，其余地址都按 OpenAI 兼容格式，包括自己电脑上的 Ollama。`PLACES` 是几个常用地址。
 - `writes: false` 是按名字猜这个模型写不了文字。
-- `choose` 和 `choice` 记住上次的地址和模型。密钥只有玩家同意才记。
+- `keepLink` 和 `keptLink` 记住上次的地址和模型。密钥只有玩家同意才记。
 - `Ask` 只是一个函数：问题进，文字出。游戏也可以给自己的，上面的例子就是这样。
 
 ## 做一件，留下来

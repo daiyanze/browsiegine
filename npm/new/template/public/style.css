@@ -1,0 +1,24 @@
+body { margin: 0; overflow: hidden; background: #131a33; color: #fff; font: 600 16px system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #fff; color: #131a33; font: inherit; cursor: pointer; }
+button[data-first] { background: #ffd23d; }
+
+section { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; background: #131a33d9; }
+section[hidden] { display: none; }
+section button { min-width: 180px; }
+section button:focus-visible, [data-device=pad] section button:focus { outline: 4px solid #7ce0b8; outline-offset: 2px; }
+h1, p { margin: 0; }
+h1 { font-size: 40px; }
+
+/* --safe-t and the others keep clear of the notch of a phone. */
+#hud { position: fixed; top: calc(12px + var(--safe-t, 0px)); right: calc(12px + var(--safe-r, 0px)); display: flex; align-items: center; gap: 14px; }
+#score { font-size: 28px; }
+
+#pad { position: fixed; inset: 0; touch-action: none; }
+#stick { position: absolute; left: 32px; bottom: 32px; width: 92px; height: 92px; border-radius: 50%; background: #fff3; }
+#stick i { position: absolute; inset: 24px; border-radius: 50%; background: #fff; }
+#pad button { position: absolute; right: 32px; bottom: 36px; width: 84px; height: 84px; padding: 0; border-radius: 50%; }
+#pad button.on { background: #ffd23d; }
+
+/* Each thing only on its screen and for its device. */
+body:not([data-screen=play]) :is(#hud, #pad), body:not([data-device=touch]) #pad { display: none; }

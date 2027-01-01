@@ -53,7 +53,7 @@ const ask = connect({ url, key: typed.key }, model);
 - `findModels` is also the way to check the address and the key. It completes the address, so use the `url` it gives back.
 - Claude is spoken to in its own format, every other address in the OpenAI-compatible one, including Ollama on the player's computer. `PLACES` has a few common addresses.
 - `writes: false` is a guess from the name that a model does not write text.
-- `choose` and `choice` remember the last address and model. The key is kept only if the player agrees.
+- `keepLink` and `keptLink` remember the last address and model. The key is kept only if the player agrees.
 - An `Ask` is just a function: questions in, text out. You may bring your own, as the example above does.
 
 ## Making one and keeping it

@@ -1,7 +1,7 @@
 // A page on which an AI makes levels for the hopper. The player says where the AI is and picks one
 // of its models. What comes out is put on the page as ordinary elements, and examples/hop plays it.
 import type { Ask, Model, Trouble } from '../../src/workshop';
-import { LinkError, MakeError, PLACES, Shelf, choice, choose, connect, findModels, make } from '../../src/workshop';
+import { LinkError, MakeError, PLACES, Shelf, connect, findModels, keepLink, keptLink, make } from '../../src/workshop';
 import type { Level } from './level';
 import { LEVEL, SAMPLE, WIDE, ledges } from './level';
 
@@ -27,7 +27,7 @@ const TROUBLE: Record<Trouble, string> = {
 const url = $<HTMLInputElement>('url'), key = $<HTMLInputElement>('key'), save = $<HTMLInputElement>('save');
 const pick = $<HTMLSelectElement>('model'), sift = $<HTMLInputElement>('sift'), named = $<HTMLInputElement>('named');
 let models: Model[] = [];
-let had = choice(LINK);
+let had = keptLink(LINK);
 let look: AbortController | null = null;
 
 const said = (id: string, text: string, bad = false): void => { $(id).textContent = text; $(id).className = bad ? 'bad' : ''; };
@@ -40,7 +40,7 @@ const chosen = (): Pick<Model, 'id' | 'most'> | null => {
 function remember(): void {
   const m = chosen();
   had = { url: url.value, key: key.value, model: m?.id ?? had.model, most: m ? m.most : had.most };
-  choose(LINK, had, save.checked);
+  keepLink(LINK, had, save.checked);
   $<HTMLButtonElement>('go').disabled = !m;
 }
 function listModels(): void {
