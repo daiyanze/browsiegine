@@ -1,6 +1,30 @@
 # Getting started
 
-You need Node.js and a tool that bundles TypeScript. This page uses esbuild, which the engine's own tests use as well.
+You need [Node.js](https://nodejs.org) 20 or later. One command makes a game that you can play and change at once, and the rest of this page does the same by hand.
+
+## With one command
+
+```bash
+npx syndroo@latest new my-game
+cd my-game
+npm run dev
+```
+
+Open the address it prints. Collect the stars, keep away from the rocks, and dash through them with Space. When you change the code, the page opens again by itself. A phone on the same Wi-Fi can open the address after `Network`.
+
+| File | What is in it |
+|---|---|
+| `src/rules.ts` | The rules and the numbers. Start here: change `SPEED` or `MORE` |
+| `src/main.ts` | The input, the sounds and the picture |
+| `public/index.html`, `public/style.css` | The title, the pause and the end, and how they look |
+
+`npm run check` checks the types. `npm run build` makes the folder `public` ready for any static host.
+
+The words of the game follow the language of your system, and `--lang en` or `--lang zh` chooses one. A folder that has something in it is left alone. With `pnpm dlx` or `bunx` in place of `npx`, the game is installed with that one. The command is there in every version after 0.5.0.
+
+## By hand
+
+This needs a tool that bundles TypeScript. Here it is esbuild, which the command above and the engine's own tests use as well.
 
 ## Install
 

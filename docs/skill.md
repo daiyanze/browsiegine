@@ -12,7 +12,7 @@ The engine is young and its API changes between versions, so do not write it fro
 
 ## How to go about it
 
-1. For a new game read `start.md`, which has the page, the build command and a whole small game, and `rules.md`, which says how a game is put together.
+1. For a new game run `npx syndroo@latest new my-game` in the folder above it, and read what it made: `src/rules.ts` and `src/main.ts` are a whole small game to change. `start.md` has the same by hand, and `rules.md` says how a game is put together.
 2. Read the page of each part you need. Its examples are whole programs that run, so start from the nearest one.
 3. Look up signatures in the API file of the entrance you import from. A name that is not in there does not exist.
 4. Run the type check (`npx tsc`, with the `tsconfig.json` from `start.md`), then play it in a browser.

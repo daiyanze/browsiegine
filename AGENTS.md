@@ -2,14 +2,14 @@
 
 自研的网页游戏引擎，TypeScript，MIT，npm 包名 `syndroo`，文档在 https://syndroo.com 。首要目的是给自家的网页游戏（仓库 daiyanze/browsiege-game）用，同时公开给别人用。可以借鉴别的引擎的思路，代码、接口命名、文档和例子都要自己写。
 
-这份文件写给改这个仓库的 AI 助手和人：怎么干活，以及踩过的坑。每个测试管什么、怎么发版、怎么部署写在 `README.md`，不在这里重复。给游戏作者看的写法在 `docs/skill.md`。`CLAUDE.md` 只指向这里，规则只改这一份。
+这份文件写给改这个仓库的 AI 助手和人：怎么干活，以及踩过的坑。每个测试管什么、怎么发版、怎么部署写在 `CONTRIBUTING.md`，不在这里重复。`README.md`（英文）和 `README.zh.md` 是给外面的开发者看的首页，不写内部的事。给游戏作者看的写法在 `docs/skill.md`。`CLAUDE.md` 只指向这里，规则只改这一份。
 
 ## 目录
 
 - `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，各自单独引入。
 - `docs/zh`、`docs/en`、`docs/demos`：文档和例子。`examples/`：小样例。
 - `test/`：检查。`test/phone/` 是在 Safari 和手机里打开的自检网页。
-- `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包。`releases/`：每版的更新说明。
+- `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包，`npm/new/` 是 `npx syndroo new` 和它生成的小游戏。`releases/`：每版的更新说明。
 
 ## 命令
 
@@ -28,11 +28,11 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 1. 从最新的 `develop` 开分支，PR 也进 `develop`。`main` 只在发版时动，合进去就会公开发布。
 2. 一个功能要一起交齐：代码、`docs/zh` 和 `docs/en`、一个能运行的例子、`test/` 里的检查、`test/phone/page.ts` 里的一项。新的文档页写进 `docs/markdown.mjs` 的 `GROUPS`，新的测试接进 `package.json` 的 `test`。
-3. 用法或常见错误变了，看 `docs/skill.md` 是否过时。
+3. 用法或常见错误变了，看 `docs/skill.md` 和 `npm/new/template/` 是否过时。
 4. 推送前至少跑 `bun run check`、`bun test/repo.mjs` 和受影响的测试。只改测试或检查页也一样。
 5. PR 里写清三件事：现有游戏升级要改什么，哪些环境没试过，还有什么已知限制。没试过就写没试过，模拟器里通过不等于真机通过。
 
-代码注释和提交说明用平实的英文，文档和 README 先写中文。
+代码注释和提交说明用平实的英文，文档先写中文。
 
 ## 踩过的坑
 
@@ -83,14 +83,14 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ### 几个分支同时改
 
-- 最常冲突的是 `README.md`、`package.json` 的 `test`、`docs/markdown.mjs` 的 `GROUPS` 和 `src/index.ts`。只改自己那一行，不顺手重排；合并时两边都留。
+- 最常冲突的是 `CONTRIBUTING.md`（测试清单，以前在 `README.md`）、`package.json` 的 `test`、`docs/markdown.mjs` 的 `GROUPS` 和 `src/index.ts`。只改自己那一行，不顺手重排；合并时两边都留。
 - **解完冲突要看结果，不能只看没有冲突标记。** 曾把“画面”那一页放错了组。合并后重跑文档和受影响的测试。
 - 合并前看一眼有没有别的 PR 在做同一件事。读文件的代码曾经有过两份。
 - 别人的分支不要替他推，先问清哪一个提交可以合。
 
 ### 发版
 
-步骤见 `README.md` 的“发版”。另外：
+步骤见 `CONTRIBUTING.md` 的“发版”。另外：
 
 - **要有仓库主人的明确同意才能合进 `main`。** npm 的版本不能覆盖。
 - **从选定的提交开发版分支，再进 `main`**，不要直接拿 `develop`。0.4.0 准备期间有别的 PR 合进了 `develop`，差点一起发出去。合之前核对差异里只有说好的内容。

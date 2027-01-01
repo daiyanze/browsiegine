@@ -1,0 +1,42 @@
+# `npx syndroo new` on Windows, where npm itself is a script and paths look different: make a game with the
+# package of this very commit, install it from the net, and build it. test/new.mjs does the rest on Linux and a Mac.
+name: New game
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: ['npm/**', 'package.json', '.github/workflows/new.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.5 }
+      - run: bun install --frozen-lockfile
+      - run: bun run package
+      - uses: actions/upload-artifact@v4
+        with: { name: new-game, path: dist/npm/engine.tgz, if-no-files-found: error }
+  windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/download-artifact@v4
+        with: { name: new-game }
+      - run: |
+          v=$(tar -xzOf engine.tgz package/package.json | jq -r .version)
+          # A version that is about to come out is not on npm yet.
+          out=$(npm view "syndroo@$v" version 2>/dev/null)
+          npx --yes --package=./engine.tgz syndroo new "my game" --lang en $([ -n "$out" ] || echo --no-install)
+          cd "my game"
+          [ -d node_modules/syndroo ] || npm install ../engine.tgz
+          npm run build
+          test -s public/main.js

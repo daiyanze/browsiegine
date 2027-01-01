@@ -4,7 +4,7 @@ name: Browsers
 on:
   pull_request:
     branches: [main, develop]
-    paths: ['src/**', 'test/**', 'examples/**', 'docs/**', 'package.json', 'bun.lock', 'tsconfig.json', '.github/workflows/browsers.yml']
+    paths: ['src/**', 'test/**', 'examples/**', 'docs/**', 'npm/**', 'package.json', 'bun.lock', 'tsconfig.json', '.github/workflows/browsers.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
         with: { bun-version: 1.4.5 }
       - run: bun install --frozen-lockfile
       - run: |
-          bun test/make-fixtures.mjs && bun docs/build.mjs && bun examples/hop/build.mjs && bun examples/duo/build.mjs
+          bun test/make-fixtures.mjs && bun docs/build.mjs && bun examples/hop/build.mjs && bun examples/duo/build.mjs && bun run package
           npm install --silent --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install webkit
       - name: The tests in WebKit
@@ -47,7 +47,7 @@ jobs:
         run: |
           export PLAYWRIGHT_AT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
           bad=
-          for t in hop sea heard assets docs speed dark pad controls shell fit settings guide typing mods; do
+          for t in new hop sea heard assets docs speed dark pad controls shell fit settings guide typing mods; do
             echo "::group::$t"
             # A Mac has no timeout. One that hangs must not take the others with it.
             perl -e 'alarm 180; exec @ARGV' bun "test/$t.mjs" || bad="$bad $t"

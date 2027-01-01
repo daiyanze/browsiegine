@@ -1,6 +1,30 @@
 # 快速开始
 
-你需要 Node.js 和一个能打包 TypeScript 的工具。这里用 esbuild，引擎自己的检查用的也是它。
+需要 [Node.js](https://nodejs.org) 20 或更新的版本。一条命令就能建好一个能玩、能改的游戏；后面讲的是怎么一步步自己搭。
+
+## 一条命令
+
+```bash
+npx syndroo@latest new my-game
+cd my-game
+npm run dev
+```
+
+打开它显示的地址：收星星，躲开石头，按空格可以冲过去。改了代码，网页会自己刷新。同一个 Wi-Fi 下的手机可以打开 `Network` 后面那个地址。
+
+| 文件 | 里面是什么 |
+|---|---|
+| `src/rules.ts` | 规则和数值。从这里改起，例如 `SPEED` 或 `MORE` |
+| `src/main.ts` | 操作、声音和画面 |
+| `public/index.html`、`public/style.css` | 标题、暂停、结束画面和它们的样子 |
+
+`npm run check` 检查类型。`npm run build` 把 `public` 文件夹准备好，放到任何静态网站上就行。
+
+游戏里的文字跟着你系统的语言，也可以用 `--lang zh` 或 `--lang en` 指定。已经有东西的文件夹它不会动。用 `pnpm dlx` 或 `bunx` 代替 `npx`，就会用它们来安装。0.5.0 之后的版本才有这条命令。
+
+## 自己搭
+
+这样做需要一个能打包 TypeScript 的工具。这里用 esbuild，上面那条命令和引擎自己的检查用的也是它。
 
 ## 装上
 

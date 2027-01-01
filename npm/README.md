@@ -4,6 +4,14 @@ A small web game engine in TypeScript. It runs the loop, input, sound, saving, c
 
 Docs with examples that run: https://syndroo.com/en/ · 中文文档：https://syndroo.com/zh/
 
+Make a game that runs at once:
+
+```bash
+npx syndroo@latest new my-game
+```
+
+Or add the engine to a project you have:
+
 ```bash
 npm install syndroo
 ```
