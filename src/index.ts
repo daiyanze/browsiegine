@@ -22,6 +22,8 @@ export { Shell } from './shell';
 export { Fit, base } from './fit';
 export type { Host, Setting } from './settings';
 export { Settings } from './settings';
+export type { GuideRow, GuideWords } from './guide';
+export { Guide } from './guide';
 export { Nudges } from './nudges';
 export { Assets, AssetsError } from './assets';
 export type { Hiss, Note } from './synth';

@@ -1,0 +1,30 @@
+<canvas></canvas>
+<div id="pad">
+  <div id="stick"><i></i></div>
+  <button data-b="jump" data-t="jumpB"></button>
+</div>
+<button id="hold" data-t="pause"></button>
+<div id="title" class="panel">
+  <button id="start" data-t="play" data-first></button>
+  <button data-guide-open></button>
+</div>
+<div id="paused" class="panel" hidden>
+  <h1 data-t="paused"></h1>
+  <button id="on" data-t="on" data-first></button>
+  <button data-guide-open></button>
+</div>
+<div id="done" class="panel" hidden></div>
+<style>
+  body { font: 600 16px system-ui; color: #fff; }
+  .panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #131a33e6; }
+  [hidden] { display: none !important; }
+  h1 { margin: 0; }
+  .panel button, #hold { min-width: 44px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; font: inherit; background: #fff; color: #131a33; }
+  #hold { position: fixed; right: 12px; top: 12px; }
+  .panel button:focus-visible, [data-device=pad] .panel button:focus { outline: 4px solid #7ce0b8; outline-offset: 2px; }
+  #pad { position: fixed; inset: 0; touch-action: none; }
+  #stick { position: absolute; left: 24px; bottom: 20px; width: 92px; height: 92px; border-radius: 50%; background: #fff3; }
+  #stick i { position: absolute; inset: 24px; border-radius: 50%; background: #fff; }
+  #pad button { position: absolute; right: 24px; bottom: 28px; width: 76px; height: 76px; border: 0; border-radius: 50%; font: inherit; background: #ffd23d; color: #131a33; }
+  body:not([data-screen=play]) :is(#pad, #hold), body:not([data-device=touch]) #pad { display: none; }
+</style>

@@ -20,6 +20,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 标题、暂停、结束画面，切走自动暂停，各种屏幕都放得下 | [Shell](shell.md) |
 | 音量、静音、震动、语言、省电和改键，自动记住 | [Settings](settings.md) |
 | 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
+| 玩家随时能查按键，觉得不顺手当场就改 | [Guide](guide.md) |
 | 倾斜手机、麦克风、摄像头 | [Motion、Mic、Webcam](sense.md) |
 | 背景音乐循环，换曲时淡入淡出 | [Music](sound.md#music) |
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
