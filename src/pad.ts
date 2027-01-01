@@ -1,3 +1,5 @@
+import { hyp } from './math';
+
 /** The buttons of a gamepad by where they are, because every maker prints something else on them. */
 export type PadButton = 'south' | 'east' | 'west' | 'north' | 'l1' | 'r1' | 'l2' | 'r2' | 'view' | 'menu' | 'l3' | 'r3' | 'up' | 'down' | 'left' | 'right';
 export type PadKind = 'xbox' | 'playstation' | 'switch';
@@ -22,6 +24,7 @@ const known = (p: Gamepad): boolean => p.mapping === 'standard' || (!p.mapping &
 /** A stick that nobody touches is seldom quite in the middle, and one pushed all the way seldom quite at the edge. */
 const DEAD = 0.18;
 const FULL = 0.94;
+const NONE: (Gamepad | null)[] = [];
 
 /**
  * A gamepad as the actions its buttons stand for, next to `Keys`, `Thumbs` or `Input`, with none
@@ -75,12 +78,20 @@ export class Pad<A extends string = never> {
   /** Looks at the gamepad. Call once for every picture. */
   read(): void {
     this.fresh.clear();
-    const pads = this.all();
     // Of several, the one that is being used.
-    const busy = pads.find((p) => p.index !== this.index && p.buttons.some((b) => b.pressed));
-    const pad = busy ?? pads.find((p) => p.index === this.index);
+    let busy: Gamepad | null = null, own: Gamepad | null = null;
+    const places = this.places();
+    for (let i = 0; i < places.length; i++) {
+      const p = places[i];
+      // Those the browser does not know have their buttons anywhere.
+      if (!p || !p.connected || !known(p)) continue;
+      if (p.index === this.index) own ??= p; else if (!busy && p.buttons.some((b) => b.pressed)) busy = p;
+    }
+    const pad = busy ?? own;
     if (!pad) {
-      const lost = this.index >= 0 && this.active;
+      // Without a gamepad, which is most of the time, there is nothing to do and nothing to make anew.
+      if (this.index < 0) return;
+      const lost = this.active;
       this.index = -1;
       this.rest();
       if (lost) this.use(false, true);
@@ -91,25 +102,25 @@ export class Pad<A extends string = never> {
     this.kind = kind;
     this.left = stick(pad.axes[0], pad.axes[1]);
     this.right = stick(pad.axes[2], pad.axes[3]);
-    ORDER.forEach((b, i) => {
-      const at = pad.buttons[i], v = at ? Math.max(at.value, +at.pressed) : 0, was = this.there.has(b);
+    for (let i = 0; i < ORDER.length; i++) {
+      const b = ORDER[i], at = pad.buttons[i], v = at ? Math.max(at.value, +at.pressed) : 0, was = this.there.has(b);
       this.values.set(b, v);
       // A trigger is let go further out than it is pressed, so that it does not flutter in between.
       if (v > (was ? 0.2 : 0.35)) {
-        if (was) return;
+        if (was) continue;
         this.there.add(b);
         this.fresh.add(b);
         const a = this.map[b];
         if (a !== undefined && this.on()) { this.held.add(b); this.tapped.add(a); }
       } else { this.there.delete(b); this.held.delete(b); this.eaten.delete(b); }
-    });
-    if (!this.active && (this.fresh.size || Math.hypot(this.left.x, this.left.y) > 0.5 || Math.hypot(this.right.x, this.right.y) > 0.5)) this.use(true);
+    }
+    if (!this.active && (this.fresh.size || hyp(this.left.x, this.left.y) > 0.5 || hyp(this.right.x, this.right.y) > 0.5)) this.use(true);
     else if (other && this.active) this.change(false);
   }
-  /** Pages may forbid it, and one that is out of sight is not being played. Others than those the browser knows have their buttons anywhere, see `known`. */
-  private all(): Gamepad[] {
-    if (document.hidden || !navigator.getGamepads) return [];
-    try { return Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p && p.connected && known(p)); } catch { return []; }
+  /** Every place for a gamepad, most of them empty. Pages may forbid it, and one that is out of sight is not being played. */
+  private places(): ArrayLike<Gamepad | null> {
+    if (document.hidden || !navigator.getGamepads) return NONE;
+    try { return navigator.getGamepads(); } catch { return NONE; }
   }
   private rest(): void {
     this.left = { x: 0, y: 0 };
@@ -133,7 +144,7 @@ export class Pad<A extends string = never> {
   /** Shakes the gamepad, 0 to 1 strong, for so many seconds. Not every gamepad and browser can. */
   rumble(strength: number, seconds: number): void {
     if (this.still) return;
-    const pad = this.all().find((p) => p.index === this.index), k = Math.max(0, Math.min(1, strength));
+    const pad = Array.from(this.places()).find((p) => p?.index === this.index && p.connected && known(p)), k = Math.max(0, Math.min(1, strength));
     try { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: seconds * 1000, strongMagnitude: k, weakMagnitude: k })?.catch(() => {}); } catch { /* Then it does not. */ }
   }
   /** Call after every step has read what it needs. */
@@ -163,7 +174,7 @@ export class Pad<A extends string = never> {
 
 /** Without the middle, where nobody pushes, and with a length of at most 1. */
 export function stick(x = 0, y = 0): { x: number; y: number } {
-  const d = Math.hypot(x, y);
+  const d = hyp(x, y);
   if (!(d > DEAD)) return { x: 0, y: 0 };
   const k = Math.min(1, (d - DEAD) / (FULL - DEAD)) / d;
   return { x: x * k, y: y * k };

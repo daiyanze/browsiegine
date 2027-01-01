@@ -1,6 +1,8 @@
 // A ball in three dimensions: it flies, curls, bounces, rolls, and hits what the game puts in its way.
 // x and y lie on the ground, z goes up. The state is plain data and nothing here is random, so the same
 // ball always does the same thing.
+import { hyp, hyp3 } from './math';
+
 export interface Ball {
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
@@ -33,7 +35,7 @@ export type Solid = { id: string; bounce: number } & (
 export interface Knock { id: string; speed: number }
 
 export const newBall = (x = 0, y = 0, z = 0): Ball => ({ x, y, z, vx: 0, vy: 0, vz: 0, spin: 0, held: -1 });
-export const speedOf = (b: Ball): number => Math.hypot(b.vx, b.vy, b.vz);
+export const speedOf = (b: Ball): number => hyp3(b.vx, b.vy, b.vz);
 
 /** Moves the ball by `dt` seconds. Says what it hit; the ground is called 'ground'. */
 export function stepBall(b: Ball, k: BallRules, solids: readonly Solid[], dt: number): Knock[] {
@@ -48,14 +50,16 @@ export function stepBall(b: Ball, k: BallRules, solids: readonly Solid[], dt: nu
     const bend = b.spin * k.curl * t;
     const c = Math.cos(bend);
     const s = Math.sin(bend);
-    [b.vx, b.vy] = [(b.vx * c - b.vy * s) * drag, (b.vx * s + b.vy * c) * drag];
+    const vx = (b.vx * c - b.vy * s) * drag;
+    b.vy = (b.vx * s + b.vy * c) * drag;
+    b.vx = vx;
     b.vz *= drag;
     b.spin *= Math.max(0, 1 - k.calm * t);
     const lies = b.z <= k.r + 1e-3 && Math.abs(b.vz) < k.gravity * 0.06;
     if (lies) {
       b.z = k.r;
       b.vz = 0;
-      const flat = Math.hypot(b.vx, b.vy);
+      const flat = hyp(b.vx, b.vy);
       const left = Math.max(0, flat - k.roll * t);
       if (flat > 0) { b.vx *= left / flat; b.vy *= left / flat; }
     } else b.vz -= k.gravity * t;
@@ -73,14 +77,16 @@ export function stepBall(b: Ball, k: BallRules, solids: readonly Solid[], dt: nu
       }
     }
     for (const o of solids) {
-      const near = nearest(o, b);
+      nearest(o, b);
       const dx = b.x - near.x;
       const dy = b.y - near.y;
       const dz = b.z - near.z;
-      const d = Math.hypot(dx, dy, dz);
+      const d = hyp3(dx, dy, dz);
       const reach = k.r + near.r;
       if (d >= reach || d < 1e-6) continue;
-      const [nx, ny, nz] = [dx / d, dy / d, dz / d];
+      const nx = dx / d;
+      const ny = dy / d;
+      const nz = dz / d;
       b.x = near.x + nx * reach;
       b.y = near.y + ny * reach;
       b.z = near.z + nz * reach;
@@ -97,17 +103,33 @@ export function stepBall(b: Ball, k: BallRules, solids: readonly Solid[], dt: nu
   return hits;
 }
 
-/** The point of a solid's core that is closest to the ball, and how thick the solid is around it. */
-function nearest(o: Solid, b: Ball): { x: number; y: number; z: number; r: number } {
+/** The point of a solid's core that is closest to the ball, and how thick the solid is around it. One for all, because every ball asks every solid several times a step. */
+const near = { x: 0, y: 0, z: 0, r: 0 };
+function nearest(o: Solid, b: Ball): void {
   if (o.kind === 'bar') {
-    const [ux, uy, uz] = [o.bx - o.ax, o.by - o.ay, o.bz - o.az];
+    const ux = o.bx - o.ax;
+    const uy = o.by - o.ay;
+    const uz = o.bz - o.az;
     const f = Math.max(0, Math.min(1, ((b.x - o.ax) * ux + (b.y - o.ay) * uy + (b.z - o.az) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
-    return { x: o.ax + ux * f, y: o.ay + uy * f, z: o.az + uz * f, r: o.r };
+    near.x = o.ax + ux * f;
+    near.y = o.ay + uy * f;
+    near.z = o.az + uz * f;
+    near.r = o.r;
+    return;
   }
-  if (o.kind === 'box') return { x: Math.max(o.x0, Math.min(o.x1, b.x)), y: Math.max(o.y0, Math.min(o.y1, b.y)), z: Math.max(o.z0, Math.min(o.z1, b.z)), r: 0 };
-  const d = Math.hypot(b.x - o.x, b.y - o.y);
+  if (o.kind === 'box') {
+    near.x = Math.max(o.x0, Math.min(o.x1, b.x));
+    near.y = Math.max(o.y0, Math.min(o.y1, b.y));
+    near.z = Math.max(o.z0, Math.min(o.z1, b.z));
+    near.r = 0;
+    return;
+  }
+  const d = hyp(b.x - o.x, b.y - o.y);
   const f = d > 1e-6 ? o.r / d : 0;
-  return { x: d > 1e-6 ? o.x + (b.x - o.x) * f : o.x + o.r, y: o.y + (b.y - o.y) * f, z: o.z, r: o.tube };
+  near.x = d > 1e-6 ? o.x + (b.x - o.x) * f : o.x + o.r;
+  near.y = o.y + (b.y - o.y) * f;
+  near.z = o.z;
+  near.r = o.tube;
 }
 
 /** Where the ball will be: one point every `every` steps, `count` of them. The ball itself is left alone. */
@@ -134,7 +156,7 @@ export function toss(from: { x: number; y: number; z: number }, to: { x: number;
     const ex = to.x - b.x;
     const ey = to.y - b.y;
     const ez = to.z - b.z;
-    if (Math.hypot(ex, ey, ez) < 0.01) break;
+    if (hyp3(ex, ey, ez) < 0.01) break;
     v.vx += ex / secs;
     v.vy += ey / secs;
     v.vz += ez / secs;

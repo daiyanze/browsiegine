@@ -26,6 +26,7 @@ The engine is young and its API changes between versions, so do not write it fro
 - **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
 - **Keys that are only told once, or written out by hand.** Players choose their own and change devices. Give every game a `Guide`, with a button that has `data-guide-open` on the title and the pause page.
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
+- **Stuttering on weak phones.** Call `autoSharp()` once in a 2D game, or call `stage.ease(ms)` for every picture in 3D. The canvas is then sized again on `resize`, so never keep its size or the result of `fillWindow` from before.
 - **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
 - **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
 - **Playing alone but shipping everything.** Import 3D only from `syndroo/solid`, LAN play only from `syndroo/lan`, the room of a server only from `syndroo/server` and mods only from `syndroo/mods`; the main entrance has none of them.

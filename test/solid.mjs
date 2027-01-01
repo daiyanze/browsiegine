@@ -87,6 +87,11 @@ mkdirSync('test/out', { recursive: true });
     }
     check(`and take far fewer calls, ${api}`, once.calls[2] < 10 && single.calls[2] > 80, JSON.stringify([once.calls, single.calls]));
   }
+  for (const api of ['webgl', 'webgpu']) {
+    const [own, one] = [await page.evaluate((a) => window.few(a, true), api), await page.evaluate((a) => window.few(a, false), api)], d = await differ(page, own.shot, one.shot);
+    check(`a game may use one card for all of them, ${api}`, d.mean === 0 && d.colors > 5, JSON.stringify(d));
+    check(`and they are drawn once, not twice, ${api}`, own.calls === 1, `${own.calls} calls`);
+  }
   check('and nothing is complained about', !wrong.length, wrong.slice(0, 5).join(' | '));
   await browser.close();
 }
@@ -96,6 +101,9 @@ mkdirSync('test/out', { recursive: true });
   const none = await page.evaluate(() => window.without());
   await page.evaluate(() => Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => null } }));
   const refused = await page.evaluate(() => window.without());
+  const { eyes: [ahead, far, right, left, back, low, beside], spot, above } = await page.evaluate(() => window.toward());
+  check('one can tell the way to what is out of sight, also behind', ahead.join() === spot.join() && Math.abs(far[0] - 373.2) < 0.1 && right[0] > 1e5 && left[0] < -1e5 && Math.abs(back[0]) > 1e5 && low[1] > 1e5 && beside[0] > 1e5, JSON.stringify([ahead, far, right, left, back, low, beside]));
+  check('and from above', Math.abs(above[0][0] - 200) < 1e-6 && Math.abs(above[0][1] - 100) < 1e-6 && above[1][1] > 1000, JSON.stringify(above));
   check('without WebGPU one is told, and the same canvas still takes WebGL', [none, refused].every(([said, api]) => /no WebGPU/.test(said) && api === 'webgl'), JSON.stringify([none, refused]));
   await browser.close();
 }

@@ -41,7 +41,7 @@ export class Keys<A extends string> {
   hit(a: A): boolean { return this.tapped.has(a); }
   /** -1, 0 or 1. Of two opposite keys the one pressed last counts. */
   axis(less: A, more: A): number {
-    const [l, m] = [this.down(less), this.down(more)];
+    const l = this.down(less), m = this.down(more);
     return l && m ? (this.order.get(more)! > this.order.get(less)! ? 1 : -1) : +m - +l;
   }
   /** Call after every step has read what it needs. */

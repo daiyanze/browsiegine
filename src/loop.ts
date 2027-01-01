@@ -1,4 +1,4 @@
-import { picture } from './picture';
+import { picture, watch } from './picture';
 
 /** After these a picture that stands still may have to be drawn again. Another size empties the canvas. */
 const STIRS = ['resize', 'visibilitychange', 'focus', 'pointerdown', 'pointerup', 'click', 'keydown', 'keyup'];
@@ -15,6 +15,8 @@ export class Loop {
   private stirred = true;
   private until = 0;
   private hears = false;
+  /** Whether the last frame had a picture, as far as `due` knows. */
+  private drew = true;
   private stir = (): void => { this.stirred = true; };
 
   /**
@@ -33,8 +35,10 @@ export class Loop {
       // The clock of the screen is not exact: one that shows just as many as wanted leaves none out.
       if (gap && now < next - Math.min(1, gap / 8)) return;
       next = Math.max(now, Math.min(next, now) + gap);
-      const dt = this.before ? Math.min(this.most, (now - this.before) / 1000) : 0;
+      const gone = this.before ? now - this.before : 0, dt = Math.min(this.most, gone / 1000);
       this.before = now;
+      if (gone && this.drew) watch.drawn?.(gone);
+      this.drew = true;
       this.frame(dt);
     };
     this.asked = requestAnimationFrame(run);
@@ -63,7 +67,7 @@ export class Loop {
   due(moves: boolean): boolean {
     if (!this.hears) { this.hears = true; for (const e of STIRS) addEventListener(e, this.stir, true); }
     if (moves || this.stirred) { this.until = this.before + 500; this.stirred = false; }
-    return this.before <= this.until;
+    return (this.drew = this.before <= this.until);
   }
   /** How far the picture is from the last step but one to the last, 0 to 1. */
   get between(): number { return this.owed; }
