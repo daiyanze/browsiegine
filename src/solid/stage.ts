@@ -152,6 +152,20 @@ export class Stage {
     this.v.set(x, y, z).project(this.camera);
     return this.v.z > 1 ? null : [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
   }
+  /**
+   * Like `spot`, but never null: what is behind the camera comes far outside the window, on the side on which it is.
+   * For the arrow of `atEdge`, which needs to know where to point.
+   */
+  toward(x: number, y: number, z: number): [px: number, py: number] {
+    this.v.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    if (this.isEye && this.v.z > -1e-3) {
+      // Exactly behind, either side will do.
+      const side = this.v.x || 1e-6, k = (1e4 * (this.w + this.h)) / Math.hypot(side, this.v.y);
+      return [this.w / 2 + side * k, this.h / 2 - this.v.y * k];
+    }
+    this.v.set(x, y, z).project(this.camera);
+    return [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h];
+  }
 
   render(): void { this.same.ready(this.camera); this.painter.render(this.scene, this.camera, this.isEye && this.held.visible ? [this.hands, this.handCam] : null); }
   /**

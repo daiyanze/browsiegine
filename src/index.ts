@@ -22,6 +22,7 @@ export type { Screen } from './shell';
 export { Shell } from './shell';
 export { Fit, base } from './fit';
 export { Choice } from './choice';
+export { Notice } from './notice';
 export type { Host, Setting } from './settings';
 export { Settings } from './settings';
 export type { GuideRow, GuideWords } from './guide';
@@ -41,6 +42,8 @@ export { angDiff, clamp, dist, rectDist } from './math';
 
 // Drawing a flat world.
 export { Camera, fillWindow } from './camera';
+export type { Edge } from './edge';
+export { atEdge } from './edge';
 export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';
