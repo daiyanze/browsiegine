@@ -25,7 +25,8 @@ export interface Pose {
 /** Pictures of pixel animals, all of one size, with a coloured edge all around. */
 export class Figures<Id extends string> {
   private pictures = new Map<Id, HTMLImageElement[]>();
-  private baked = new Map<string, HTMLCanvasElement>();
+  /** By animal, edge and colour all over, and then by number. */
+  private baked = new Map<Id, Map<string, Map<string, HTMLCanvasElement[]>>>();
 
   /** `w` by `h` pixels each, standing on pixel `footX`, `footY`. `sharp` is how many canvas pixels each of them is kept at. */
   constructor(private w: number, private h: number, private footX: number, private footY: number, private sharp = 4) {}
@@ -40,9 +41,14 @@ export class Figures<Id extends string> {
 
   /** Picture `n` with an edge, or, with `all`, all in one colour. Made once and kept. */
   look(id: Id, n: number, edge: string, all = ''): HTMLCanvasElement {
-    const key = `${id} ${n} ${edge} ${all}`;
-    const had = this.baked.get(key);
-    if (had) return had;
+    // Asked for every figure in every picture, so without putting a name together.
+    let edges = this.baked.get(id), fills = edges?.get(edge), had = fills?.get(all);
+    if (!edges) this.baked.set(id, (edges = new Map()));
+    if (!fills) edges.set(edge, (fills = new Map()));
+    if (!had) fills.set(all, (had = []));
+    return (had[n] ??= this.bake(id, n, edge, all));
+  }
+  private bake(id: Id, n: number, edge: string, all: string): HTMLCanvasElement {
     const k = this.sharp;
     const img = this.picture(id, n);
     const make = () => {
@@ -59,7 +65,6 @@ export class Figures<Id extends string> {
     const rim = flat(edge);
     for (let i = 0; i < 12; i++) g.drawImage(rim, Math.cos((i / 12) * TAU) * k * 1.5, Math.sin((i / 12) * TAU) * k * 1.5);
     if (all) g.drawImage(flat(all), 0, 0); else put(g);
-    this.baked.set(key, c);
     return c;
   }
 

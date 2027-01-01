@@ -41,6 +41,8 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   check('whatever makes a sound begins it by way of wake.ts or quiet.ts', src.filter((f) => /new AudioContext/.test(read(f)) && !own.includes(f) && !/from '(\.\.?\/)+(wake|quiet)'/.test(read(f))));
   const only = (what, ...files) => src.filter((f) => what.test(read(f)) && !files.includes(f));
   check('only painter.ts and sea.ts have shaders that WebGPU cannot use', only(/ShaderMaterial|onBeforeCompile/, 'src/solid/painter.ts', 'src/solid/sea.ts'));
+  const hot = ['src/math.ts', 'src/ball.ts', 'src/grid.ts', 'src/pad.ts', 'src/platforms.ts'];
+  check('what runs in every step measures with hyp() of math.ts, not with Math.hypot, which leaves rubbish', hot.filter((f) => /Math\.hypot\(\w/.test(read(f).replace(/^ *\/[/*].*$/gm, ''))));
   check('canvases take their pixels from picture.scale()', only(/devicePixelRatio/, 'src/picture.ts', 'src/settings.ts'));
 }
 

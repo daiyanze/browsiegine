@@ -59,6 +59,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **WebGL 清空画布之后，不要再上传图或换画布。** 否则显卡要把整张画布存出再读回，4K 下每帧多约 3 ms。顺序是上传、阴影、最后清空。（`test/solid.mjs`）
 - **着色器两种画法各写一份**，都在 `src/solid/painter.ts` 和 `src/solid/gpu.ts` 里。`ShaderMaterial` 和 `onBeforeCompile` 在 WebGPU 上用不了；`src/solid/sea.ts` 是已知的例外，只能用 WebGL。（`test/solid.mjs`、`test/repo.mjs`）
 - **画布的像素倍数用 `picture.scale()`**，不要自己读 `devicePixelRatio`，否则玩家设的清晰度不起作用。（`test/repo.mjs`）
+- **每步每帧都跑的代码里，不留用完就扔的东西。** 浏览器清理它们时会停一下，就是偶发的小卡顿。求距离用 `src/math.ts` 的 `hyp`、`hyp3`，不用 `Math.hypot`；不为了循环写小数组（`for (const s of [-r, 0, r])`）、不拆数组、不在循环里建函数；排序的比较函数返回 1、-1、0，不返回小数。改完要用一样的输入和旧代码逐位对比。（`Math.hypot` 由 `test/repo.mjs` 拦）
 - **静止时不重画**，用 `loop.due(moves)`。联机时不能限帧，别人会看得更晚。
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
 
