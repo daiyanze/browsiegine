@@ -7,6 +7,7 @@ import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
+import { LinkError, findModels, group, make, text as words } from '../../src/workshop';
 import { KIND } from './kind';
 
 const auto = new URLSearchParams(location.search).has('auto'), zh = !auto && /^zh/i.test(navigator.language);
@@ -302,6 +303,12 @@ async function all(): Promise<void> {
     const line = (n: string) => wrong.find((w) => w.mod === n)?.line;
     return [String(said[0]) === '7,' && line('typo.js') === 2 && line('late.js') === 2, { said, wrong }];
   }, stood(4000));
+  await attempt('a made-up AI mends its work, and an address without https gets no key', async () => {
+    const asked: number[] = [];
+    const { made, tries } = await make(async (turns) => { asked.push(turns.length); return { text: turns.length > 1 ? '{"name":"ok"}' : '{"name":"far too long"}', cut: false }; }, { about: '', fields: group({ name: words('', 5) }), sample: { name: 'one' } }, { wish: '', language: 'English' });
+    const e = await findModels({ url: 'http://example.com', key: 'x' }).catch((x: unknown) => x);
+    return [made.name === 'ok' && tries === 2 && asked.join() === '1,3' && e instanceof LinkError && e.trouble === 'address', [made, tries, asked, String(e)]];
+  });
   await attempt('a mod that the host picks is played by both, each in a frame', async () => {
     const about = { game: 'check', version: 1, meet: meetTabs('syndroo-check-mods'), seats: 2 };
     const host = await Room.open(about), guest = await Room.join(host.code, about), rooms = [host, guest];

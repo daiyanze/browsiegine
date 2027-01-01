@@ -27,6 +27,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 不用音频文件的音效，也能分左右远近 | [Synth、Stereo](sound.md) |
 | 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
+| 让玩家用自己的 AI 做关卡、武器、故事 | [AI 工坊](workshop.md) |
 | 让玩家自己加内容，联机时也能一起用 | [ModKind、ModFrame、SharedMods](mods.md) |
 | 显示几秒的提示、指向画面外目标的箭头 | [Notice、atEdge](hud.md) |
 | 镜头、特效、像素角色、动画 | [Camera、Bits、Figures、Moves、Tween](draw.md) |

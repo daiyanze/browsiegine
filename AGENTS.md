@@ -6,7 +6,7 @@
 
 ## 目录
 
-- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，各自单独引入。
+- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，`src/workshop/` 是 AI 工坊，各自单独引入。
 - `docs/zh`、`docs/en`、`docs/demos`：文档和例子。`examples/`：小样例。
 - `test/`：检查。`test/phone/` 是在 Safari 和手机里打开的自检网页。
 - `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包，`npm/new/` 是 `npx syndroo new` 和它生成的小游戏。`releases/`：每版的更新说明。

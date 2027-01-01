@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>让 AI 做一关</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#1c1830;font:17px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+#maker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
+#left{padding:44px clamp(20px,4vw,60px)}#right{background:#1c1830;color:#fff;padding:44px clamp(20px,4vw,60px)}
+h1{font-size:40px;line-height:1.15;margin:0 0 8px}h2{font-size:24px;line-height:1.3;margin:34px 0 10px}#right h2{margin:18px 0 4px;font-size:30px}
+p{margin:0 0 14px}label{display:block;font-weight:600;margin:14px 0 4px}label.tick{font-weight:400;display:flex;gap:10px;align-items:center;min-height:44px;margin:4px 0}
+input,select,textarea{font:inherit;width:100%;min-height:46px;padding:9px 12px;border:2px solid #1c1830;border-radius:0;background:#fff;color:inherit}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none;accent-color:#e2006a}textarea{resize:vertical;min-height:84px}#sift{margin-bottom:8px}
+button{font:inherit;font-weight:700;min-height:46px;padding:0 18px;border:0;background:#e2006a;color:#fff;cursor:pointer}
+button.plain{background:#ece8f8;color:#1c1830;font-weight:600}#right button.plain{background:#3a3458;color:#fff}
+button:disabled{background:#cfcbdc;color:#5b5670;cursor:default}
+:focus-visible{outline:3px solid #ffb454;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.small{font-size:15px;color:#4d4766}
+output{display:block;white-space:pre-line;overflow-wrap:anywhere;min-height:27px}output.bad{color:#b3003c;font-weight:600}
+#from{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#ece8f8;padding:6px 6px 6px 14px;margin:8px 0}
+#frame{max-width:560px}.level{position:relative;overflow:hidden}
+.level>*{position:absolute;margin:0;padding:0;border:0;min-height:0;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;font-size:inherit;cursor:default}
+#field{margin:0 auto}
+#works{list-style:none;margin:0;padding:0}#works li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid #3a3458}#works span{flex:1 1 140px;color:#c9c3e4;font-size:15px}
+@media(max-width:820px){#maker{grid-template-columns:minmax(0,1fr)}#left,#right{padding-block:28px}h1{font-size:34px}}
+</style>
+</head>
+<body>
+<main id="maker">
+<div id="left">
+<h1>让 AI 做一关</h1>
+<p>接上你自己的 AI，说一句话，它就画出一关给你跳。只能一个人玩。</p>
+<h2>接上 AI</h2>
+<form id="link" autocomplete="off">
+<div class="row" id="places"></div>
+<label for="url">接口地址</label>
+<input id="url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://" required>
+<label for="key">密钥</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="用自己电脑上的模型时不用填">
+<label class="tick"><input id="save" type="checkbox">在这个浏览器里记住密钥</label>
+<p class="small">密钥只从这个页面直接发给上面的地址，费用由那边向你收。别在公用电脑上记住密钥。</p>
+<button id="find">取模型列表</button>
+<output id="linked"></output>
+<div id="bylist" hidden><label for="model">模型</label><input id="sift" type="search" aria-label="按名字找模型" placeholder="按名字找"><select id="model"></select></div>
+<div id="byname" hidden><label for="named">模型的名字</label><input id="named" type="text" spellcheck="false" autocapitalize="off"></div>
+</form>
+<h2>说出想要的关卡</h2>
+<form id="ask">
+<div id="from" hidden><span></span><button type="button" class="plain" id="new">不改了，做新的</button></div>
+<textarea id="wish" maxlength="400" aria-label="想要的关卡" placeholder="比如：一艘沉船，从船底一路跳到桅杆顶上" required></textarea>
+<div class="row"><button id="go">让 AI 做一关</button><button type="button" id="stop" class="plain" hidden>停下</button></div>
+<output id="made"></output>
+</form>
+</div>
+<div id="right">
+<div id="frame"><div id="small" class="level"></div></div>
+<h2 id="title"></h2>
+<p id="story"></p>
+<div class="row"><button type="button" id="play">开玩</button><button type="button" id="change" class="plain">改一改</button></div>
+<section id="shelf"><h2>做过的</h2><p class="small" style="color:#c9c3e4">只存在这个浏览器里。</p><ul id="works"></ul></section>
+</div>
+</main>
+<div id="field" class="level" hidden></div>
+<script>
+const hop = () => { {{hop}} };
+{{script}}
+</script>
+</body>
+</html>

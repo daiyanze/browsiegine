@@ -27,6 +27,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
+| Levels, weapons and stories made by the player's own AI | [AI workshop](workshop.md) |
 | Content that players bring themselves, also when playing together | [ModKind, ModFrame, SharedMods](mods.md) |
 | Notices that go away, arrows to what is out of sight | [Notice, atEdge](hud.md) |
 | Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
