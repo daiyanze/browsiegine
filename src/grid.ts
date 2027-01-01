@@ -1,3 +1,5 @@
+import { hyp, hyp3 } from './math';
+
 /** How far it is to a goal from every cell, counted in fifths of a cell. */
 export interface Way {
   readonly far: Uint16Array;
@@ -62,7 +64,7 @@ export class Grid {
     for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++) {
       for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
         const h = this.at(cx, cz);
-        if (h > top && h <= feet + 0.05 && Math.hypot(x - Math.max(cx, Math.min(cx + 1, x)), z - Math.max(cz, Math.min(cz + 1, z))) < r) top = h;
+        if (h > top && h <= feet + 0.05 && hyp(x - Math.max(cx, Math.min(cx + 1, x)), z - Math.max(cz, Math.min(cz + 1, z))) < r) top = h;
       }
     }
     return top;
@@ -74,7 +76,7 @@ export class Grid {
         for (let cx = Math.floor(p.x - r); cx <= Math.floor(p.x + r); cx++) {
           if (this.at(cx, cz) <= feet + 0.05) continue;
           const nx = Math.max(cx, Math.min(cx + 1, p.x)), nz = Math.max(cz, Math.min(cz + 1, p.z));
-          const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+          const dx = p.x - nx, dz = p.z - nz, d = hyp(dx, dz);
           if (d >= r || d === 0) continue;
           p.x = nx + (dx / d) * r;
           p.z = nz + (dz / d) * r;
@@ -108,7 +110,7 @@ export class Grid {
   }
   /** Whether nothing stands between two places. */
   clear(x: number, y: number, z: number, x2: number, y2: number, z2: number): boolean {
-    const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = Math.hypot(dx, dy, dz);
+    const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = hyp3(dx, dy, dz);
     return d < 1e-6 || this.cast(x, y, z, dx / d, dy / d, dz / d, d) >= d - 1e-6;
   }
 
@@ -116,10 +118,21 @@ export class Grid {
 
   /** Whether a body as wide as `r` on each side can walk there in a straight line. */
   straight(x: number, z: number, x2: number, z2: number, r = 0.33): boolean {
-    const d = Math.hypot(x2 - x, z2 - z);
+    const d = hyp(x2 - x, z2 - z);
     if (d < 1e-3) return true;
     const ux = (x2 - x) / d, uz = (z2 - z) / d;
-    for (const s of [-r, 0, r]) if (this.cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
+    const sx = ux > 0 ? 1 : -1, sz = uz > 0 ? 1 : -1, ix = Math.abs(1 / ux), iz = Math.abs(1 / uz);
+    // Along both sides of it and the middle. Everybody asks this for many cells a step, so it goes along them by itself: for
+    // `cast`, and for a list of the three, the browser would have to put away every number.
+    for (let n = -1; n < 2; n++) {
+      const px = x - uz * (n * r), pz = z + ux * (n * r);
+      let cx = Math.floor(px), cz = Math.floor(pz), t = 0;
+      let tx = ux === 0 ? Infinity : (ux > 0 ? cx + 1 - px : px - cx) * ix, tz = uz === 0 ? Infinity : (uz > 0 ? cz + 1 - pz : pz - cz) * iz;
+      while (t < d) {
+        if (this.at(cx, cz) > 0.1) { if (t < d - 1e-3) return false; break; }
+        if (tx < tz) { t = tx; cx += sx; tx += ix; } else { t = tz; cz += sz; tz += iz; }
+      }
+    }
     return true;
   }
   /** The way to a cell. The work is done by `work`, so a new one is empty at first. */
@@ -196,7 +209,7 @@ export class Grid {
    */
   next(way: Way, px: number, pz: number, ahead = 9): [x: number, z: number] | null {
     const { w, h } = this, { far } = way;
-    let x = Math.floor(px), z = Math.floor(pz), best: [number, number] | null = null;
+    let x = Math.floor(px), z = Math.floor(pz), bx = 0, bz = 0, any = false;
     for (let n = 0; n < ahead; n++) {
       let low = this.at(x, z) === Infinity ? NO_WAY : far[z * w + x], nx = x, nz = z;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -206,9 +219,9 @@ export class Grid {
       }
       if (nx === x && nz === z) break;
       x = nx; z = nz;
-      if (best && !this.straight(px, pz, x + 0.5, z + 0.5)) break;
-      best = [x + 0.5, z + 0.5];
+      if (any && !this.straight(px, pz, x + 0.5, z + 0.5)) break;
+      bx = x + 0.5; bz = z + 0.5; any = true;
     }
-    return best;
+    return any ? [bx, bz] : null;
   }
 }

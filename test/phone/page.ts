@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Clips, Dark, Guide, Loop, Mic, Motion, Music, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, fillWindow, keepText, keptText, moveBody, newBody, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -191,6 +191,18 @@ async function all(): Promise<void> {
     const r = canvas.getBoundingClientRect(), p = [...g.getImageData(canvas.width - 2, canvas.height - 2, 1, 1).data];
     return [Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 && p[2] > 100, [r.width, r.height, innerWidth, innerHeight, ...p]];
   });
+  // Before there is a stage, which would look after itself. All the pixels take 70 ms here, so fewer of them do help.
+  await attempt('what is too slow is drawn less sharp, and never shown empty', async () => {
+    const wide = canvas.width, slow = new Loop(() => { const end = performance.now() + 70 * picture.eased ** 2; while (performance.now() < end); });
+    autoSharp(); slow.start();
+    const less = await until(() => picture.eased < 1, 30000);
+    // The page's own frame has drawn by then.
+    await frame(); await wait(0);
+    const now = canvas.width, p = [...g.getImageData(now - 2, canvas.height - 2, 1, 1).data];
+    slow.stop(); autoSharp(false);
+    await frame(); await wait(0);
+    return [less && now < wide && p[2] > 100 && canvas.width === wide, [wide, now, canvas.width, ...p]];
+  });
   await attempt('WebGL draws', async () => { const c = document.createElement('canvas'), p = await draws(new Stage(c), c); return [right(p), p]; });
   await attempt('WebGPU draws', async () => {
     const c = document.createElement('canvas');
@@ -266,6 +278,15 @@ async function all(): Promise<void> {
     const at = (x: number, y: number) => t.getImageData(x, y, 1, 1).data[0];
     return [at(50, 50) > 200 && at(30, 50) > 200 && at(75, 50) < 30 && at(3, 3) < 30, [at(50, 50), at(30, 50), at(75, 50), at(3, 3)]];
   });
+  await attempt('a notice goes away by itself, and an arrow points out of the window', async () => {
+    const line = document.body.appendChild(document.createElement('p')), n = new Notice((what) => { line.textContent = what ?? ''; });
+    n.say('boss', 0.3, 1); n.say('wood', 9);
+    const first = line.textContent, loop = new Loop((dt) => n.step(dt));
+    loop.start();
+    const gone = await until(() => !line.textContent, 20000), e = atEdge(innerWidth * 2, innerHeight / 2, { x: 0, y: 0, w: innerWidth, h: innerHeight });
+    loop.stop(); line.remove();
+    return [first === 'boss' && gone && e?.x === innerWidth && e.turn === 0, [first, gone, e]];
+  }, stood(4000));
   await attempt('somebody who falls lands on the ground', async () => {
     const b = newBody(10, 0, 10, 10);
     for (let i = 0; i < 120; i++) moveBody([{ x: 0, y: 100, w: 100, h: 20 }], b, 1 / 60, { gravity: 900, fall: 600 });
@@ -346,6 +367,16 @@ async function all(): Promise<void> {
       const { front } = guide, end = front?.querySelector<HTMLElement>('[data-first]'), r = end?.getBoundingClientRect(), rows = front?.querySelectorAll('[data-guide-row]').length, wide = front?.scrollWidth, ok = !!front && rows! >= 2 && !!r && r.height >= 44 && r.bottom <= innerHeight && wide! <= innerWidth + 1;
       end?.click();
       return [ok && !guide.front && shell.now === 'paused', [controls.device, rows, r?.bottom, innerHeight, wide, innerWidth]];
+    });
+    await attempt('one of several is chosen, and a locked one is not', async () => {
+      const box = document.createElement('div'), said: string[] = [];
+      q('#paused').append(box);
+      const c = new Choice(box, { of: ['easy', 'hard', 'mad'], may: (v) => v !== 'mad', draw: (v) => { const i = document.createElement('i'); i.textContent = v; return i; }, change: (v) => { said.push(v); c.show(); } });
+      // Looked up each time, as the words are drawn anew after each choice.
+      for (const n of [2, 1, 0, 1]) box.querySelectorAll('i')[n]!.click();
+      const on = Array.from(box.querySelectorAll('[aria-pressed="true"]'), (b) => b.textContent);
+      box.remove();
+      return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';

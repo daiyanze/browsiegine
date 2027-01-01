@@ -38,7 +38,8 @@ export class Fit {
     this.end.dataset.foldClose = '';
     this.end.addEventListener('click', () => this.close());
     this.size = new ResizeObserver(this.again);
-    this.size.observe(panel);
+    // The outer box: saving space changes the padding, and the browser would tell of that as an error, "ResizeObserver loop".
+    this.size.observe(panel, { box: 'border-box' });
     this.words = new MutationObserver(this.again);
     panel.addEventListener('load', this.again, true);
     panel.addEventListener('click', this.chosen);
@@ -106,8 +107,9 @@ export class Fit {
   private over(): boolean { return this.panel.scrollHeight > this.panel.clientHeight + 1; }
 
   private chosen = (e: Event): void => {
-    const { at } = this, el = e.target as Element;
-    if (at?.hasAttribute('data-once') && at.contains(el) && el.closest('[aria-pressed], [aria-checked]')) this.close();
+    // By the way the click took: what was clicked may have been drawn anew since.
+    const { at } = this, path = e.composedPath(), inside = at ? path.slice(0, path.indexOf(at) + 1) : [];
+    if (at?.hasAttribute('data-once') && inside.some((el) => (el as Element).matches('[aria-pressed], [aria-checked]'))) this.close();
   };
 
   /** The parts there are now, each with its button. */

@@ -15,9 +15,11 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   let n = 0;
-  for (const lang of ['zh', 'en']) for (const f of readdirSync(`docs/${lang}`)) {
+  /** The front pages on GitHub are checked along. */
+  const text = (lang, f) => readFileSync(f === 'README.md' ? (lang === 'en' ? f : 'README.zh.md') : `docs/${lang}/${f}`, 'utf8');
+  for (const lang of ['zh', 'en']) for (const f of [...readdirSync(`docs/${lang}`), 'README.md']) {
     let i = 0;
-    for (const [, given, code] of readFileSync(`docs/${lang}/${f}`, 'utf8').matchAll(/(?:<!-- given: (.*?) -->\n)?```ts\n([\s\S]*?)```/g)) { n++; writeFileSync(`${dir}/${lang}-${f.slice(0, -3)}-${++i}.ts`, `${given ?? ''}\n${code}\nexport {};\n`); }
+    for (const [, given, code] of text(lang, f).matchAll(/(?:<!-- given: (.*?) -->\n)?```ts\n([\s\S]*?)```/g)) { n++; writeFileSync(`${dir}/${lang}-${f.slice(0, -3)}-${++i}.ts`, `${given ?? ''}\n${code}\nexport {};\n`); }
   }
   writeFileSync(`${dir}/tsconfig.json`, JSON.stringify({ extends: '../../../tsconfig.json', include: ['*.ts'] }));
   let said = '';

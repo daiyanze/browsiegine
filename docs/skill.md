@@ -12,7 +12,7 @@ The engine is young and its API changes between versions, so do not write it fro
 
 ## How to go about it
 
-1. For a new game read `start.md`, which has the page, the build command and a whole small game, and `rules.md`, which says how a game is put together.
+1. For a new game run `npx syndroo@latest new my-game` in the folder above it, and read what it made: `src/rules.ts` and `src/main.ts` are a whole small game to change. `start.md` has the same by hand, and `rules.md` says how a game is put together.
 2. Read the page of each part you need. Its examples are whole programs that run, so start from the nearest one.
 3. Look up signatures in the API file of the entrance you import from. A name that is not in there does not exist.
 4. Run the type check (`npx tsc`, with the `tsconfig.json` from `start.md`), then play it in a browser.
@@ -24,8 +24,10 @@ The engine is young and its API changes between versions, so do not write it fro
 - **Rules tied to the frame rate.** Rules go into `loop.steps`, and the picture is drawn once a frame with `loop.between`.
 - **Taps that get lost or count twice.** With `Keys`, call `flush` at the end of every step, inside `loop.steps`.
 - **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
+- **Marking the chosen button by hand.** For one of several, such as the hero, the level or the map, use a `Choice`. It marks, locks and remembers, and a value from an old save that is gone does no harm.
 - **Keys that are only told once, or written out by hand.** Players choose their own and change devices. Give every game a `Guide`, with a button that has `data-guide-open` on the title and the pause page.
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
+- **Stuttering on weak phones.** Call `autoSharp()` once in a 2D game, or call `stage.ease(ms)` for every picture in 3D. The canvas is then sized again on `resize`, so never keep its size or the result of `fillWindow` from before.
 - **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
 - **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
 - **Playing alone but shipping everything.** Import 3D only from `syndroo/solid`, LAN play only from `syndroo/lan`, the room of a server only from `syndroo/server` and mods only from `syndroo/mods`; the main entrance has none of them.

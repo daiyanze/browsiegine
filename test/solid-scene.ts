@@ -71,9 +71,27 @@ Object.assign(window, {
     await frame(); s.draw('above', 1);
     for (const view of ['above', 'eyes'] as const) { await frame(); shot(view, 10); }
     s.change(); await frame(); shot('above', 10);
-    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2)];
+    const { cost, api } = s.stage, at = [s.stage.under(100, 200), s.stage.spot(1, 0, 2), s.stage.toward(1, 0, 2)];
     s.canvas.remove();
     return { shots, cost, api, at };
+  },
+  /** A few cards, each an object of its own or one written over for all of them, and how many calls they take. */
+  async few(how: 'webgl' | 'webgpu', own: boolean) {
+    const canvas = document.body.appendChild(document.createElement('canvas')), stage = how === 'webgpu' ? await openWebGPU(canvas, [30, 21], 0) : new Stage(canvas, [30, 21], 0);
+    stage.resize(480, 320);
+    const atlas = new Atlas(128, 128, true, 8), spot = atlas.add(checks(16, 16, 4, '#e33', 'rgba(60,120,255,.5)')), cards = new Cards(stage, atlas, 9, 'face'), one = { x: 0, y: 1, z: 0, w: 2, h: 2, spot, fade: 1 };
+    await frame();
+    // More than there is room for, the nearest first, so that they have to be sorted.
+    for (let round = 0; round < 2; round++) {
+      cards.begin();
+      for (let i = 0; i < 12; i++) { one.x = i * 0.7 - 3; one.z = 3 - i * 0.5; one.fade = 1 - i * 0.05; cards.put(own ? { ...one } : one); }
+      cards.end();
+      stage.lookDown({ x: 0, z: 1, tall: 5 });
+      stage.render();
+    }
+    const shot = canvas.toDataURL(), { calls } = stage.cost;
+    canvas.remove();
+    return { shot, calls };
   },
   /** What the graphics card is told, in order, for a picture in which shadows and a painted sheet are new, and how many programs it makes for what was hidden until then. */
   async order(warm: boolean) {
@@ -120,6 +138,14 @@ Object.assign(window, {
     for (const s of all) if (s !== all[9]) s.dispose(); await shot();
     canvas.remove();
     return { shots, calls };
+  },
+  /** Where something is for somebody who looks north: ahead, farther than can be seen, to the sides behind, right behind, below behind, and beside. Then from above. */
+  toward() {
+    const canvas = document.createElement('canvas'), stage = new Stage(canvas);
+    stage.resize(400, 200); stage.look({ x: 0, y: 2, z: 0, yaw: 0, pitch: 0, fov: 60 });
+    const eyes = [[1, 2, -5], [9000, 2, -9000], [3, 2, 5], [-3, 2, 5], [0, 2, 5], [0, 0, 5], [5, 2, 0]].map(([x, y, z]) => stage.toward(x, y, z)), spot = stage.spot(1, 2, -5);
+    stage.lookDown({ x: 0, z: 0, tall: 5 });
+    return { eyes, spot, above: [stage.toward(0, 0, 0), stage.toward(0, 0, 500)] };
   },
   async without() {
     const canvas = document.createElement('canvas');

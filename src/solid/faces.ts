@@ -25,16 +25,34 @@ export interface Tube {
   long?: number;
 }
 
+/** Numbers that are written down one after the other, for the graphics card. Plain lists of them, filled anew each time a wall broke, were the most rubbish of all in a large game. */
+class Row {
+  private all = new Float32Array(0);
+  private n = 0;
+  private again = false;
+  add(a: number, b: number): void { if (this.n + 2 > this.all.length) this.grow(); this.all[this.n++] = a; this.all[this.n++] = b; }
+  add3(a: number, b: number, c: number): void { if (this.n + 3 > this.all.length) this.grow(); this.all[this.n++] = a; this.all[this.n++] = b; this.all[this.n++] = c; }
+  private grow(): void { const was = this.all; this.all = new Float32Array(Math.max(192, was.length * 2)); this.all.set(was); }
+  copy(): Float32Array { return this.all.slice(0, this.n); }
+  /** Whoever builds only once gives the room back, and whoever builds again keeps it. */
+  clear(): void { if (!this.n) return; this.n = 0; if (!this.again) this.all = new Float32Array(0); this.again = true; }
+}
+/** In which order the corners make triangles, and the other way around for a mirror. */
+const THREE_ = [0, 1, 2], THREE_BACK = [2, 1, 0], FOUR = [0, 1, 2, 0, 2, 3], FOUR_BACK = [3, 2, 0, 2, 1, 0];
+
 /**
  * Boxes, tubes and faces put together one by one, for whatever is welded into one piece afterwards. A model is a function that is
  * given one of these and adds its parts, so the same one works for `Shapes` and for `Copies`.
  */
 export class Faces {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private uv: number[] = [];
-  private col: number[] = [];
+  private pos = new Row();
+  private nor = new Row();
+  private uv = new Row();
+  private col = new Row();
   private tint = new THREE.Color();
+  private tinted = '';
+  /** The four corners of a face, three numbers each. */
+  private ends = new Float64Array(12);
   /** The group that is being built, if there is one. */
   private within: THREE.Matrix4 | null = null;
   private bend = new THREE.Matrix3();
@@ -43,11 +61,20 @@ export class Faces {
   /** A box from its least corner. The sides are south (towards the camera), east, north, west and top; null leaves one out. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, s: Side | null, e: Side | null, n: Side | null, o: Side | null, top: Side | null): void {
     const X = x + w, Y = y + h, Z = z + d;
-    if (s !== null) this.face([x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z], [0, 0, 1], s);
-    if (e !== null) this.face([X, y, Z], [X, y, z], [X, Y, z], [X, Y, Z], [1, 0, 0], e);
-    if (n !== null) this.face([X, y, z], [x, y, z], [x, Y, z], [X, Y, z], [0, 0, -1], n);
-    if (o !== null) this.face([x, y, z], [x, y, Z], [x, Y, Z], [x, Y, z], [-1, 0, 0], o);
-    if (top !== null) this.face([x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z], [0, 1, 0], top);
+    if (s !== null) { this.wall(x, Z, X, Z, y, Y); this.lay(0, 0, 1, s, false); }
+    if (e !== null) { this.wall(X, Z, X, z, y, Y); this.lay(1, 0, 0, e, false); }
+    if (n !== null) { this.wall(X, z, x, z, y, Y); this.lay(0, 0, -1, n, false); }
+    if (o !== null) { this.wall(x, z, x, Z, y, Y); this.lay(-1, 0, 0, o, false); }
+    if (top !== null) {
+      const { ends: at } = this;
+      at[0] = at[9] = x; at[3] = at[6] = X; at[1] = at[4] = at[7] = at[10] = Y; at[2] = at[5] = Z; at[8] = at[11] = z;
+      this.lay(0, 1, 0, top, false);
+    }
+  }
+  /** The corners of an upright face from one place on the ground to another. */
+  private wall(x: number, z: number, x2: number, z2: number, y: number, y2: number): void {
+    const { ends: at } = this;
+    at[0] = at[9] = x; at[3] = at[6] = x2; at[1] = at[4] = y; at[7] = at[10] = y2; at[2] = at[11] = z; at[5] = at[8] = z2;
   }
   /** A box by its middle, closed all around, with the colour or picture of `side` wherever `but` says nothing else. */
   block(x: number, y: number, z: number, w: number, h: number, d: number, side: Side, but: Sides = {}): void {
@@ -112,26 +139,33 @@ export class Faces {
   outside(x: number, y: number, z: number): [number, number, number] { return this.within ? this.v.set(x, y, z).applyMatrix4(this.within).toArray() : [x, y, z]; }
   /** One face by its corners: lower left, lower right, upper right, upper left, as seen from the front. */
   face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: Side): void {
-    const plain = typeof side === 'string', s = plain ? null : side, base = this.within;
-    this.tint.set(plain ? side : '#fff');
-    const all = [[a, s?.l, s?.b], [b, s?.r, s?.b], [c, s?.r, s?.t]] as [number[], number?, number?][];
-    if (c !== d) all.push(all[0], all[2], [d, s?.l, s?.t]);
+    const { ends: at } = this;
+    for (let k = 0; k < 3; k++) { at[k] = a[k]; at[k + 3] = b[k]; at[k + 6] = c[k]; at[k + 9] = d[k]; }
+    this.lay(normal[0], normal[1], normal[2], side, c === d);
+  }
+  /** The face whose corners are in `ends`. Of `three` the last one does not count. */
+  private lay(nx: number, ny: number, nz: number, side: Side, three: boolean): void {
+    const { ends: at, v, tint, pos, nor, uv, col, within: base } = this, spot = typeof side === 'string' ? null : side, color = spot ? '#fff' : (side as string);
+    if (this.tinted !== color) { tint.set(color); this.tinted = color; }
+    let order = three ? THREE_ : FOUR;
     if (base) {
-      normal = this.v.fromArray(normal).applyNormalMatrix(this.bend).toArray();
+      v.set(nx, ny, nz).applyNormalMatrix(this.bend);
+      nx = v.x; ny = v.y; nz = v.z;
       // In a mirror they go around the other way.
-      if (base.determinant() < 0) all.reverse();
+      if (base.determinant() < 0) order = three ? THREE_BACK : FOUR_BACK;
     }
-    for (const [p, u, v] of all) {
-      if (base) this.pos.push(...this.outside(p[0], p[1], p[2])); else this.pos.push(p[0], p[1], p[2]);
-      this.nor.push(normal[0], normal[1], normal[2]);
+    for (let i = 0; i < order.length; i++) {
+      const k = order[i], n = k * 3;
+      if (base) { v.set(at[n], at[n + 1], at[n + 2]).applyMatrix4(base); pos.add3(v.x, v.y, v.z); } else pos.add3(at[n], at[n + 1], at[n + 2]);
+      nor.add3(nx, ny, nz);
       // A plain face looks at a white spot, which the lower right corner of every atlas is.
-      this.uv.push(u ?? 0.9999, 1 - (v ?? 0.9999));
-      this.col.push(this.tint.r, this.tint.g, this.tint.b);
+      if (spot) uv.add(k === 1 || k === 2 ? spot.r : spot.l, 1 - (k < 2 ? spot.b : spot.t)); else uv.add(0.9999, 1 - 0.9999);
+      col.add3(tint.r, tint.g, tint.b);
     }
   }
-  clear(): void { this.pos = []; this.nor = []; this.uv = []; this.col = []; }
+  clear(): void { this.pos.clear(); this.nor.clear(); this.uv.clear(); this.col.clear(); }
   /** @internal */ geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), put = (name: string, a: number[], n: number): void => { g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); };
+    const g = new THREE.BufferGeometry(), put = (name: string, a: Row, n: number): void => { g.setAttribute(name, new THREE.BufferAttribute(a.copy(), n)); };
     put('position', this.pos, 3); put('normal', this.nor, 3); put('uv', this.uv, 2); put('color', this.col, 3);
     return g;
   }

@@ -1,0 +1,23 @@
+<section id="title" class="panel" data-fit data-close="{{Done|好了}}">
+  <div id="heroes" class="part" data-fold="{{Hero|角色}}" data-once aria-label="{{Hero|角色}}"></div>
+  <p id="about"></p>
+  <div id="levels" class="part" data-fold="{{Level|难度}}" data-once aria-label="{{Level|难度}}"></div>
+  <div id="maps" class="part" data-fold="{{Map|地图}}" data-once aria-label="{{Map|地图}}"></div>
+  <button id="start" class="go" data-first>{{Play, and win at once|开始，并且马上赢}}</button>
+</section>
+<section id="paused" hidden></section>
+<section id="done" class="panel" data-fit hidden><h1>{{You won|你赢了}}</h1><p id="won"></p><button id="again" class="go" data-first>{{Back|回去}}</button></section>
+<style>
+  body { font: 600 16px system-ui; color: #fff; background: #26315e; }
+  .panel { background: #131a33; }
+  h1, p { margin: 0; }
+  .part { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  button { min-width: 44px; min-height: 44px; padding: 4px 16px; border: 0; border-radius: 10px; font: inherit; color: inherit; background: #35437c; }
+  #heroes button { padding: 8px; }
+  #heroes canvas { display: block; position: static; width: 48px; height: 48px; }
+  .go, [data-fold-close] { background: #ffd23d; color: #131a33; }
+  button[aria-pressed=true] { background: #fff; color: #131a33; }
+  button:disabled { opacity: .4; }
+  [data-unfold] span { font-size: 13px; opacity: .8; }
+  button:focus-visible, [data-device=pad] button:focus { outline: 4px solid #7ce0b8; outline-offset: 2px; }
+</style>

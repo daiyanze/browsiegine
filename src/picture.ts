@@ -1,6 +1,8 @@
 /** How many rooms with friends are open now. */
 let rooms = 0;
-let fps = 0, sharp = 2, together = false;
+let fps = 0, sharp = 2, together = false, eased = 1;
+/** So that everything is made anew in its new size. */
+const anew = (): void => { if (typeof window !== 'undefined') dispatchEvent(new Event('resize')); };
 
 /**
  * How much the picture of this page may cost. More pictures and more pixels need more of the battery. `Loop`, `fillWindow`
@@ -19,12 +21,21 @@ export const picture = {
     const to = v > 0 ? Math.max(0.5, v) : 2;
     if (to === sharp) return;
     sharp = to;
-    if (typeof window !== 'undefined') dispatchEvent(new Event('resize'));
+    anew();
   },
+  /** How much of the sharpness `autoSharp` leaves now, 1 for all of it. */
+  get eased(): number { return eased; },
   /** The limit that holds now: `fps`, but 0 while playing with friends. */
   get limit(): number { return rooms || together ? 0 : fps; },
-  /** Pixels for each CSS pixel, for a canvas that you size yourself. At most `most`, `sharp` and what the screen has. */
-  scale(most = 2): number { return Math.min(most, sharp, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1); },
+  /** Pixels for each CSS pixel, for a canvas that you size yourself. At most `most`, `sharp` and what the screen has, and less while `autoSharp` finds that too much. */
+  scale(most = 2): number { return Math.min(most, sharp, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1) * eased; },
 };
 /** A room opens or is over. */
 export const roomed = (by: 1 | -1): void => { rooms += by; };
+/** For `autoSharp`. */
+export const easeTo = (share: number): void => { if (share !== eased) { eased = share; anew(); } };
+/**
+ * Who wants to know how long pictures take: `drawn` hears after each picture of a `Loop` how many milliseconds it came after the one
+ * before. That is before the next one is drawn, as another size empties the canvas. A `Stage` looks after itself, and says so with `staged`.
+ */
+export const watch: { drawn: ((ms: number) => void) | null; staged: boolean } = { drawn: null, staged: false };

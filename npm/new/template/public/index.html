@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="{{en|zh-CN}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>__TITLE__</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+
+<canvas></canvas>
+
+<!-- During a round. The thumbs only show on a touch screen. -->
+<div id="pad">
+  <div id="stick"><i></i></div>
+  <button data-b="dash">{{Dash|冲刺}}</button>
+</div>
+<p id="hud"><b id="score">0</b> <button id="hold">{{Pause|暂停}}</button></p>
+
+<!-- The screens around it. Only one is open at a time. -->
+<section id="title" data-fit>
+  <h1>__TITLE__</h1>
+  <p>{{Collect the stars and keep away from the rocks.|收星星，躲开石头。}}</p>
+  <button id="start" data-first autofocus>{{Start|开始}}</button>
+  <button data-guide-open></button>
+</section>
+<section id="paused" data-fit hidden>
+  <h1>{{Paused|暂停}}</h1>
+  <button id="on" data-first>{{Go on|继续}}</button>
+  <button data-guide-open></button>
+  <button id="leave">{{To the title|回标题}}</button>
+</section>
+<section id="done" data-fit hidden>
+  <h1>{{Stars: |星星：}}<span id="result"></span></h1>
+  <p>{{Your best: |最好成绩：}}<span id="best"></span></p>
+  <button id="again" data-first>{{Once more|再来一局}}</button>
+  <button id="home">{{To the title|回标题}}</button>
+</section>
+
+<script type="module" src="main.js"></script>
+</html>

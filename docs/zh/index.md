@@ -8,7 +8,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 
 ## 从哪里开始
 
-- 第一次用：看[快速开始](start.md)，做出一个能玩的小游戏。
+- 第一次用：看[快速开始](start.md)，一条命令建好一个能玩的小游戏。
 - 想知道该怎么组织一个游戏：看[规则和画面](rules.md)。
 - 想找某个名字：看[接口一览](api.md)，它由源码自动生成。
 
@@ -18,6 +18,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 |---|---|
 | 按固定步长跑规则，画面照样顺滑 | [Loop](rules.md) |
 | 标题、暂停、结束画面，切走自动暂停，各种屏幕都放得下 | [Shell](shell.md) |
+| 选角色、难度、地图的按钮，能上锁，自动记住 | [Choice](choice.md) |
 | 音量、静音、震动、语言、省电和改键，自动记住 | [Settings](settings.md) |
 | 键盘、触屏和手柄合成一套动作，玩家能改键 | [Controls](controls.md) |
 | 玩家随时能查按键，觉得不顺手当场就改 | [Guide](guide.md) |
@@ -27,6 +28,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 图片和录音一起等，有进度，失败能重试 | [Assets](assets.md) |
 | 存档和可以重来的随机数 | [kept、Rng](save.md) |
 | 让玩家自己加内容，联机时也能一起用 | [ModKind、ModFrame、SharedMods](mods.md) |
+| 显示几秒的提示、指向画面外目标的箭头 | [Notice、atEdge](hud.md) |
 | 镜头、特效、像素角色、动画 | [Camera、Bits、Figures、Moves、Tween](draw.md) |
 | 夜晚、灯光、被墙挡住的视线 | [Dark、sight](draw.md#明暗) |
 | 撞墙、站上平台、子弹打中 | [moveRound、moveBody、firstHit](collide.md) |

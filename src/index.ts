@@ -1,8 +1,9 @@
-// What all our games are built on. Nothing in this folder may import from outside of it. See README.md.
+// What all our games are built on. Nothing in this folder may import from outside of it. See CONTRIBUTING.md.
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
 export { picture } from './picture';
+export { autoSharp } from './auto';
 export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Bound, Device, Side } from './controls';
@@ -20,6 +21,8 @@ export { Menu, ahead } from './menu';
 export type { Screen } from './shell';
 export { Shell } from './shell';
 export { Fit, base } from './fit';
+export { Choice } from './choice';
+export { Notice } from './notice';
 export type { Host, Setting } from './settings';
 export { Settings } from './settings';
 export type { GuideRow, GuideWords } from './guide';
@@ -39,6 +42,8 @@ export { angDiff, clamp, dist, rectDist } from './math';
 
 // Drawing a flat world.
 export { Camera, fillWindow } from './camera';
+export type { Edge } from './edge';
+export { atEdge } from './edge';
 export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';

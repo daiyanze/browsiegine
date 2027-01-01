@@ -1,9 +1,9 @@
 // Playing together on one local network. Only for games that ask for it: nothing else in the engine
-// may import from here, so that all other games stay as small as they are. See README.md.
+// may import from here, so that all other games stay as small as they are. See CONTRIBUTING.md.
 export type { About, Ended, Seat } from './room';
 export { Room } from './room';
-export type { MatchRoom, Own, Rules } from './match';
-export { Match } from './match';
+export type { Crowd, MatchRoom, Own, Rules } from './match';
+export { CROWD, Match } from './match';
 export type { GuestLine, GuestSide, HostSide, Meet, Why } from './meet';
 export { LanError, meet, meetServer, meetTabs, tidy } from './meet';
 export { qr } from './qr';

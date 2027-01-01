@@ -32,10 +32,11 @@ Object.assign(globalThis, {
 const page = new EventTarget();
 globalThis.addEventListener = page.addEventListener.bind(page);
 globalThis.removeEventListener = page.removeEventListener.bind(page);
+globalThis.dispatchEvent = page.dispatchEvent.bind(page);
 const res = await build({ entryPoints: ['src/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Notice, atEdge, Rng, Tween, ease, Camera, keep, keepText, kept, keptText, Grid, NO_WAY, autoSharp, picture } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -65,6 +66,52 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   }
 }
 {
+  // Devices that are made up: what the rules take, what all pixels at full sharpness take, and how long the screen needs for a picture at least.
+  globalThis.devicePixelRatio = 2;
+  const device = (secs, on, { stage = false, draws = () => true } = {}) => {
+    const said = []; let t = 1000, blank = 0, empty = false;
+    const size = () => { empty = true; said.push(+picture.eased.toFixed(2)); };
+    addEventListener('resize', size);
+    autoSharp();
+    const loop = new Loop(() => { if (draws(t / 1000 - 1)) empty = false; else if (loop.due(false)) empty = false; if (empty) blank++; });
+    loop.start();
+    const steady = [];
+    while (t < 1000 + secs * 1000) {
+      const { rules = 3, pixels, beat = 1000 / 60 } = on(t / 1000 - 1), f = frames; frames = [];
+      t += Math.ceil(Math.max(rules, pixels * (picture.scale() / 2) ** 2) / beat - 1e-6) * beat;
+      for (const g of f) g(t);
+      steady.push(picture.eased);
+    }
+    loop.stop(); removeEventListener('resize', size);
+    const at = (share) => steady.filter((v) => Math.abs(v - share) < 0.01).length / steady.length, last = picture.eased;
+    autoSharp(false);
+    return { said, last, at, blank, after: picture.scale() };
+  };
+  const quick = device(120, () => ({ pixels: 8 }));
+  check('a quick device stays sharp', !quick.said.length, quick.said.join());
+  const slow = device(600, () => ({ pixels: 20 }));
+  check('one that is a little slow is drawn a step less sharp, and seldom tried sharper', slow.at(0.8) > 0.95 && slow.said.length < 15, slow.said.join());
+  const slower = device(600, () => ({ pixels: 30 }));
+  check('one that is slower goes further down', slower.at(0.64) > 0.8, slower.said.join());
+  const weak = device(300, () => ({ pixels: 300 }));
+  check('and never below half', Math.min(...weak.said) === 0.5, weak.said.join());
+  const saving = device(600, () => ({ pixels: 5, beat: 1000 / 30 }));
+  check('a phone that saves its battery with 30 pictures a second is sharp again after seconds', saving.at(1) > 0.99 && saving.last === 1, saving.said.join());
+  const rules = device(600, () => ({ rules: 25, pixels: 5 }));
+  check('and so is a game whose rules take long', rules.at(1) > 0.95 && rules.last === 1, rules.said.join());
+  const hot = device(900, (s) => ({ pixels: s > 60 && s < 200 ? 22 : 12 }));
+  check('once it has cooled down it is sharp again', hot.said.includes(0.8) && hot.last === 1, hot.said.join());
+  check('the canvas is never shown empty', ![slow, slower, weak, saving, rules, hot].some((r) => r.blank));
+  check('turned off, all is sharp at once', slower.after === 2 && weak.after === 2);
+  const still = device(300, () => ({ pixels: 20 }), { draws: (s) => s < 5 });
+  check('what stands still and is not drawn says nothing about the pace', still.said.join() === '0.8', still.said.join());
+  picture.fps = 30;
+  const wanted = device(60, () => ({ pixels: 5 }));
+  picture.fps = 0;
+  check('fewer pictures because the player wants fewer are not slow', !wanted.said.length, wanted.said.join());
+  delete globalThis.devicePixelRatio;
+}
+{
   let moves = true, drawn = 0, t = 0;
   const loop = new Loop(() => { if (loop.due(moves)) drawn++; });
   /** So many frames of 10 ms, and how many of them were drawn. */
@@ -92,6 +139,16 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   const p = { x: 2.5, z: 1.5 };
   for (let i = 0; i < 400 && Math.hypot(p.x - 18.5, p.z - 1.5) > 0.3; i++) { const [x, z] = g.next(way, p.x, p.z) ?? [18.5, 1.5], d = Math.hypot(x - p.x, z - p.z) || 1; p.x += ((x - p.x) / d) * Math.min(d, 0.2); p.z += ((z - p.z) / d) * Math.min(d, 0.2); g.push(p, 0.3, 0); }
   check('whoever follows it arrives', Math.hypot(p.x - 18.5, p.z - 1.5) <= 0.3);
+  {
+    let odd = 0;
+    // `straight` goes along its three lines by itself, and has to say what `cast` says.
+    for (let i = 0; i < 2000; i++) {
+      const [a, b, c, e] = [(i * 7.31) % 20, (i * 3.77) % 12, i % 5 ? (i * 5.13) % 20 : (i * 7.31) % 20, (i * 9.91) % 12], d = Math.hypot(c - a, e - b), ux = (c - a) / d, uz = (e - b) / d;
+      const free = d < 1e-3 || [-0.33, 0, 0.33].every((s) => g.cast(a - uz * s, 0.1, b + ux * s, ux, 0, uz, d) >= d - 1e-3);
+      if (free !== g.straight(a, b, c, e)) odd++;
+    }
+    check('a straight way is one that no ray along it is stopped on', odd === 0, `${odd} of 2000`);
+  }
   const far = at(2, 1);
   g.fill(10, 1, 1, 1, 0); g.work();
   check('a hole in the wall is a shorter way', way.done && at(2, 1) < far && at(2, 1) === 16 * 5);
@@ -216,6 +273,43 @@ const { Synth, Loop, Keys, Pad, onPress, Bits, Moves, pictureAt, Tween, ease, Ca
   let said = 0;
   for (const bad of [{ show: [] }, { show: [1, 2], secs: [1] }, { show: [1], secs: 0 }]) try { new Moves({ bad }, 'bad'); } catch (e) { said += e.message.includes('bad'); }
   check('a move without pictures or times is named', said === 3, said);
+}
+{
+  const seen = [], n = new Notice((what) => seen.push(what)), told = () => seen.splice(0).join();
+  n.say('wave', 2);
+  const first = [told(), n.now, n.left].join(); n.step(1.5); n.say('wood', 2); n.step(1.5);
+  const second = [told(), n.now, n.left].join(); n.step(1);
+  check('a notice is there at once, gives way to the next and goes away', first === 'wave,wave,2' && second === 'wood,wood,0.5' && seen.length === 1 && seen.pop() === null && n.now === null && n.left === 0, `${first} ${second} ${n.now}`);
+  n.say('boss', 2, 3);
+  const no = n.say('wood', 9, 2), same = n.say('boss two', 2, 3), more = n.say('down', 1, 4);
+  check('what matters less does not wipe out what matters more', !no && same && more && told() === 'boss,boss two,down' && n.now === 'down' && n.left === 1);
+  n.step(1);
+  check('and may come once that is gone', n.say('wood', 1) && told() === ',wood');
+  n.after('a', 1); n.after('b', 1, 2); n.say('key', 1);
+  n.step(1.25);
+  const a = [told(), n.left].join(); n.step(2);
+  check('what waits comes in turn, and no time is lost between', a === 'key,a,0.75' && told() === 'b,' && n.now === null, a);
+  n.after('at once', 1); n.after('later', 1); n.clear(); n.step(5); n.clear();
+  check('clear takes all of it', told() === 'at once,' && n.now === null);
+  n.say('stays', Infinity); n.step(1e6);
+  check('one without an end stays', n.now === 'stays' && n.left === Infinity);
+  const deep = new Notice((what) => { if (what === 'one') deep.say('two', 1); });
+  deep.say('one', 5);
+  check('a notice may be answered with another', deep.now === 'two' && deep.left === 1);
+}
+{
+  const view = { x: 10, y: 20, w: 200, h: 100 }, at = (...a) => { const e = atEdge(...a); return e && [e.x, e.y, e.turn * 180 / Math.PI].map((v) => +v.toFixed(3)).join(); };
+  check('no arrow to what is in sight, up to the rim', [[110, 70], [10, 20], [210, 120]].every(([x, y]) => at(x, y, view) === null));
+  check('an arrow lies on the rim and points there', at(410, 70, view) === '210,70,0' && at(110, -500, view) === '110,20,-90' && at(-90, 70, view) === '10,70,180' && at(310, 170, view) === '210,120,26.565', [at(410, 70, view), at(310, 170, view)].join(' '));
+  check('it can start from somebody', at(300, 70, view, { x: 60, y: 70 }) === '210,70,0' && at(60, 300, view, { x: 60, y: 50 }) === '60,120,90' && at(230, 40, view, { x: 190, y: 120 }) === '210,80,-63.435', at(230, 40, view, { x: 190, y: 120 }));
+  const rng = new Rng(3), some = () => rng.next() * 1200 - 500, near = (a, b) => Math.abs(a - b) < 1e-9;
+  let odd = '';
+  for (let i = 0; i < 5000; i++) {
+    const x = some(), y = some(), from = i % 2 ? { x: some(), y: some() } : undefined, e = atEdge(x, y, view, from);
+    if (e && !(e.x > 10 - 1e-9 && e.x < 210 + 1e-9 && e.y > 20 - 1e-9 && e.y < 120 + 1e-9 && Number.isFinite(e.turn) && (near(e.x, 10) || near(e.x, 210) || near(e.y, 20) || near(e.y, 120)))) odd = JSON.stringify([x, y, from, e]);
+  }
+  check('it is always on the rim, also for somebody outside', !odd, odd);
+  check('what just leaves has its arrow right there', Math.abs(atEdge(210.001, 90, view).y - 90) < 0.01);
 }
 {
   const names = Object.keys(ease), leap = (f) => { let most = 0; for (let i = 0; i < 1000; i++) most = Math.max(most, Math.abs(f((i + 1) / 1000) - f(i / 1000))); return most; };

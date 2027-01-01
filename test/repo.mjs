@@ -41,6 +41,8 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
   check('whatever makes a sound begins it by way of wake.ts or quiet.ts', src.filter((f) => /new AudioContext/.test(read(f)) && !own.includes(f) && !/from '(\.\.?\/)+(wake|quiet)'/.test(read(f))));
   const only = (what, ...files) => src.filter((f) => what.test(read(f)) && !files.includes(f));
   check('only painter.ts and sea.ts have shaders that WebGPU cannot use', only(/ShaderMaterial|onBeforeCompile/, 'src/solid/painter.ts', 'src/solid/sea.ts'));
+  const hot = ['src/math.ts', 'src/ball.ts', 'src/grid.ts', 'src/pad.ts', 'src/platforms.ts'];
+  check('what runs in every step measures with hyp() of math.ts, not with Math.hypot, which leaves rubbish', hot.filter((f) => /Math\.hypot\(\w/.test(read(f).replace(/^ *\/[/*].*$/gm, ''))));
   check('canvases take their pixels from picture.scale()', only(/devicePixelRatio/, 'src/picture.ts', 'src/settings.ts'));
 }
 
@@ -59,6 +61,17 @@ const tests = readdirSync('test').filter((f) => f.endsWith('.mjs')).map((f) => f
 {
   const notes = `releases/${pkg.version.split('-')[0]}.md`;
   check('this version has notes in both languages', !existsSync(notes) ? [`no ${notes}`] : [/\p{Script=Han}/u, /^## English$/m].filter((r) => !r.test(read(notes))).map((r) => `${notes} has no ${r}`));
+}
+
+// ---- the front pages ----
+{
+  const [en, zh] = ['README.md', 'README.zh.md'].map(read), odd = [];
+  // The list of tests used to be in README.md, so a merge may bring lines of it back.
+  if (/\p{Script=Han}/u.test(en.replace('[中文](README.zh.md)', ''))) odd.push('README.md is in English; what is for those who change the engine goes into CONTRIBUTING.md');
+  for (const part of [/^#+ /gm, /^```\w*/gm, /^- /gm, /^\|/gm, /\]\((?!https:)[^)]+\)/g]) if (en.match(part)?.length !== zh.match(part)?.length) odd.push(`not as many ${part} in both`);
+  for (const text of [en, zh, read('CONTRIBUTING.md')]) for (const [, to] of text.matchAll(/\]\((?!https?:)([^)#]+)[^)]*\)/g)) if (!existsSync(to)) odd.push(`no ${to}`);
+  for (const [, lang, page] of (en + zh).matchAll(/https:\/\/syndroo\.com\/(en|zh)\/([\w-]+)/g)) if (!existsSync(`docs/${lang}/${page}.md`)) odd.push(`no page ${lang}/${page}`);
+  check('the front pages are in two languages, say the same and lead somewhere', odd);
 }
 
 // ---- AGENTS.md ----
