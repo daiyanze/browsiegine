@@ -2,12 +2,18 @@
 // may import from here, so that all other games stay as small as they are. See README.md.
 export type { About, Ended, Seat } from './room';
 export { Room } from './room';
-export type { Own, Rules } from './match';
+export type { MatchRoom, Own, Rules } from './match';
 export { Match } from './match';
-export type { GuestSide, HostSide, Meet, Why } from './meet';
-export { LanError, meet, meetTabs, tidy } from './meet';
+export type { GuestLine, GuestSide, HostSide, Meet, Why } from './meet';
+export { LanError, meet, meetServer, meetTabs, tidy } from './meet';
 export { qr } from './qr';
 export type { Line, Said } from './chat';
 export { Chat } from './chat';
+export type { TeamRoom, TeamsAbout } from './teams';
+export { Teams } from './teams';
 export type { NoMic, Speaker } from './voice';
 export { MicError, Voice } from './voice';
+export type { Phones } from './remote';
+export { Remote, Remotes } from './remote';
+export type { Handheld } from './handset';
+export { Handset } from './handset';

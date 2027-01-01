@@ -1,6 +1,6 @@
 # Playing on one network
 
-One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are.
+One device is the host, and the others on the same Wi-Fi connect straight to it. Nothing of the game goes through a server. Import it from `syndroo/lan`, so that games for one player stay as small as they are. For a computer that is only the server and does not play, see [A server](server.md).
 
 ::demo lan The host is on the left, a guest on the right. Click or drag on either side, and the player of that side goes there
 
@@ -208,6 +208,7 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `shut`, `close` | Closes the microphone but goes on listening; leaves the talk. Leaving the room does that by itself |
 
 - **Push to talk**: begin with `muted = true`, set it to `false` when the key goes down and back when it comes up.
+- **Only the own team**: give each team a channel of its own, see [Teams](teams.md#only-the-own-team-hears-you).
 - **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
 - Echo cancellation, noise suppression and automatic gain are on. They are those of the browser.
 - Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do.
@@ -270,6 +271,10 @@ For the line to type in there is [`Typing`](controls.md#typing), which takes car
 A browser cannot look for devices nearby, so a small service, also used to come back after dropping out, passes on what they need to connect. Its source is in [services/meet](https://github.com/daiyanze/syndroo/tree/main/services/meet) and it runs on the free plan of Cloudflare. Please deploy your own. It never sees the game and keeps nothing.
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
+
+## Mods
+
+The host picks mods and the others get the same ones once they agree, or everybody brings their own. See [Mods with friends](mods.md).
 
 ## Only on one network
 

@@ -20,12 +20,13 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Title, pause and end, with a pause when the player looks away, on screens of any size | [Shell](shell.md) |
 | Volume, mute, rumble, language, power and other keys, remembered | [Settings](settings.md) |
 | Keyboard, touch and gamepad as one set of actions, with keys of the player's own | [Controls](controls.md) |
+| A page where players look up the keys, and change them right there | [Guide](guide.md) |
 | Tilting a phone, microphone, camera | [Motion, Mic, Webcam](sense.md) |
 | Music that goes round, and fades from one track to the next | [Music](sound.md#music) |
 | Sounds without audio files, from left, right, near and far | [Synth, Stereo](sound.md) |
 | Pictures and recordings loaded together, with progress and another try | [Assets](assets.md) |
 | Saves, and random numbers you can repeat | [kept, Rng](save.md) |
-| Content that players bring themselves | [ModKind, ModFrame](mods.md) |
+| Content that players bring themselves, also when playing together | [ModKind, ModFrame, SharedMods](mods.md) |
 | Camera, effects, pixel figures, animation | [Camera, Bits, Figures, Moves, Tween](draw.md) |
 | Night, lamps, and sight that ends at walls | [Dark, sight](draw.md#light-and-dark) |
 | Walls, platforms and shots that hit | [moveRound, moveBody, firstHit](collide.md) |
@@ -34,6 +35,9 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | A 3D world | [Stage and its companions](solid.md) |
 | A web page as the map | [PageMap, PageFx](page.md) |
 | Several players on one Wi-Fi | [Room, Match, Voice](lan.md) |
+| Teams that players pick, shuffled or even | [Teams](teams.md) |
+| A computer that is only the server and need not play | [ServerRoom](server.md) |
+| A phone as the controller of a game on a computer | [Remotes, Handset](remote.md) |
 
 ## What is not in it
 

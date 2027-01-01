@@ -29,6 +29,8 @@ export class Shell<S extends string, A extends string = never> {
   get playing(): boolean { return this.at === 'play' && !this.how.front?.(); }
   /** Whether the rules go on: during a round, and with friends also while the player looks at the pause page. */
   get going(): boolean { return this.round || (this.at === 'paused' && this.how.alone?.() === false); }
+  /** What lies in front of the screens now, or null. */
+  get front(): HTMLElement | null { return this.how.front?.() ?? null; }
   /** What the player used last, for which hints to show. */
   get device(): Device { return this.controls.device; }
 

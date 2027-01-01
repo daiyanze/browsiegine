@@ -74,7 +74,7 @@ button.onclick = async () => {
 - `suggest({ left: 'KeyJ' })` changes the keys to begin with, such as those a player has set for all games at once. What the player chose in this game goes first.
 - After a change none of the old keys of that action work, a second one such as an arrow included. Before a hint names two keys, see with `keys('left')` whether both are still there.
 - `reset()` goes back to the keys to begin with.
-- [`Settings`](settings.md) can take care of the whole page of settings.
+- A page where players see and change all of their keys is there ready made: [`Guide`](guide.md). [`Settings`](settings.md) can take care of the whole page of settings.
 - With `save` they are remembered. Never change that name once your game is out.
 
 ### Shaking
@@ -93,6 +93,8 @@ const controls = new Controls({ jump: { keys: ['Space'] } }, {
 });
 input.attach();   // after the Controls are made
 ```
+
+The `acts` in `more` gives the names of the actions that are held down, so that buttons can come from elsewhere too, such as [another phone](remote.md): `acts: () => remote.take()`.
 
 ### Which devices work
 
@@ -259,7 +261,7 @@ document.querySelector<HTMLElement>('#write')!.onclick = () => typing.open();
 - In a `form`, all of the form is shown and hidden. Its other buttons leave the keyboard of a phone open.
 - That keyboard covers the lower half of the screen, so put the line at the top. With letters smaller than 16 pixels an iPhone zooms in.
 - Next to an `Input`, make it before the `attach`.
-- This has been tested in Chrome, Safari and simulated phones, not with the keyboard of a real phone.
+- This has been tested in Chrome, Safari and simulated phones, and in English on one real iPhone. Its Chinese and Japanese keyboards and a real Android phone have not been tried.
 
 ## Menu
 

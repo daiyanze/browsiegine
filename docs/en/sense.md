@@ -53,6 +53,8 @@ function frame(): void {
 | `full` | How many degrees are all the way, 25 unless you say so in `new Motion(35)`. Can be changed at any time |
 | `turned()` | How many degrees it was turned, `[right, down]`. Works held flat and held upright |
 | `shaken()` | Whether it was shaken |
+| `point` | Where the upper edge of the phone points, in degrees from where it pointed at `level`, `{ x, y }`, with right and down positive |
+| `swung()` | The swing since the last time, or `null`, see below |
 | `push` | How hard it is pushed now, in m/s² without gravity, `{ x, y, z }`, with z towards the player |
 | `heading` | Where the player faces, 0 to 360 degrees clockwise from north, or `null` without a compass |
 
@@ -60,6 +62,27 @@ function frame(): void {
 - Lock the orientation of the screen in games that are tilted, or the picture turns round when the player leans too far. A page cannot do so on an iPhone. Ask the player to turn on the orientation lock of the system.
 - A compass is often wrong indoors. Do not build a game on it alone.
 - Cheap phones without a gyroscope have `tilt` too, only a little later, but `turned` stays 0.
+
+### Swings
+
+Use `swung` when the phone is a racket, a sword or a wand. It looks at how fast the upper edge sweeps along and how fast the hand moves, so any grip will do, and lifting the whole hand counts too.
+
+<!-- given: import { Motion } from 'syndroo'; declare const motion: Motion, ball: { at(ago: number): number }; declare function hit(power: number): void; -->
+```ts
+function frame(): void {
+  const s = motion.swung();                // { x, y, speed, ago }
+  if (s && s.x > 0.7 && ball.at(s.ago) < 1) hit(s.speed / 1000);
+}
+```
+
+- `x` and `y` tell which way it went, with a length of 1, right and down positive. Left and right are seen from where the upper edge pointed at `level`, so ask the player to point at the screen and press a button, and call `level` there.
+- `speed` is how many degrees a second it swept along at its fastest, with the way of the hand counted in: about 400 for a flick of the wrist, 1000 and more for a hard swing. Anything below `brisk`, 250 unless you change it, does not count. A wrist is slower up and down, so about two thirds of it are enough there.
+- How fast a swing was is only known once it slows down, so it always comes a little late. `ago` tells how many milliseconds ago its fastest moment was. Judge a hit by where the ball was then.
+- Drawing back can count as a swing the other way. Do not punish swings that hit nothing, and it does no harm. Going slowly back right after a swing does not count.
+- `point` drifts slowly, so let the player `level` it again now and then. While the phone points straight up, its left and right mean nothing.
+- Phones without a gyroscope have neither `point` nor `swung`.
+
+To swing the phone and see the game on a computer, see [a phone as the controller](remote.md).
 
 ## Mic
 
@@ -121,4 +144,4 @@ function frame(): void {
 - An iPhone may ask again every time the page is opened. After a no, pressing the button again may not ask once more. Tell the player to open the page or Safari again.
 - Safari has neither the light sensor nor the proximity sensor, and in Chrome they do not work by default, so the engine leaves both out.
 
-The automatic checks only run in Chrome, with made-up sensors, a made-up microphone and a made-up camera. An iPhone, a real Android phone and a real camera have not been tried yet.
+The automatic checks only run in Chrome, with made-up sensors, a made-up microphone and a made-up camera. Tilting, shaking, swings, the microphone and the camera were tried on one real iPhone. A real Android phone has not been tried yet.

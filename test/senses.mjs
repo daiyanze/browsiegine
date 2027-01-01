@@ -114,6 +114,75 @@ check('a computer without sensors says so', (await p.evaluate(() => why(new Moti
   check('without a compass there is no heading', t[0] === null);
   check('with one, east is 90, held flat or upright, and on an iPhone', near(t[1], 90, 0.1) && near(t[2], 90, 0.1) && near(t[3], 45, 0.1), t.join());
 }
+{
+  // Held flat like a pointer, looking east, and then swung. Real time has to pass between the events.
+  const t = await p.evaluate(async () => {
+    const m = await begin(0, 0, 270), out = {}, rest = (ms) => new Promise((f) => setTimeout(f, ms));
+    lean(0, 0, 250); out.right = { ...m.point };
+    lean(30, 0, 270); out.up = { ...m.point };
+    // Turned about its own length it still points there.
+    lean(0, 60, 270); out.rolled = { ...m.point };
+    // From one angle to another in so many milliseconds, slow at both ends.
+    const sweep = async (at, ms) => { const from = performance.now(); let k = 0, told = null; while (k < 1) { await rest(8); k = Math.min(1, (performance.now() - from) / ms); at((1 - Math.cos(k * Math.PI)) / 2); const s = m.swung(); if (s) told = { ...s, k, n: (told?.n ?? 0) + 1 }; } for (let i = 0; i < 6; i++) { await rest(16); at(1); const s = m.swung(); if (s) told = { ...s, k, n: (told?.n ?? 0) + 1 }; } return told; };
+    out.slow = await sweep((k) => lean(0, 0, 270 - 60 * k), 900);
+    out.r = await sweep((k) => lean(0, 0, 210 + 100 * k), 200);
+    out.l = await sweep((k) => lean(0, 40, 310 - 100 * k), 200);
+    out.back = [await sweep((k) => lean(0, 0, 210 + 60 * k), 150), await sweep((k) => lean(0, 0, 270 - 90 * k), 150)];
+    lean(0, 0, 270); m.level(); await rest(60); lean(0, 0, 270); m.swung();
+    out.u = await sweep((k) => lean(80 * k, 0, 270), 200);
+    out.d = await sweep((k) => lean(80 - 100 * k, 0, 270), 200);
+    // Up and down a slower one is enough, and going back after it is none.
+    const pause = async (b) => { lean(b, 0, 270); await rest(60); lean(b, 0, 270); await rest(800); lean(b, 0, 270); await rest(40); lean(b, 0, 270); m.swung(); };
+    await pause(0);
+    out.weak = [await sweep((k) => lean(40 * k, 0, 270), 280)]; await pause(0); out.weak.push(await sweep((k) => lean(0, 0, 270 - 40 * k), 280));
+    await pause(0);
+    out.over = [];
+    for (const [b, ms] of [[70, 160], [70, 320], [50, 200]]) { await pause(b); out.over.push(await sweep((k) => lean(b + 60 * k, 0, 270), ms)); }
+    out.past = { ...m.point };
+    await pause(130); out.over.push(await sweep((k) => lean(130 - 60 * k, 0, 270), 200)); await pause(0);
+    out.home = [await sweep((k) => lean(80 * k, 0, 270), 160), await sweep((k) => lean(80 - 80 * k, 0, 270), 420)];
+    // Held like a phone, upright, it points past the screen.
+    lean(90, 0, 270); await rest(60); lean(90, 0, 270); m.level(); m.swung(); out.zero = { ...m.point };
+    out.f = await sweep((k) => lean(90 - 90 * k, 0, 270), 200);
+    m.shut(); out.shut = m.swung();
+    return out;
+  });
+  const way = (s, x, y) => s && s.n === 1 && near(s.x, x, 0.25) && near(s.y, y, 0.25);
+  check('where the upper edge points, however it is turned', near(t.right.x, 20, 0.1) && near(t.right.y, 0, 0.1) && near(t.up.y, -30, 0.1) && near(t.rolled.x, 0, 0.1) && near(t.rolled.y, 0, 0.1), JSON.stringify(t));
+  check('a slow turn is no swing', t.slow === null, JSON.stringify(t.slow));
+  // The clock runs backwards against alpha, so what goes up is a turn to the left.
+  check('swings to all four sides are told once, with their way', way(t.r, -1, 0) && way(t.l, 1, 0) && way(t.u, 0, -1) && way(t.d, 0, 1), JSON.stringify(t));
+  check('drawing back and swinging are two', t.back[0]?.x < -0.7 && t.back[1]?.x > 0.7, JSON.stringify(t.back));
+  for (const [phone, s] of [['Android', 1], ['an iPhone', -1]]) {
+    // Lifted, lowered, moved aside and stabbed forward without turning it at all: pushed off and stopped again.
+    const g = await p.evaluate(async (s) => {
+      const m = await begin(0, 0, 0), rest = (ms) => new Promise((f) => setTimeout(f, ms)), out = {};
+      const go = async (way, top, ms) => {
+        let told = [];
+        for (const from = performance.now(); ;) {
+          const t = performance.now() - from, a = t < ms ? (top * Math.PI / (ms / 1000)) * Math.sin((2 * Math.PI * t) / ms) : 0, v = way.map((w) => w * a * s);
+          lean(0, 0, 0); shove({ x: v[0], y: v[1], z: v[2] }, { x: v[0], y: v[1], z: v[2] + 9.8 * s });
+          const w = m.swung(); if (w) told.push(w);
+          if (t > ms + 900) return told;
+          await rest(12);
+        }
+      };
+      out.none = await go([0, 0, 0], 0, 100);
+      out.up = await go([0, 0, 1], 2, 350); out.down = await go([0, 0, -1], 2, 350); out.right = await go([1, 0, 0], 2.5, 350);
+      out.slow = await go([0, 0, 1], 0.6, 900); out.stab = await go([0, 1, 0], 2.5, 350);
+      m.shut(); return out;
+    }, s);
+    const one = (a, x, y) => a.length === 1 && near(a[0].x, x, 0.1) && near(a[0].y, y, 0.1);
+    check(`moving the hand without turning it is a swing on ${phone}`, one(g.up, 0, -1) && one(g.down, 0, 1) && one(g.right, 1, 0), JSON.stringify(g));
+    check(`a slow lift or a stab is none on ${phone}`, !g.none.length && !g.slow.length && !g.stab.length, JSON.stringify(g));
+  }
+  check('up and down less is enough than to the sides', t.weak[0]?.y < -0.9 && t.weak[1] === null, JSON.stringify(t.weak));
+  check('going back after a swing is none', t.home[0]?.y < -0.9 && t.home[1] === null, JSON.stringify(t.home));
+  // Its fastest moment is in the middle.
+  check('a swing is told while it slows down, with its speed', t.l && t.l.k < 0.95 && t.l.speed > 550 && t.l.speed < 1000 && t.l.ago < 80, JSON.stringify(t.l));
+  check('past upright, up is still up and down still down, told once', t.over.slice(0, 3).every((s) => way(s, 0, -1)) && way(t.over[3], 0, 1) && near(t.past.x, 0, 1) && near(t.past.y, -110, 1), JSON.stringify([t.over, t.past]));
+  check('held upright, swinging forward is down', near(t.zero.x, 0, 0.1) && near(t.zero.y, 0, 0.1) && way(t.f, 0, 1) && t.shut === null, JSON.stringify(t.f));
+}
 for (const [phone, s] of [['Android', 1], ['an iPhone, where all signs are the other way', -1]]) {
   const t = await p.evaluate(async (s) => {
     const m = await begin(0, 0), v = (x, y, z) => ({ x: s * x, y: s * y, z: s * z }), out = {};

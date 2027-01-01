@@ -16,9 +16,9 @@ export const SITE = 'https://syndroo.com';
 /** The menu: every page under the heading it belongs to. A new page only has to be named here. */
 export const GROUPS = [
   { zh: '开始', en: 'Begin', pages: ['index', 'start', 'rules'] },
-  { zh: '通用部分', en: 'For every game', pages: ['shell', 'settings', 'controls', 'sense', 'sound', 'assets', 'save', 'mods', 'draw'] },
+  { zh: '通用部分', en: 'For every game', pages: ['shell', 'settings', 'controls', 'guide', 'sense', 'sound', 'assets', 'save', 'mods', 'draw'] },
   { zh: '世界', en: 'Worlds', pages: ['collide', 'ball', 'grid', 'solid', 'page'] },
-  { zh: '一起玩', en: 'Together', pages: ['lan'] },
+  { zh: '一起玩', en: 'Together', pages: ['lan', 'teams', 'server', 'remote'] },
   { zh: '查阅', en: 'Look up', pages: ['api', 'help'] },
 ];
 export const PAGES = GROUPS.flatMap((g) => g.pages);
@@ -38,7 +38,7 @@ export function api() {
     for (const [, list, f] of text.matchAll(/export (?:type )?\{([^}]+)\} from '\.\/(\w+)'/g)) from.set(f, [...(from.get(f) ?? []), ...list.split(',').map((s) => s.trim())]);
     return from;
   };
-  found = [['syndroo', 'index.ts', ''], ['syndroo/solid', 'solid/index.ts', 'solid/'], ['syndroo/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['syndroo/lan', 'lan/index.ts', 'lan/'], ['syndroo/mods', 'mods/index.ts', 'mods/']].map(([title, index, sub]) => {
+  found = [['syndroo', 'index.ts', ''], ['syndroo/solid', 'solid/index.ts', 'solid/'], ['syndroo/solid/webgpu', 'solid/webgpu.ts', 'solid/'], ['syndroo/lan', 'lan/index.ts', 'lan/'], ['syndroo/server', 'lan/serve.ts', 'lan/'], ['syndroo/mods', 'mods/index.ts', 'mods/']].map(([title, index, sub]) => {
     const parts = [];
     for (const [f, list] of names(index)) {
       const text = readFileSync(join(dir, 'src', sub, `${f}.d.ts`), 'utf8');

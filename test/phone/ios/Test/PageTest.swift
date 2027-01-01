@@ -62,7 +62,11 @@ final class PageTest: XCTestCase {
         find(name)?.tap()
         if name == "Sensors" {
           let allow = app.alerts.buttons["Allow"].firstMatch
-          if allow.waitForExistence(timeout: 5) { shot("asked"); allow.tap() }
+          // A slow machine may take long to ask. Where nothing is asked the page goes on by itself.
+          for _ in 0..<30 {
+            if allow.waitForExistence(timeout: 2) { shot("asked"); allow.tap(); break }
+            if next() != now { break }
+          }
         }
       case "push":
         if let at = find(name) { at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 90, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.8) }
