@@ -24,6 +24,7 @@ The engine is young and its API changes between versions, so do not write it fro
 - **Rules tied to the frame rate.** Rules go into `loop.steps`, and the picture is drawn once a frame with `loop.between`.
 - **Taps that get lost or count twice.** With `Keys`, call `flush` at the end of every step, inside `loop.steps`.
 - **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
+- **Marking the chosen button by hand.** For one of several, such as the hero, the level or the map, use a `Choice`. It marks, locks and remembers, and a value from an old save that is gone does no harm.
 - **Keys that are only told once, or written out by hand.** Players choose their own and change devices. Give every game a `Guide`, with a button that has `data-guide-open` on the title and the pause page.
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
 - **Stuttering on weak phones.** Call `autoSharp()` once in a 2D game, or call `stage.ease(ms)` for every picture in 3D. The canvas is then sized again on `resize`, so never keep its size or the result of `fillWindow` from before.
