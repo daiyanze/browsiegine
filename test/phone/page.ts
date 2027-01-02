@@ -417,6 +417,18 @@ async function all(): Promise<void> {
       box.remove();
       return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
+    await attempt('a pause that nobody touches shows few pictures', async () => {
+      let n = 0;
+      const own = new Loop(() => { n++; }), was = picture.doze;
+      picture.doze = 1; own.start();
+      await wait(1500); n = 0;
+      const t = performance.now(); await wait(2000);
+      const few = (n * 1000) / (performance.now() - t);
+      dispatchEvent(new Event('pointermove'));
+      const all = !picture.limit;
+      own.stop(); picture.doze = was;
+      return [n > 0 && few < 14 && all, [few, all]];
+    });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
     let tap = came('touchstart'); ask('press Go on');
@@ -480,6 +492,12 @@ async function all(): Promise<void> {
   });
   stereo.play('left', 1, 0); await wait(700);
   note('sound is heard while the microphone is open', await asks('Did you hear a sound just now?', '刚才又听到一声了吗？'));
+  say('Go to the home screen, wait three seconds, come back here and hum again.', '回到手机主屏幕，等三秒，切回这里，再哼一声。');
+  await attempt('the microphone closes while one is away, and hears again afterwards', async () => {
+    const was = mic.stream?.getTracks()[0], gone = await until(() => document.hidden, HAND), shut = was?.readyState;
+    const ok = await until(() => !document.hidden && mic.level > 0.2, HAND);
+    return [gone && shut === 'ended' && ok, [gone, shut, mic.live, mic.level]];
+  });
   mic.shut();
   const cam = new Webcam();
   say('Press the button, allow the camera and wave.', '点按钮，允许摄像头，然后挥挥手。');

@@ -62,6 +62,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **画布的像素倍数用 `picture.scale()`**，不要自己读 `devicePixelRatio`，否则玩家设的清晰度不起作用。（`test/repo.mjs`）
 - **每步每帧都跑的代码里，不留用完就扔的东西。** 浏览器清理它们时会停一下，就是偶发的小卡顿。求距离用 `src/math.ts` 的 `hyp`、`hyp3`，不用 `Math.hypot`；不为了循环写小数组（`for (const s of [-r, 0, r])`）、不拆数组、不在循环里建函数；排序的比较函数返回 1、-1、0，不返回小数。改完要用一样的输入和旧代码逐位对比。（`Math.hypot` 由 `test/repo.mjs` 拦）
 - **静止时不重画**，用 `loop.due(moves)`。联机时不能限帧，别人会看得更晚。
+- **没人碰时降帧，要顾到没有事件的输入。** 手柄和当手柄的手机按下时网页收不到事件，每秒 12 帧又会漏掉短短一按。所以有手柄时 `Loop` 仍每帧看一眼，新的输入方式要调用 `src/picture.ts` 的 `stir`。（`test/shell.mjs`）
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
 
 ### Safari 和手机
@@ -71,6 +72,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **自己网站的图片用能中断的 `fetch` 取，不要只靠 `Image`。** Safari 里放弃了的 `Image` 还占着连接，每个服务器只有六条；八张图没回应之后，整页的请求都卡住了。见 `src/assets.ts`。（`test/phone/page.ts` 里的八张图，要在真 Safari 上跑）
 - 没有地址的脚本出错时只给 “Script error.”，看不到原因，所以 Mod 用 `data:` 地址。
 - Mod 里的死循环会让整张网页停住，引擎发现不了，文档里要写明。
+- **切到后台要关的东西用 `src/away.ts`，不要关 `Voice`。** 麦克风重新打开后 `stream` 是新的，录音的游戏要写 `stays`。体感不用管，浏览器在后台自己就停。（`test/senses.mjs`、`test/lan.mjs voice`）
 - iPhone 的加速度正负号和安卓相反。传感器的门槛要按真机数据定，不要猜：第一版挥拍在真机上，往上挥 3 下漏了 2 下。
 
 ### 测试
@@ -117,7 +119,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，切走再回来时麦克风和摄像头重新打开（真手机），待机到底省多少电，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

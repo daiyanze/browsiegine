@@ -6,9 +6,9 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 
 const code = (await build({ stdin: { resolveDir: '.', contents: `
-import { Shell, Thumbs } from './src';
+import { Loop, Shell, Thumbs, picture } from './src';
 const w = window as any, q = (s: string) => document.querySelector<HTMLElement>(s)!;
-Object.assign(w, { log: [], clicks: [], hints: 0, backs: 0, alone: true, front: false });
+Object.assign(w, { Loop, picture, log: [], clicks: [], hints: 0, backs: 0, alone: true, front: false });
 const shell = (w.shell = new Shell({ title: q('#title'), pick: q('#pick'), paused: q('#paused'), done: q('#done') }, { jump: { keys: ['Space'], pad: ['south'] } }, {
   thumbs: new Thumbs(q('#pad'), q('#stick'), () => {}),
   during: ['pick'], front: () => (w.front ? q('#front') : null), back: () => { w.backs++; w.front = false; }, alone: () => w.alone,
@@ -99,6 +99,40 @@ await phone.tap('#start'); is('a tap begins', await step(phone), { now: 'play' }
 await phone.evaluate(() => dispatchEvent(new Event('blur'))); is('a keyboard or message in front does not pause', await step(phone), { now: 'play' });
 await phone.touchscreen.tap(545, 345); is('a button of the touch screen does', await step(phone), { now: 'paused', focus: '' });
 await phone.tap('#on'); await hide(phone, true); await hide(phone, false); is('and so does another app', await step(phone), { now: 'paused' });
+
+// ---- nobody is there ----
+{
+  // The loop of the game runs by itself here, and counts its pictures.
+  const quiet = await open({});
+  await quiet.evaluate(() => { const w = window; w.drawn = 0; w.long = 0; w.picture.doze = 0.4; w.loop = new w.Loop((dt) => { w.drawn++; w.long += dt; w.shell.read(dt); }); w.loop.start(); });
+  /** Pictures in a second, and how many seconds the game was told. */
+  const pace = () => quiet.evaluate(async () => { const w = window, n = w.drawn, s = w.long, t = performance.now(); await new Promise((f) => setTimeout(f, 1000)); const took = (performance.now() - t) / 1000; return { fps: (w.drawn - n) / took, time: (w.long - s) / took }; });
+  const few = (r) => r.fps > 6 && r.fps < 14, many = (r) => r.fps > 25, say = (r) => `${r.fps.toFixed(1)} ${r.time.toFixed(2)}`, show = (s) => quiet.evaluate((s) => window.shell.show(s), s), idle = () => quiet.waitForTimeout(600);
+  await idle(); let r = await pace();
+  check('a title that nobody touches shows few pictures, and time runs as fast', few(r) && r.time > 0.85, say(r));
+  const soon = await quiet.evaluate(async () => { const w = window; dispatchEvent(new PointerEvent('pointermove')); const n = w.drawn; await new Promise((f) => setTimeout(f, 300)); return w.drawn - n; });
+  check('a touch brings all of them back at once', soon > 8, String(soon));
+  await idle(); await show('play'); await idle(); r = await pace();
+  check('a round is never slowed down', many(r), say(r));
+  await show('paused'); await idle(); r = await pace();
+  check('a pause is', few(r), say(r));
+  await quiet.evaluate(() => { window.gamepad = { id: 'DualSense (Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; }); await idle(); r = await pace();
+  check('nor does a gamepad that lies there change that', few(r), say(r));
+  // Shorter than the time between two of the few pictures.
+  const tap = await quiet.evaluate(async () => { const w = window, b = w.gamepad.buttons, wait = (ms) => new Promise((f) => setTimeout(f, ms)), n = w.drawn; b[12] = { pressed: true, value: 1 }; await wait(40); b[12] = { pressed: false, value: 0 }; await wait(260); w.gamepad.axes = [0, 1, 0, 0]; return [w.shell.device, w.drawn - n]; });
+  check('but one short press of it does, and is not missed', tap[0] === 'pad' && tap[1] > 8, tap.join());
+  await idle(); r = await pace();
+  check('and a stick that is held', many(r), say(r));
+  await quiet.evaluate(() => { window.gamepad.axes = [0, 0, 0, 0]; window.alone = false; }); await idle(); r = await pace();
+  check('with friends it is not slowed down', many(r), say(r));
+  await quiet.evaluate(() => { window.alone = true; window.picture.doze = 0; }); await idle(); r = await pace();
+  check('and not where the game does not want it', many(r), say(r));
+  await quiet.evaluate(() => { window.picture.doze = 0.4; window.loop.stop(); window.shell.close(); });
+  check('closed, nothing is left behind', await quiet.evaluate(async () => { const n = window.drawn; await new Promise((f) => setTimeout(f, 300)); return !window.picture.calm && window.drawn === n; }));
+  // Stopped while it waits for the next of the few.
+  check('stopped while it dozes, it stays stopped', await quiet.evaluate(async () => { const w = window, wait = (ms) => new Promise((f) => setTimeout(f, ms)); w.loop = new w.Loop(() => { w.drawn++; }); w.picture.calm = true; w.loop.start(); await wait(700); w.loop.stop(); const n = w.drawn; await wait(300); w.picture.calm = false; return w.drawn === n; }));
+  await quiet.close();
+}
 
 await run(() => { window.shell.show('play'); window.shell.close(); }); await keyboard.press('KeyP'); await hide(page, true); is('closed, it hears nothing more', await run(() => ({ n: window.shell.now, d: 'screen' in document.body.dataset })), { n: 'play', d: false });
 check('nothing went wrong', !wrong.length, wrong.join(' | '));
