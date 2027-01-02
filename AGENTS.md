@@ -77,6 +77,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 - **网页上的新标记先到游戏仓库里搜一遍再定名字。** `data-key` 早就被游戏用来写键名，所以快捷键叫 `data-hot`。
 - **升级不能改变现有游戏的样子和 Esc 的意思。** 键名只写进 `data-hint`，写了 `data-hints` 才有样式；游戏给了 `back` 时，盖在前面的面板还是由它关。
+- **鼠标或手指按着时不要改按键提示。** 换设备的那一下会让提示变宽变窄，按钮从指针下面挪开，这一下点击就丢了。`Shortcuts` 等松开后再写。（`test/shortcuts.mjs`）
 - 面板里哪些能停焦点、一行停在哪，只在 `src/steps.ts` 的 `able` 里判断，`Menu`、快捷键和 `check` 都用它，不要另写一份。（`test/rows.mjs`）
 
 ### 测试

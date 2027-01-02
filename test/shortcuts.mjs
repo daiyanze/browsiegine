@@ -122,11 +122,19 @@ await run(() => document.getElementById('vol').focus()); is('the cross moves a s
 is('the back button goes back', await press(1), { now: 'title' }); is('the guide opens once', await press(3), { front: 'guide' }); is('and closes', await press(3), { front: '' });
 await go('play'); await press(9); is('the pause', await hints('on'), { on: '|Options' }); await press(1); is('goes on', await step(), { now: 'play', jump: false });
 
+// ---- hints that come while the mouse is down ----
+await go('title'); const at = await page.locator('#toheroes').boundingBox(), x = at.x + at.width / 2, y = at.y + at.height / 2;
+await page.mouse.move(x, y); await press(13); const pad = await hints('toheroes');
+await page.mouse.down(); await step(); is('while it is down they stay', await hints('toheroes'), pad);
+await page.mouse.up(); await page.waitForTimeout(150); is('so that the button is still there', await step(), { now: 'heroes' }); await go('title'); is('and then they change', await hints('toheroes'), { toheroes: '|J' });
+
 // ---- touch ----
 const phone = await open({ hasTouch: true, isMobile: true });
 check('on a phone no keys are shown', (await phone.locator('#title [data-hint], #title [data-hint-less]').count()) === 0);
-// In WebKit a tap is over before its click has arrived.
-for (const [id, to] of [['toheroes', 'heroes'], ['toshop', 'shop'], ['shopback', 'heroes']]) { await phone.tap(`#${id}`); await phone.waitForFunction((to) => window.shell.now === to, to, { timeout: 5000 }).catch(() => check(`a finger on ${id} leads to ${to}`, false)); }
+// Nothing may move between a tap and its click, which in WebKit is one of a mouse, for which there are hints.
+await phone.evaluate(() => document.body.removeAttribute('data-hints'));
+// There a tap is also over before its click has arrived.
+for (const [id, to] of [['toheroes', 'heroes'], ['toshop', 'shop'], ['shopback', 'heroes']]) { await phone.tap(`#${id}`); await phone.waitForFunction((to) => window.shell.now === to, to, { timeout: 5000 }).catch(async () => check(`a finger on ${id} leads to ${to}`, false, JSON.stringify(await phone.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [window.step(), document.body.dataset.device, r.x, r.y, r.width, r.height]; }, id)))); }
 is('and one goes back with a finger', await step(phone), { now: 'heroes' });
 
 // ---- alone, and what is wrong ----

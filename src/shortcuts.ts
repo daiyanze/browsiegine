@@ -29,6 +29,7 @@ type Kind = 'keys' | 'pad';
 const HOT = '[data-hot], [data-hot-pad], [data-hot-act], [data-hot-less], [data-hot-pad-less]';
 /** They press, move or go back in every panel, and never anything else. */
 const FIXED = new Set(['Enter', 'NumpadEnter', 'Space', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'south', 'east', 'up', 'down', 'left', 'right']);
+const HAND = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'blur'];
 const list = (s: string | undefined): string[] => s?.split(/\s+/).filter(Boolean) ?? [];
 const known = (code: string, kind: Kind): boolean => (kind === 'pad' ? ORDER.includes(code as PadButton) : /^(?!Key(?![A-Z]$))([A-Z][A-Za-z]+\d*|F\d+)$/.test(code));
 const called = (el: HTMLElement): string => (el.id ? `#${el.id}` : `<${el.localName}> "${(el.ariaLabel || el.textContent || el.dataset.value || '').trim().replace(/\s+/g, ' ').slice(0, 30)}"`);
@@ -53,6 +54,10 @@ const called = (el: HTMLElement): string => (el.id ? `#${el.id}` : `<${el.localN
 export class Shortcuts {
   private root: HTMLElement | null = null;
   private offs: (() => void)[];
+  /** The hints are out of date. */
+  private old = false;
+  /** Until when a button of the mouse or a finger is down. If the hints changed in the meantime, what is pressed could move away from under it. */
+  private down = 0;
   private words = new MutationObserver(() => this.show());
 
   /**
@@ -65,11 +70,12 @@ export class Shortcuts {
     addEventListener('click', this.click);
     addEventListener('click', makeSure, true);
     addEventListener('keydown', this.key);
+    for (const type of HAND) addEventListener(type, this.hand, true);
     this.offs = [
       controls.claim((code, pad) => this.press(code, pad ? 'pad' : 'keys')),
-      controls.on('change', () => this.show()),
-      controls.on('read', () => { if (how.open() !== this.root) this.show(); }),
-      () => { removeEventListener('click', this.click); removeEventListener('click', makeSure, true); removeEventListener('keydown', this.key); },
+      controls.on('change', () => { this.old = true; }),
+      controls.on('read', () => { if (how.open() !== this.root || (this.old && performance.now() >= this.down)) this.show(); }),
+      () => { removeEventListener('click', this.click); removeEventListener('click', makeSure, true); removeEventListener('keydown', this.key); for (const type of HAND) removeEventListener(type, this.hand, true); },
       () => this.words.disconnect(),
     ];
   }
@@ -82,6 +88,7 @@ export class Shortcuts {
   /** Writes the hints anew. It happens by itself; call it when the names of the keys have changed, as with another language. */
   show(): void {
     const root = this.how.open(), { controls } = this;
+    this.old = false;
     if (root !== this.root) {
       this.words.disconnect();
       if (this.root) unsure(this.root);
@@ -198,6 +205,11 @@ export class Shortcuts {
     if (!menu || e.defaultPrevented) return;
     if (menu.key(e)) e.preventDefault();
     else if (enter && !e.repeat && !root.contains(at) && !usable(at)) { const to = able(root).find((el) => 'first' in el.dataset); if (to) { e.preventDefault(); to.click(); } }
+  };
+  private hand = (e: Event): void => {
+    // On a phone the click comes a little after the finger has gone. A mouse may be let go outside of the window.
+    if (e.type === 'pointerdown') this.down = Infinity;
+    else if (this.down === Infinity && (e.type !== 'pointermove' || !(e as PointerEvent).buttons)) this.down = performance.now() + 100;
   };
   private click = (e: Event): void => {
     const b = (e.composedPath()[0] as Element | undefined)?.closest?.<HTMLElement>('[data-back]');
