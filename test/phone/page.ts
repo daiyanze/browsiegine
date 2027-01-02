@@ -420,16 +420,23 @@ async function all(): Promise<void> {
       return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
     await attempt('a pause that nobody touches shows few pictures', async () => {
-      let n = 0;
+      // Beside it the pictures of the browser itself are counted: right after the home screen a simulator may show none for
+      // seconds. Then it says nothing about the engine and is done again. An engine that hangs is found, as the browser goes on.
+      let n = 0, shown = 0, few = 0, raw = 0, tries = 0;
       const own = new Loop(() => { n++; }), was = picture.doze;
-      picture.doze = 1; own.start();
-      await wait(1500); n = 0;
-      const t = performance.now(); await wait(2000);
-      const few = (n * 1000) / (performance.now() - t);
+      let on = true; const count = () => { shown++; if (on) requestAnimationFrame(count); };
+      picture.doze = 1; own.start(); requestAnimationFrame(count);
+      do {
+        await wait(1500); n = shown = 0;
+        const t = performance.now(); await wait(2000);
+        const secs = (performance.now() - t) / 1000;
+        few = n / secs; raw = shown / secs;
+      } while (raw < 20 && ++tries < 8);
+      on = false;
       dispatchEvent(new Event('pointermove'));
       const all = !picture.limit;
       own.stop(); picture.doze = was;
-      return [n > 0 && few < 14 && all, [few, all]];
+      return [few > 4 && few < 14 && all, [few, raw, tries, all]];
     });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
