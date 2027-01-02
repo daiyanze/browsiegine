@@ -17,7 +17,7 @@ export const SITE = 'https://syndroo.com';
 export const GROUPS = [
   { zh: '开始', en: 'Begin', pages: ['index', 'start', 'rules'] },
   { zh: '通用部分', en: 'For every game', pages: ['shell', 'choice', 'shortcuts', 'pager', 'touch', 'settings', 'controls', 'guide', 'hud', 'sense', 'sound', 'assets', 'save', 'mods', 'draw'] },
-  { zh: '世界', en: 'Worlds', pages: ['collide', 'ball', 'grid', 'solid', 'page'] },
+  { zh: '世界', en: 'Worlds', pages: ['collide', 'ball', 'grid', 'bots', 'solid', 'page'] },
   { zh: '一起玩', en: 'Together', pages: ['lan', 'nearby', 'teams', 'server', 'remote'] },
   { zh: '查阅', en: 'Look up', pages: ['api', 'help'] },
 ];

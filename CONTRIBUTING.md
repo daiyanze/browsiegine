@@ -29,6 +29,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/nearby.mjs` 检查附近房间的列表：在会丢消息的假网络里，在服务器的房间里，再用 Chrome 里的真房间关门、离开、换房主，约 25 秒。
 - `test/dark.mjs` 检查光照和被墙挡住的视线，也要用 Playwright 和 Chrome。
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
+- `test/minds.mjs` 检查电脑玩家：有代价和跳跃的寻路和穷举的结果一样，看、反应、记忆、避让，不用浏览器。`test/thinker.mjs` 用浏览器检查另一个线程里的长考和调试画面。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
 - `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮，没人碰时少画几帧。

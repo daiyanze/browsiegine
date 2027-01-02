@@ -31,6 +31,7 @@ The engine is young and its API changes between versions, so do not write it fro
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
 - **Stuttering on weak phones.** Call `autoSharp()` once in a 2D game, or call `stage.ease(ms)` for every picture in 3D. The canvas is then sized again on `resize`, so never keep its size or the result of `fillWindow` from before.
 - **`Math.random` or the clock in the rules.** Use `Rng` with a seed and count steps. Playing together and replays depend on it.
+- **Computer players that know everything.** Give each a `Mind` with `lookOut`, `notice` and `reacts`, and set how hard it is with `wits`, so that it has to see somebody, takes time to react and misses at times. Ways come from `Grid`, giving way from `among`. Let it hand in the same input as a person.
 - **A leap after a pause.** Do not call `loop.steps` while paused, and call `loop.rest()` when the game goes on.
 - **Playing alone but shipping everything.** Import 3D only from `syndroo/solid`, LAN play only from `syndroo/lan`, the room of a server only from `syndroo/server` and mods only from `syndroo/mods`; the main entrance has none of them.
 - **Mods in a room without `SharedMods`.** Everybody needs the same ones, so begin only when `ready` is true, and only with its `files`.
