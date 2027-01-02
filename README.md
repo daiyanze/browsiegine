@@ -59,7 +59,7 @@ loop.start();
 - **3D**: [worlds made of simple shapes](https://syndroo.com/en/solid), drawn with WebGL or WebGPU
 - **Sound**: [effects without audio files, and music](https://syndroo.com/en/sound)
 - **Together**: [several players on one Wi-Fi](https://syndroo.com/en/lan) with voice and chat, [teams](https://syndroo.com/en/teams), and [a phone as the controller](https://syndroo.com/en/remote). Players find each other through a small service that you [run yourself](services/meet)
-- **More**: [any web page as the map](https://syndroo.com/en/page), [mods](https://syndroo.com/en/mods), [motion, microphone and camera](https://syndroo.com/en/sense)
+- **More**: [any web page as the map](https://syndroo.com/en/page), [mods](https://syndroo.com/en/mods), [heavy sums as WebAssembly](https://syndroo.com/en/wasm), [motion, microphone and camera](https://syndroo.com/en/sense)
 
 Each part is a small class that works without the others, and what you do not import does not end up in your game.
 

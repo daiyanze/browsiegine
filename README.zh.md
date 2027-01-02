@@ -59,7 +59,7 @@ loop.start();
 - **3D**：[用简单形状搭的世界](https://syndroo.com/zh/solid)，用 WebGL 或 WebGPU 画
 - **声音**：[不用音频文件的音效，还有背景音乐](https://syndroo.com/zh/sound)
 - **一起玩**：[同一个 Wi-Fi 下几个人联机](https://syndroo.com/zh/lan)，带语音和聊天；[分队](https://syndroo.com/zh/teams)；[手机当手柄](https://syndroo.com/zh/remote)。玩家靠一个小服务找到彼此，要[自己部署](services/meet)
-- **还有**：[任意网页变成地图](https://syndroo.com/zh/page)、[Mod](https://syndroo.com/zh/mods)、[体感、麦克风和摄像头](https://syndroo.com/zh/sense)
+- **还有**：[任意网页变成地图](https://syndroo.com/zh/page)、[Mod](https://syndroo.com/zh/mods)、[重计算编译成 WebAssembly](https://syndroo.com/zh/wasm)、[体感、麦克风和摄像头](https://syndroo.com/zh/sense)
 
 每个部分都是能单独用的小类，没引入的不会进到你的游戏里。
 
