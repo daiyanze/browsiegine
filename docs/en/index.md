@@ -39,6 +39,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Ground with walls, finding the way, line of sight | [Grid](grid.md) |
 | Computer players: seeing, hearing, remembering, aiming, giving way | [newMind, lookOut, among](bots.md) |
 | Long thinking, as in chess, without holding up the picture | [Thinker](bots.md) |
+| Heavy sums, such as a chess computer, as WebAssembly | [Core](wasm.md) |
 | A 3D world | [Stage and its companions](solid.md) |
 | A web page as the map | [PageMap, PageFx](page.md) |
 | Several players on one Wi-Fi | [Room, Match, Voice](lan.md) |

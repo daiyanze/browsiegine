@@ -6,7 +6,7 @@
 
 ## 目录
 
-- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，各自单独引入。
+- `src/`：引擎。主入口是 2D 和通用部分，`src/solid/` 是 3D，`src/lan/` 是联机（`serve.ts` 是服务器那边的入口，`syndroo/server`），`src/mods/` 是 Mod，`src/wasm/` 是重的计算，各自单独引入。
 - `docs/zh`、`docs/en`、`docs/demos`：文档和例子。`examples/`：小样例。
 - `test/`：检查。`test/phone/` 是在 Safari 和手机里打开的自检网页。
 - `services/meet/`：联机的配对服务，单独部署。`npm/`：生成 npm 包，`npm/new/` 是 `npx syndroo new` 和它生成的小游戏。`releases/`：每版的更新说明。
@@ -44,6 +44,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 和 `examples/duo/server.mjs` 的 `version` 一起加一，漏了后一个就进不了服务器的房间。（`test/lan.mjs` 的 `server`）不改的话，新旧版本会连在一起再出错。
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
+- **编译成 WebAssembly 的文件，在 JavaScript 里也要算得一样。** `<i32>x` 在 JavaScript 里什么也不做，国际象棋因此两边走出不同的棋，要写 `whole(x)`；整数相除写 `(a / b) | 0`。（`test/wasm.mjs`）
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
 - **列表里的位置有含义时不要删元素。** 平台碎了标 `gone`，因为人靠列表位置记住脚下是谁。
 
