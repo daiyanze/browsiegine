@@ -30,7 +30,8 @@ if (w.alone) {
   Object.assign(w, { shell, step: () => { shell.read(0.016); const s = { now: shell.now, focus: document.activeElement?.id ?? '', hero: hero.value, level: level.value, vol: (q('#vol') as HTMLInputElement).value, front: shell.front?.id || (shell.front ? 'guide' : ''), clicks: w.clicks.splice(0).join(), jump: shell.controls.down('jump') }; shell.controls.flush(); return s; } });
 }
 `, loader: 'ts' }, bundle: true, format: 'iife', write: false })).outputFiles[0].text;
-const html = `<!doctype html><style>body{margin:0}[hidden]{display:none!important}button{min-width:40px;min-height:30px}</style><body data-hints>
+// Without the line for phones the page is 980 pixels wide there, and in WebKit a tap lands somewhere else.
+const html = `<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0}[hidden]{display:none!important}button{min-width:40px;min-height:30px}</style><body data-hints>
 <section id="title" data-fit data-close="OK"><button id="start" data-first>Start</button><div id="hero" data-fold="Hero" data-once data-hot="KeyE" data-hot-less="KeyQ" data-hot-pad="r1" data-hot-pad-less="l1"></div><div id="level"></div>
 <button id="toheroes" data-hot="KeyH" data-hot-pad="west">Heroes</button><button id="set" data-hot="KeyT" data-hot-pad="view">Settings</button><button id="help" data-guide-open data-hot-act="guide"></button><button id="off" data-hot="KeyX" disabled>Off</button></section>
 <section id="heroes" hidden><button id="toshop" data-hot="KeyB" data-hot-pad="north">Shop <kbd id="shopkey" data-hint-of></kbd></button><button id="heroback" data-back>Back</button><input id="name"><input id="vol" type="range" min="0" max="9" value="5" data-hot="KeyV" data-hot-less="KeyC"><input id="tick" type="checkbox"></section>
@@ -130,10 +131,9 @@ await page.mouse.up(); await page.waitForTimeout(150); is('so that the button is
 
 // ---- touch ----
 const phone = await open({ hasTouch: true, isMobile: true });
+check('the page is as wide as the phone', (await phone.evaluate(() => innerWidth)) === 700);
 check('on a phone no keys are shown', (await phone.locator('#title [data-hint], #title [data-hint-less]').count()) === 0);
-// Nothing may move between a tap and its click, which in WebKit is one of a mouse, for which there are hints.
-await phone.evaluate(() => document.body.removeAttribute('data-hints'));
-// There a tap is also over before its click has arrived.
+// In WebKit a tap is over before its click has arrived.
 for (const [id, to] of [['toheroes', 'heroes'], ['toshop', 'shop'], ['shopback', 'heroes']]) { await phone.tap(`#${id}`); await phone.waitForFunction((to) => window.shell.now === to, to, { timeout: 5000 }).catch(async () => check(`a finger on ${id} leads to ${to}`, false, JSON.stringify(await phone.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [window.step(), document.body.dataset.device, r.x, r.y, r.width, r.height]; }, id)))); }
 is('and one goes back with a finger', await step(phone), { now: 'heroes' });
 
