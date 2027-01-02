@@ -70,6 +70,7 @@ console.log(f.most(), core.fast ? 'WebAssembly' : 'JavaScript');
 ## 两种写法要一样
 
 - 不要用对象、数组、字符串、闭包和 `for … of`。能写的是函数、`let`、`const`、`if`、`for` 和 `while`。
+- 函数和变量不要叫 `of`。TypeScript 里可以，AssemblyScript 里它是保留字，会报 “Identifier expected”。
 - 每个变量写明类型。`let i = 0` 也可以，它是整数；`let x: f64 = 0` 才有小数。
 - 整数相除要写 `(a / b) | 0`，不然 JavaScript 里会有小数。
 - 不要写 `<i32>x`，在 JavaScript 里它什么也不做，用 `whole(x)`。

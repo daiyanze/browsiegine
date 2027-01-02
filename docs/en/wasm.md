@@ -70,6 +70,7 @@ console.log(f.most(), core.fast ? 'WebAssembly' : 'JavaScript');
 ## Keep the two alike
 
 - No objects, arrays, strings, closures or `for … of`. What there is: functions, `let`, `const`, `if`, `for` and `while`.
+- Do not call a function or a variable `of`. TypeScript allows it, but AssemblyScript keeps the word for itself and says “Identifier expected”.
 - Give every variable its type. `let i = 0` will do and is a whole number; only `let x: f64 = 0` has a fraction.
 - Divide whole numbers as `(a / b) | 0`, or JavaScript keeps the fraction.
 - Do not write `<i32>x`, which does nothing in JavaScript. Use `whole(x)`.
