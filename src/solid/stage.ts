@@ -4,7 +4,7 @@ import { WebGLPainter } from './painter';
 import type { Painter } from './painter';
 import { Same } from './same';
 import { Pace } from '../pace';
-import { picture, watch } from '../picture';
+import { dozing, picture, watch } from '../picture';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -116,6 +116,8 @@ export class Stage {
    */
   ease(ms: number, least = 0.5): boolean {
     if (this.sharp !== this.eased) { this.top = this.sharp; this.pace = new Pace(); this.eased = this.sharp; }
+    // Few pictures because nobody is there say nothing about the device.
+    if (dozing()) return false;
     if (!this.pace.tell(ms, picture.limit, this.top, least)) return false;
     this.sharp = this.eased = this.pace.share(this.top, least);
     this.resize(this.w, this.h);

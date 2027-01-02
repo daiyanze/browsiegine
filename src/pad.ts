@@ -1,4 +1,5 @@
 import { hyp } from './math';
+import { stir } from './picture';
 
 /** The buttons of a gamepad by where they are, because every maker prints something else on them. */
 export type PadButton = 'south' | 'east' | 'west' | 'north' | 'l1' | 'r1' | 'l2' | 'r2' | 'view' | 'menu' | 'l3' | 'r3' | 'up' | 'down' | 'left' | 'right';
@@ -114,6 +115,7 @@ export class Pad<A extends string = never> {
         if (a !== undefined && this.on()) { this.held.add(b); this.tapped.add(a); }
       } else { this.there.delete(b); this.held.delete(b); this.eaten.delete(b); }
     }
+    if (this.fresh.size || hyp(this.left.x, this.left.y) > 0.5 || hyp(this.right.x, this.right.y) > 0.5) stir();
     if (!this.active && (this.fresh.size || hyp(this.left.x, this.left.y) > 0.5 || hyp(this.right.x, this.right.y) > 0.5)) this.use(true);
     else if (other && this.active) this.change(false);
   }
@@ -139,8 +141,8 @@ export class Pad<A extends string = never> {
   pressed(b: PadButton): boolean { return this.fresh.has(b); }
   /** How far a button is pulled, 0 to 1. Only the lower shoulder buttons know anything in between. */
   pull(b: PadButton): number { return this.eaten.has(b) ? 0 : this.values.get(b) ?? 0; }
-  /** The buttons that went down since the last `read`. Until they are let go nobody else hears of them, such as a `Menu`. */
-  take(): PadButton[] { const all = [...this.fresh]; this.fresh.clear(); for (const b of all) this.eaten.add(b); return all; }
+  /** The buttons that went down since the last `read`, or only this one of them. Until they are let go nobody else hears of them, such as a `Menu`. */
+  take(only?: PadButton): PadButton[] { const all = [...this.fresh].filter((b) => !only || b === only); for (const b of all) { this.fresh.delete(b); this.eaten.add(b); } return all; }
   /** Shakes the gamepad, 0 to 1 strong, for so many seconds. Not every gamepad and browser can. */
   rumble(strength: number, seconds: number): void {
     if (this.still) return;

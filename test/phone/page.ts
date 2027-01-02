@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Tabs, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Beacon, Match, Nearby, Room, Teams, Voice, aroundTabs, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -419,6 +419,39 @@ async function all(): Promise<void> {
       box.remove();
       return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
+    await attempt('a tab opens, a button asks twice, and no keys are named on a phone', async () => {
+      const box = document.createElement('div');
+      box.innerHTML = '<div id="tabs-here"><button data-tab="tab-a">a</button><button data-tab="tab-b">b</button></div><div id="tab-a">a</div><div id="tab-b"><button id="twice" data-sure="again" data-hot="KeyR">quit</button></div>';
+      q('#paused').append(box);
+      let did = 0;
+      const t = new Tabs(q('#tabs-here')), b = q('#twice');
+      b.onclick = () => { did++; };
+      q('[data-tab=tab-b]').click(); await wait(100);
+      const named = b.dataset.hint ?? '', before = did, asks = (b.click(), b.textContent), once = did;
+      await wait(400); b.click();
+      const all = [t.now, q('#tab-a').hidden, before, asks, once, did, b.textContent, controls.device, named];
+      box.remove();
+      return [t.now === 'tab-b' && asks === 'again' && once === 0 && did === 1 && b.textContent === 'quit' && (controls.device === 'touch') === !named, all];
+    });
+    await attempt('a pause that nobody touches shows few pictures', async () => {
+      // Beside it the pictures of the browser itself are counted: right after the home screen a simulator may show none for
+      // seconds. Then it says nothing about the engine and is done again. An engine that hangs is found, as the browser goes on.
+      let n = 0, shown = 0, few = 0, raw = 0, tries = 0;
+      const own = new Loop(() => { n++; }), was = picture.doze;
+      let on = true; const count = () => { shown++; if (on) requestAnimationFrame(count); };
+      picture.doze = 1; own.start(); requestAnimationFrame(count);
+      do {
+        await wait(1500); n = shown = 0;
+        const t = performance.now(); await wait(2000);
+        const secs = (performance.now() - t) / 1000;
+        few = n / secs; raw = shown / secs;
+      } while (raw < 20 && ++tries < 8);
+      on = false;
+      dispatchEvent(new Event('pointermove'));
+      const all = !picture.limit;
+      own.stop(); picture.doze = was;
+      return [few > 4 && few < 14 && all, [few, raw, tries, all]];
+    });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
     let tap = came('touchstart'); ask('press Go on');
@@ -482,6 +515,12 @@ async function all(): Promise<void> {
   });
   stereo.play('left', 1, 0); await wait(700);
   note('sound is heard while the microphone is open', await asks('Did you hear a sound just now?', '刚才又听到一声了吗？'));
+  say('Go to the home screen, wait three seconds, come back here and hum again.', '回到手机主屏幕，等三秒，切回这里，再哼一声。');
+  await attempt('the microphone closes while one is away, and hears again afterwards', async () => {
+    const was = mic.stream?.getTracks()[0], gone = await until(() => document.hidden, HAND), shut = was?.readyState;
+    const ok = await until(() => !document.hidden && mic.level > 0.2, HAND);
+    return [gone && shut === 'ended' && ok, [gone, shut, mic.live, mic.level]];
+  });
   mic.shut();
   const cam = new Webcam();
   say('Press the button, allow the camera and wave.', '点按钮，允许摄像头，然后挥挥手。');

@@ -34,7 +34,7 @@ const share = (v: unknown, or: number): number => (typeof v === 'number' && v >=
  * In the panel, `data-set` names a setting. A slider or a tick box just works. A button with `data-by="1"` or `"-1"` goes a
  * step, one with `data-to="de"` chooses that, and one with neither turns on and off. Anything else shows the value, and has it
  * as `--at` from 0 to 1 for the styles. `data-ask="jump"` is a button that asks for another key for that action, with `data-on="pad"` for one of the
- * gamepad. `data-do` is `reset` or `close`. A row with `data-if` and a setting is hidden where
+ * gamepad. `data-do` is `reset` or `close`; the latter is what Escape and the back button of a gamepad are for, see `Shortcuts`. A row with `data-if` and a setting is hidden where
  * that setting is of no use, and anything with `data-if="pad"` while there is no gamepad.
  */
 export class Settings<L extends string = never> {
@@ -135,6 +135,7 @@ export class Settings<L extends string = never> {
     }
     this.bring();
     if (!panel) return;
+    for (const b of all(panel, '[data-do="close"]')) b.dataset.back ??= 'own';
     const on = (to: EventTarget, type: string, fn: (e: any) => void, capture = false) => { to.addEventListener(type, fn, capture); this.offs.push(() => to.removeEventListener(type, fn, capture)); };
     on(panel, 'click', (e: Event) => { const b = (e.target as Element).closest<HTMLElement>('button, [role="button"]'); if (b && panel.contains(b)) this.press(b); });
     on(panel, 'input', (e: Event) => this.typed(e.target as HTMLElement));

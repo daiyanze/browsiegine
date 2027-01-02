@@ -21,7 +21,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/repo.mjs` 检查仓库自己的规矩：有没有漏跑的测试、不能改的名字、更新说明是不是两种语言。不用浏览器，一秒跑完。
 - `npm/new/` 是 `npx syndroo new` 的命令和它生成的小游戏，随 npm 包一起发布。`test/new.mjs` 用打好的包真的建一个、编译并玩一局，不联网；要先 `bun run package`。模板里 `{{English|中文}}` 按语言二选一。
-- `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。`bun test/lan.mjs voice` 只试语音，包括两个人在同一个房间里。
+- `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。`bun test/lan.mjs voice` 只试语音，包括两个人在同一个房间里；`room` 和 `tunes` 只试后面这一项，前者靠说话认出来，后者靠提示音。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，也看网络挤满时大家会不会一起少发、平时会不会变慢，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
 - `test/server.mjs` 检查服务器上的房间，用真的 WebSocket，不用浏览器，约 16 秒。`bun test/lan.mjs server` 用两个网页在样例的服务器上玩一局。
@@ -31,14 +31,15 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
-- `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮。
+- `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮，没人碰时少画几帧。
+- `test/shortcuts.mjs` 检查菜单的快捷键、键名提示、返回上一步和 `check`。`test/rows.mjs` 在没有 `Shell` 的面板上检查 `Tabs`、一行只停一次的选项、要按两次的按钮和键盘方向键。
 - `test/settings.mjs` 检查 `Settings`：设置页上的按钮、实际多响、改键、外面的网页统一控制，以及下次打开还记得。
 - `test/choice.mjs` 检查 `Choice`：选角色、难度、地图的一组按钮怎么标记、锁住、记住，鼠标、触屏、键盘和手柄都能选。
 - `test/pager.mjs` 检查 `Pager`、`Swipe` 和 `Controls` 里的滑动：页面跟手、甩动、回弹，滑动不会误点，滚轮、键盘和手柄也能翻。
 - `test/gestures.mjs` 检查 `Gestures`、`Zoom`、`Drag`、`Controls` 的 `touch`，以及 `Pager` 的上下翻页和长列表：手指、鼠标、键盘和手柄都试。
 - `test/guide.mjs` 检查 `Guide`：操作说明页怎么打开和关掉，按键跟着设备变，当场改键，和朋友一起玩时不停下。
 - `test/fit.mjs` 检查 `Fit`：画面放不下时先收紧、再把设定收成按钮，转方向、换语言后重新排。
-- `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，不用真设备。
+- `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，也检查切走时关上、回来再开，不用真设备。
 - `test/mods.mjs` 用真的浏览器检查 Mod：写错时报的位置和行号对不对，坏的 Mod 会不会拖垮游戏，能不能联网或读到网页的存储。
 - `test/together.mjs` 检查联机时的 Mod：房主发、逐个同意、自己先装好、中途加入、重连、换房主，以及框里的一局。`bun test/together.mjs frame` 只跑其中一种。
 - `test/assets.mjs` 用会丢文件、不回应、断网的假网络检查 `Assets`。

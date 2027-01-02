@@ -41,7 +41,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### 兼容现有游戏
 
 - **给 `Room` 加的新属性，`Match` 都要当作可能没有。** 有的游戏自己写房间交给 `Match`。断线重连加了 `linked`，没有它的房间被当成断线，整局停住。判断写成 `=== false`，不要写 `!room.linked`。（`test/match.mjs` 里的假房间故意只有最早的属性，不要往里补。）
-- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 的 `version` 也加一。不改的话，新旧版本会连在一起再出错。
+- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 和 `examples/duo/server.mjs` 的 `version` 一起加一，漏了后一个就进不了服务器的房间。（`test/lan.mjs` 的 `server`）不改的话，新旧版本会连在一起再出错。
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
@@ -52,7 +52,8 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **手指按下时 iPhone 不让出声，抬起才行。** 从摇杆开始的游戏曾一直没有声音。新的声音类要经过 `src/wake.ts` 或 `src/quiet.ts`，不要只自己调 `resume()`。（`test/repo.mjs`）
 - **安静时要让声卡休息。** 开着的声卡没声音也费电。短音效用 `Quiet`，它会自己休息和醒来。
 - **不要因为声卡的 `state` 是 `running` 就不叫醒它。** Safari 里刚被叫停的声卡还会说自己在响，那一刻放的声音会丢，直到再点一下。（`test/heard.mjs`）
-- **别人的语音要用 `<audio>` 元素放，不要经过 `AudioContext`。** 浏览器只保证从话筒里去掉连接收到、原样播放的声音。第一版经过网页的声卡放，安卓手机外放有回声，也更晚。同一个房间的两台手机会互相串音，回声消除管不了，靠 `src/lan/beside.ts` 认出来后不放。（`test/lan.mjs` 的 `voice`）
+- **别人的语音要用 `<audio>` 元素放，不要经过 `AudioContext`。** 浏览器只保证从话筒里去掉连接收到、原样播放的声音。第一版经过网页的声卡放，安卓手机外放有回声，也更晚。同一个房间的两台手机会互相串音，回声消除管不了，靠 `src/lan/beside.ts` 认出来后不放。
+- **认出同一个房间的手机，不能只靠比较说话的声音。** 用录音模拟时都认得出，两台真安卓离近了还是有回声。所以开麦克风时放一声提示音让对方听，再留一个让玩家自己点的按钮。（`test/lan.mjs` 的 `tunes`）
 - 几处声音代码会被几个 PR 同时改：`src/synth.ts`、`src/clips.ts`、`src/stereo.ts`。冲突时两边的意思都要留，再跑 `test/heard.mjs`。
 
 ### 画面
@@ -62,6 +63,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **画布的像素倍数用 `picture.scale()`**，不要自己读 `devicePixelRatio`，否则玩家设的清晰度不起作用。（`test/repo.mjs`）
 - **每步每帧都跑的代码里，不留用完就扔的东西。** 浏览器清理它们时会停一下，就是偶发的小卡顿。求距离用 `src/math.ts` 的 `hyp`、`hyp3`，不用 `Math.hypot`；不为了循环写小数组（`for (const s of [-r, 0, r])`）、不拆数组、不在循环里建函数；排序的比较函数返回 1、-1、0，不返回小数。改完要用一样的输入和旧代码逐位对比。（`Math.hypot` 由 `test/repo.mjs` 拦）
 - **静止时不重画**，用 `loop.due(moves)`。联机时不能限帧，别人会看得更晚。
+- **没人碰时降帧，要顾到没有事件的输入。** 手柄和当手柄的手机按下时网页收不到事件，每秒 12 帧又会漏掉短短一按。所以有手柄时 `Loop` 仍每帧看一眼，新的输入方式要调用 `src/picture.ts` 的 `stir`。（`test/shell.mjs`）
 - 改画布大小会清空它，改完要马上重画，不然闪一下空白。
 
 ### Safari 和手机
@@ -71,7 +73,15 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **自己网站的图片用能中断的 `fetch` 取，不要只靠 `Image`。** Safari 里放弃了的 `Image` 还占着连接，每个服务器只有六条；八张图没回应之后，整页的请求都卡住了。见 `src/assets.ts`。（`test/phone/page.ts` 里的八张图，要在真 Safari 上跑）
 - 没有地址的脚本出错时只给 “Script error.”，看不到原因，所以 Mod 用 `data:` 地址。
 - Mod 里的死循环会让整张网页停住，引擎发现不了，文档里要写明。
+- **切到后台要关的东西用 `src/away.ts`，不要关 `Voice`。** 麦克风重新打开后 `stream` 是新的，录音的游戏要写 `stays`。体感不用管，浏览器在后台自己就停。（`test/senses.mjs`、`test/lan.mjs voice`）
 - iPhone 的加速度正负号和安卓相反。传感器的门槛要按真机数据定，不要猜：第一版挥拍在真机上，往上挥 3 下漏了 2 下。
+
+### 菜单
+
+- **网页上的新标记先到游戏仓库里搜一遍再定名字。** `data-key` 早就被游戏用来写键名，所以快捷键叫 `data-hot`。
+- **升级不能改变现有游戏的样子和 Esc 的意思。** 键名只写进 `data-hint`，写了 `data-hints` 才有样式；游戏给了 `back` 时，盖在前面的面板还是由它关。
+- **鼠标或手指按着时不要改按键提示。** 换设备的那一下会让提示变宽变窄，按钮从指针下面挪开，这一下点击就丢了。`Shortcuts` 等松开后再写。（`test/shortcuts.mjs`）
+- 面板里哪些能停焦点、一行停在哪，只在 `src/steps.ts` 的 `able` 里判断，`Menu`、快捷键和 `check` 都用它，不要另写一份。（`test/rows.mjs`）
 
 ### 测试
 
@@ -117,7 +127,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，切走再回来时麦克风和摄像头重新打开（真手机），待机到底省多少电，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

@@ -52,6 +52,8 @@ The page only needs an empty box: `<div id="levels" aria-label="Level"></div>`.
 - Where one group changes what another may offer, call the other one's `show()` in `change`.
 - Mouse, touch and keyboard need nothing more. A gamepad needs a [`Shell`](shell.md) or a [`Menu`](controls.md#menu): moving only goes there, and pressing chooses.
 
+For a short row in which left and right choose at once, write `row: true`. For one press from anywhere, put `data-hot` on the box, or give each button one with `key` and `pad`, see [shortcuts in menus](shortcuts.md).
+
 ## How it looks
 
 | In the CSS | What it is |

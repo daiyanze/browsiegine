@@ -33,7 +33,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-en]')) if (!zh) e
 // `?meet=tabs` needs no service, for two tabs of one browser. `?meet=https://…` asks another one. With `?meet=server`
 // the page came from `server.mjs`, which has the room and the rules.
 const where = new URLSearchParams(location.search).get('meet') ?? location.origin;
-const about = { game: 'duo', version: 4, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : where === 'server' ? meetServer(`${location.origin}/room`) : meet(where) };
+const about = { game: 'duo', version: 5, seats: 4, handover: true, back: 60, meet: where === 'tabs' ? meetTabs() : where === 'server' ? meetServer(`${location.origin}/room`) : meet(where) };
 $('open').hidden = where === 'server';
 
 const show = (name: 'start' | 'lobby' | 'play') => {
@@ -146,14 +146,16 @@ function heard(v: Voice): void {
       row = document.createElement('div');
       row.dataset.id = `${s.id}`;
       row.style.setProperty('--c', color(s.id));
-      const name = document.createElement('span'), loud = document.createElement('input'), mute = document.createElement('button');
+      const name = document.createElement('span'), loud = document.createElement('input'), mute = document.createElement('button'), here = document.createElement('button');
       Object.assign(loud, { type: 'range', min: '0', max: '2', step: '0.05', value: '1' });
       loud.setAttribute('aria-label', T(`${nameOf(s.id)}的音量`, `Volume of ${nameOf(s.id)}`));
       loud.oninput = () => v.adjust(s.id, { volume: +loud.value });
       mute.className = 'plain';
       // One button for both: who is blocked is neither heard nor read.
       mute.onclick = () => { const on = !v.speakers.find((x) => x.id === s.id)?.muted; chat?.mute(s.id, on); v.adjust(s.id, { muted: on }); };
-      row.append(name, loud, mute);
+      here.className = 'plain';
+      here.onclick = () => v.adjust(s.id, { beside: !v.speakers.find((x) => x.id === s.id)?.beside });
+      row.append(name, loud, mute, here);
       rows.append(row);
       // Back after another one became the host.
       if (chat?.muted(s.id)) v.adjust(s.id, { muted: true });
@@ -161,6 +163,7 @@ function heard(v: Voice): void {
     row.classList.toggle('on', s.talking);
     row.children[0].textContent = nameOf(s.id) + (s.channel !== v.channel ? T(`（频道 ${s.channel}）`, ` (channel ${s.channel})`) : !s.linked ? T('（连接中）', ' (connecting)') : s.beside ? T('（在旁边，直接听得到）', ' (beside you, heard without this)') : s.mic ? '' : T('（麦克风关着）', ' (microphone off)'));
     row.children[2].textContent = s.muted ? T('取消屏蔽', 'Unblock') : T('屏蔽', 'Block');
+    row.children[3].textContent = s.beside ? T('不在旁边', 'Not beside me') : T('在旁边', 'Beside me');
   }
 }
 async function openMic(id?: string): Promise<void> {

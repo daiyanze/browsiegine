@@ -9,7 +9,7 @@ import { GOAL, legal, Sim } from './rules';
 const [port = 8080, code = 'STAR'] = process.argv.slice(2);
 const page = readFileSync(fileURLToPath(new URL('out/index.html', import.meta.url)));
 
-const room = new ServerRoom({ game: 'duo', version: 4, seats: 4, code, back: 60 });
+const room = new ServerRoom({ game: 'duo', version: 5, seats: 4, code, back: 60 });
 let sim = null, match = null, round = 0;
 function begin() {
   match?.end();

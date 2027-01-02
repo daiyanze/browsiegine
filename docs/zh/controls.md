@@ -299,6 +299,8 @@ function frame(dt: number): void {
 
 - 第二个参数给出现在打开的面板，没有就给 `null`。面板外面的按钮永远碰不到。
 - 第三个参数是按返回键做什么。
+- 焦点在滑块或下拉框上时，左右是改它的值。
+- 键盘方向键、快捷键和 Esc 交给 [`Shortcuts`](shortcuts.md#不用-shell)。
 - 打开面板时，焦点落在游戏自己放好的地方，没有就找带 `data-first` 的，再没有就是第一个。这时按的第一下只用来显示焦点在哪。
 - 焦点的样子要自己写，例如 `.gamepad button:focus { outline: 3px solid #fff }`。
 

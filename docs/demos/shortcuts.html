@@ -1,0 +1,28 @@
+<section id="title" class="panel" data-hints>
+  <div id="tabs" class="part" data-hot="KeyE" data-hot-less="KeyQ" data-hot-pad="r1" data-hot-pad-less="l1" aria-label="{{Pages|分页}}"><button data-tab="game">{{This round|这一局}}</button><button data-tab="more">{{More|更多}}</button></div>
+  <div id="game" class="page">
+    <div id="levels" class="part" data-hot="Digit1" data-hot-pad="west" aria-label="{{Level|难度}}"></div>
+    <div id="maps" class="part" data-hot="Digit2" data-hot-pad="l2" aria-label="{{Map|地图}}"></div>
+    <button id="start" class="go" data-first>{{Start|开始}}</button>
+  </div>
+  <div id="more" class="page">
+    <button id="rules" data-hot="KeyI" data-hot-pad="view">{{Rules|规则}}</button>
+    <button id="quit" data-hot="KeyR" data-hot-pad="west" data-sure="{{Press again|再按一次}}">{{Quit|退出}}</button>
+  </div>
+</section>
+<section id="help" class="panel" data-hints hidden><p>{{Catch what falls.|接住掉下来的东西。}}</p><button data-back>{{Back|返回}}</button></section>
+<section id="paused" hidden></section>
+<section id="done" class="panel" data-hints hidden><p id="end"></p><button data-back>{{Back|返回}}</button></section>
+<style>
+  body { font: 600 16px system-ui; color: #fff; background: #26315e; }
+  .panel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #131a33; }
+  .page { display: grid; justify-items: center; gap: 12px; min-height: 150px; align-content: start; }
+  [hidden] { display: none !important; }
+  p { margin: 0; }
+  .part { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+  button { min-width: 44px; min-height: 44px; padding: 4px 16px; border: 0; border-radius: 10px; font: inherit; color: inherit; background: #35437c; }
+  .go { background: #ffd23d; color: #131a33; }
+  button:is([aria-pressed=true], [aria-selected=true]) { background: #fff; color: #131a33; }
+  [data-asking] { background: #e5484d; }
+  button:focus-visible, [data-device=pad] button:focus { outline: 4px solid #7ce0b8; outline-offset: 2px; }
+</style>
