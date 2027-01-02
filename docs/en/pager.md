@@ -94,7 +94,7 @@ new Pager(box, {
 });
 ```
 
-- The list follows the finger and, once thrown, goes on and slows down by itself; a touch stops it. That is the browser's own doing. Where an app shows the page without it, or it breaks off because the list grew, the engine goes on instead.
+- The list follows the finger and, once thrown, goes on and slows down by itself; a touch stops it. That is the browser's own doing. Where an app shows the page without it, or it breaks off because the list grew, the engine goes on instead. It slows down as an iPhone does and bounces at the end.
 - Page Up, Page Down, L1 and R1 go on by a screen and keep a little of the one before. The arrows and the cross bring along the row they lead to.
 - `page` and `pages` count screens, and `turn` runs when another one is reached.
 - `more` is not asked again before it is done. If the list is still too short then, it is.

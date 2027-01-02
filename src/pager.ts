@@ -16,6 +16,8 @@ const PULLED = 60;
 /** Seconds in which a thrown list loses most of its speed, as on an iPhone, and the pixels a second from which it counts as thrown. */
 const COAST = 0.5;
 const FLUNG = 150;
+/** How quickly one that runs against its end comes back. */
+const BOUNCE = 12;
 const pagers = new WeakMap<Element, Pager>();
 /** Those that wait for the keys of the same `Controls`. */
 const sharing = new WeakMap<Controls<any>, Set<Pager>>();
@@ -69,6 +71,8 @@ export class Pager {
   private watch = 0;
   private touched = false;
   private coasts = false;
+  /** Pixels that it has run beyond its end. */
+  private over = 0;
   private offs: (() => void)[] = [];
 
   /**
@@ -177,7 +181,8 @@ export class Pager {
 
   private get able(): boolean { return (!this.how.on || this.how.on()) && this.box.getClientRects().length > 0; }
   private clamp(n: number): number { return Math.max(0, Math.min(this.pages - 1, Math.round(n) || 0)); }
-  private stop(): void { cancelAnimationFrame(this.frame); cancelAnimationFrame(this.watch); this.frame = this.watch = 0; this.coasts = false; }
+  private stop(): void { cancelAnimationFrame(this.frame); cancelAnimationFrame(this.watch); this.frame = this.watch = 0; this.coasts = false; if (this.over) this.beyond(0); }
+  private beyond(px: number): void { this.over = px; const { style } = this.box, by = `${-px}px`; style.transition = ''; style.translate = !px ? '' : this.way === 'x' ? by : `0 ${by}`; }
   /** All that a list can scroll, in pages, and how far it has, in pixels. */
   private get last(): number { const { box } = this; return Math.max(0, this.way === 'x' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight) / this.wide; }
   private get scroll(): number { return this.way === 'x' ? this.box.scrollLeft : this.box.scrollTop; }
@@ -265,6 +270,15 @@ export class Pager {
       then = now;
       was = is;
       if (this.coasts) {
+        if (this.over || (ends && Math.abs(v) > FLUNG && !this.calm && !this.loading)) {
+          // A spring that does not swing, as on an iPhone.
+          const c = v + BOUNCE * this.over, k = Math.exp(-BOUNCE * dt), px = (this.over + c * dt) * k;
+          v = (v - BOUNCE * c * dt) * k;
+          if (Math.abs(px) < 0.5 && Math.abs(v) < 15) { this.stop(); this.scrolled(true); return; }
+          this.beyond(px || 0.01);
+          this.watch = requestAnimationFrame(look);
+          return;
+        }
         if (ends || Math.abs(v) < 15) { this.stop(); this.scrolled(true); return; }
         // By others, such as a program that leads elsewhere.
         if (Math.abs(is - at) > 2) at = is;
