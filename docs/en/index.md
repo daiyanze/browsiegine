@@ -19,6 +19,7 @@ The first button starts a platformer on this very page: headings, buttons and pi
 | Rules in fixed steps under a smooth picture | [Loop](rules.md) |
 | Title, pause and end, with a pause when the player looks away, on screens of any size | [Shell](shell.md) |
 | Buttons to choose the hero, the level and the map, some of them locked, remembered | [Choice](choice.md) |
+| Shortcuts and a way back in every menu, tabs, buttons that ask twice, and a check for all of it | [Shortcuts, Tabs](shortcuts.md) |
 | Pages that follow the finger, never pressed by a swipe, and turn with keys, wheel and gamepad too | [Pager, Swipe](pager.md) |
 | Taps, holding, pinching and dragging, each with keys, mouse and gamepad too | [Gestures, Zoom, Drag](touch.md) |
 | Volume, mute, rumble, language, power and other keys, remembered | [Settings](settings.md) |

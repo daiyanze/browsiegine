@@ -61,6 +61,7 @@ guide.attach(shell);
 |---|---|
 | `when` | 返回假时打不开 |
 | `stop` | 打开之前做什么，返回关掉之后做什么。有 `Shell` 时默认就是暂停和继续 |
+| `resetKey`、`resetPad` | “恢复默认”按钮的快捷键，见[菜单的快捷键](shortcuts.md)。打开说明的按钮写上 `data-hot-act="guide"`，它的键就和别的按钮一样显示 |
 | `change` | 玩家换了键之后 |
 | `open()`、`close()`、`front` | 打开、关掉，以及开着时的那一页（没开就是 `null`） |
 | `detach()` | 网页还开着而游戏结束时调用 |

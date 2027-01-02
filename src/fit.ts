@@ -1,3 +1,5 @@
+import { stepping } from './steps';
+
 /**
  * A panel of the page that fits into the window, however large the letters, long the language or small the phone,
  * so that nobody has to scroll to find the button that begins. It looks again when the window changes, a phone is
@@ -36,6 +38,7 @@ export class Fit {
     this.bar = panel.querySelector('[data-folds]');
     this.end.type = 'button';
     this.end.dataset.foldClose = '';
+    this.end.dataset.back = 'own';
     this.end.addEventListener('click', () => this.close());
     this.size = new ResizeObserver(this.again);
     // The outer box: saving space changes the padding, and the browser would tell of that as an error, "ResizeObserver loop".
@@ -109,7 +112,7 @@ export class Fit {
   private chosen = (e: Event): void => {
     // By the way the click took: what was clicked may have been drawn anew since.
     const { at } = this, path = e.composedPath(), inside = at ? path.slice(0, path.indexOf(at) + 1) : [];
-    if (at?.hasAttribute('data-once') && inside.some((el) => (el as Element).matches('[aria-pressed], [aria-checked]'))) this.close();
+    if (at?.hasAttribute('data-once') && !stepping() && inside.some((el) => (el as Element).matches('[aria-pressed], [aria-checked]'))) this.close();
   };
 
   /** The parts there are now, each with its button. */
@@ -127,6 +130,8 @@ export class Fit {
     this.folds.forEach(({ button }, i) => { if (this.bar!.children[i] !== button) this.bar!.insertBefore(button, this.bar!.children[i] ?? null); });
     for (const { part, button } of this.folds) {
       const [name, now] = button.children as unknown as HTMLElement[];
+      // Folded, its shortcut opens it.
+      for (const hot of ['hot', 'hotPad', 'hotAct']) { const s = part.dataset[hot]; if (s === undefined) delete button.dataset[hot]; else if (button.dataset[hot] !== s) button.dataset[hot] = s; }
       write(name!, part.dataset.fold!);
       write(now!, part.dataset.now ?? Array.from(part.querySelectorAll<HTMLElement>('[aria-pressed="true"], [aria-checked="true"]'), (e) => e.textContent!.trim() || e.ariaLabel || e.title).filter(Boolean).join(' · '));
     }

@@ -61,6 +61,7 @@ Put a button on the title and one on the pause page. Its words are written for y
 |---|---|
 | `when` | While it gives false, the page does not open |
 | `stop` | What to do before it opens; it gives what to do after it was closed. With a `Shell` that is to pause and go on |
+| `resetKey`, `resetPad` | Shortcuts for the button that puts everything back, see [shortcuts in menus](shortcuts.md). With `data-hot-act="guide"` on a button that opens the page, its key is shown like those of the others |
 | `change` | After the player has changed a button |
 | `open()`, `close()`, `front` | Opens it, closes it, and the page while it is open, else `null` |
 | `detach()` | For a game that ends while its page stays open |

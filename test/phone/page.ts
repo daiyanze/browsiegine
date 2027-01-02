@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Tabs, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Beacon, Match, Nearby, Room, Teams, Voice, aroundTabs, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -418,6 +418,20 @@ async function all(): Promise<void> {
       const on = Array.from(box.querySelectorAll('[aria-pressed="true"]'), (b) => b.textContent);
       box.remove();
       return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
+    });
+    await attempt('a tab opens, a button asks twice, and no keys are named on a phone', async () => {
+      const box = document.createElement('div');
+      box.innerHTML = '<div id="tabs-here"><button data-tab="tab-a">a</button><button data-tab="tab-b">b</button></div><div id="tab-a">a</div><div id="tab-b"><button id="twice" data-sure="again" data-hot="KeyR">quit</button></div>';
+      q('#paused').append(box);
+      let did = 0;
+      const t = new Tabs(q('#tabs-here')), b = q('#twice');
+      b.onclick = () => { did++; };
+      q('[data-tab=tab-b]').click(); await wait(100);
+      const named = b.dataset.hint ?? '', before = did, asks = (b.click(), b.textContent), once = did;
+      await wait(400); b.click();
+      const all = [t.now, q('#tab-a').hidden, before, asks, once, did, b.textContent, controls.device, named];
+      box.remove();
+      return [t.now === 'tab-b' && asks === 'again' && once === 0 && did === 1 && b.textContent === 'quit' && (controls.device === 'touch') === !named, all];
     });
     await attempt('a pause that nobody touches shows few pictures', async () => {
       // Beside it the pictures of the browser itself are counted: right after the home screen a simulator may show none for
