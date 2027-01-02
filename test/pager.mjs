@@ -35,6 +35,12 @@ const open = async (how = {}) => {
   page.on('pageerror', (e) => wrong.push(String(e)));
   await page.route('http://game.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.addInitScript(() => { window.gamepad = null; navigator.getGamepads = () => [window.gamepad]; });
+  // How fast a finger is must not depend on how busy this machine is: its events are 16 ms apart, however late they come.
+  await page.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp').get, at = new WeakMap();
+    window.clock = 1000;
+    Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get() { if (this.type === 'click') return window.clock; if (!this.type.startsWith('touch')) return real.call(this); if (!at.has(this)) at.set(this, window.clock += 16); return at.get(this); } });
+  });
   await page.goto('http://game.test/');
   await page.addScriptTag({ content: code });
   return page;
@@ -47,11 +53,12 @@ const rest = async (p) => { await frames(p); await p.waitForFunction(() => !wind
 const phone = await open({ hasTouch: true, isMobile: true }), cdp = await phone.context().newCDPSession(phone);
 const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id = 0]) => ({ x, y, id })) });
 const drag = async ([x, y], [u, v], n = 6) => { await touch('touchStart', [x, y]); for (let i = 1; i <= n; i++) { await touch('touchMove', [x + ((u - x) * i) / n, y + ((v - y) * i) / n]); await phone.waitForTimeout(8); } };
-const swipe = async (from, to, hold = 0) => { await drag(from, to); if (hold) await phone.waitForTimeout(hold); await touch('touchEnd'); };
+const swipe = async (from, to, hold = 0) => { await drag(from, to); if (hold) await later(hold); await touch('touchEnd'); };
+const later = (ms) => phone.evaluate((ms) => { window.clock += ms; }, ms);
 is('it begins on the first page', await take(phone), { page: 0, at: 0, turns: '' });
 await drag([300, 60], [200, 60]); await frames(phone);
 is('the page follows the finger', await phone.evaluate(() => ({ at: window.pager.at, page: window.pager.page, x: Math.round(document.querySelector('#pages').children[1].getBoundingClientRect().x) })), { at: 0.25, page: 0, x: 300 });
-await phone.waitForTimeout(120); await touch('touchEnd');
+await later(120); await touch('touchEnd');
 is('let go too early, it comes back, and nothing is pressed', await rest(phone), { page: 0, at: 0, turns: '', clicks: '' });
 await phone.evaluate(() => { window.seen = []; }); await swipe([190, 60], [110, 60]);
 is('a short throw goes on', await rest(phone), { page: 1, at: 1, turns: '1', clicks: '' });
@@ -62,14 +69,14 @@ await phone.touchscreen.tap(100, 60); is('the next tap is heard, once', await ta
 await drag([350, 60], [50, 60]); is('at the end it only gives a little', { ok: await phone.evaluate(() => window.pager.at > 2.1 && window.pager.at < 2.4) }, { ok: true }); await touch('touchEnd');
 is('and comes back', await rest(phone), { page: 2, at: 2, turns: '', clicks: '' });
 await swipe([20, 60], [380, 60]); await phone.waitForTimeout(30); await swipe([20, 60], [200, 60]); is('two quick ones are two pages', await rest(phone), { page: 0, turns: '1,0', clicks: '' });
-await drag([380, 60], [80, 60]); await touch('touchMove', [110, 60]); await touch('touchMove', [150, 60]); await touch('touchEnd'); is('thrown back, it stays', await rest(phone), { page: 0, turns: '' });
+await drag([380, 60], [80, 60]); for (const x of [110, 150, 190]) await touch('touchMove', [x, 60]); await touch('touchEnd'); is('thrown back, it stays', await rest(phone), { page: 0, turns: '' });
 await swipe([300, 60], [60, 60], 150); is('pulled over by more than half, it goes on without a throw', await rest(phone), { page: 1, turns: '1', clicks: '' });
 await swipe([100, 40], [108, 125]); is('up and down over a button is no press and turns nothing', await rest(phone), { page: 1, turns: '', clicks: '' });
 await touch('touchStart', [100, 60]); await touch('touchMove', [106, 62]); await touch('touchEnd'); 
 // In WebKit a script makes these touches, and no click ever comes of them. There it only counts that the browser may make one.
 const shaken = await take(phone); is('a finger that shakes a little still taps', { ...shaken, free: await phone.evaluate(() => window.free) }, { page: 1, free: true, ...(browser.browserType().name() === 'webkit' ? {} : { clicks: 'a2' }) });
 await drag([300, 60], [250, 60]); await touch('touchStart', [250, 60, 0], [100, 60, 1]); await touch('touchEnd'); is('a second finger ends it', await rest(phone), { page: 1, at: 1, turns: '', clicks: '' });
-await swipe([300, 60], [150, 60]); await phone.waitForTimeout(20); await touch('touchStart', [100, 60]); await touch('touchEnd'); is('a tap while it flies only catches it', await rest(phone), { page: 2, clicks: '' });
+await swipe([300, 60], [150, 60]); await touch('touchStart', [100, 60]); await touch('touchEnd'); is('a tap while it flies only catches it', await rest(phone), { page: 2, clicks: '' });
 check('pages that are not there cannot be reached', await phone.evaluate(() => [...document.querySelector('#pages').children].map((e) => e.inert && e.style.visibility === 'hidden').join()) === 'true,true,false');
 await swipe([300, 420], [100, 420]); is('pages on a canvas', { at: await phone.waitForFunction(() => window.drawn === 1).then(() => 1) }, { at: 1 });
 
