@@ -417,7 +417,7 @@ async function all(): Promise<void> {
       box.remove();
       return [c.value === 'hard' && on.join() === 'hard' && said.join() === 'hard,easy,hard', [c.value, said, on]];
     });
-    await attempt('a tab, a button that asks twice and one that goes back, and no keys are named on a phone', async () => {
+    await attempt('a tab opens, a button asks twice, and no keys are named on a phone', async () => {
       const box = document.createElement('div');
       box.innerHTML = '<div id="tabs-here"><button data-tab="tab-a">a</button><button data-tab="tab-b">b</button></div><div id="tab-a">a</div><div id="tab-b"><button id="twice" data-sure="again" data-hot="KeyR">quit</button></div>';
       q('#paused').append(box);
