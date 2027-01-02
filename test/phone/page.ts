@@ -364,11 +364,13 @@ async function all(): Promise<void> {
     // A list that is thrown goes on when the finger has gone, and also when it grows meanwhile.
     const long = document.createElement('div'); long.setAttribute('role', 'img'); long.ariaLabel = 'List'; long.style.cssText = box.style.cssText + ';height:240px;background:#131a33';
     const grow = () => { for (let i = 0; i < 12; i++) { const r = document.createElement('div'); r.textContent = `${long.children.length + 1}`; r.style.cssText = 'height:50px;color:#fff;font-size:24px'; long.append(r); } };
-    grow(); document.body.append(long); let grown = 0, left = -1, own = false;
+    grow(); document.body.append(long); let grown = 0, own = false, top = 0, y = 0, pushed = -1;
     const endless = new Pager(long, { list: true, keys: false, more: async () => { await wait(150); grow(); grown++; } });
-    addEventListener('touchend', () => { left = long.scrollTop; }, { capture: true, passive: true });
+    // How far the finger itself went, since a busy browser has not told the page yet how far the list is when the finger leaves.
+    addEventListener('touchstart', (e) => { top = long.scrollTop; y = e.touches[0].clientY; }, { capture: true, passive: true });
+    addEventListener('touchend', (e) => { pushed = y - e.changedTouches[0].clientY; }, { capture: true, passive: true });
     say('Throw the list upwards, quickly.', '在列表上快速往上甩。'); const flung = came('touchmove'); ask('fling List');
-    await attempt('a thrown list goes on by itself', async () => { const ok = await until(() => { own ||= (endless as unknown as { coasts: boolean }).coasts; return left > 0 && long.scrollTop > left + 40; }, HAND); await wait(1500); return [ok, [left, long.scrollTop, grown, own ? 'by the engine' : 'by the browser']]; }, flung);
+    await attempt('a thrown list goes on by itself', async () => { const ok = await until(() => { own ||= (endless as unknown as { coasts: boolean }).coasts; return pushed > 0 && long.scrollTop - top > pushed + 20; }, HAND); await wait(1500); return [ok, [pushed, long.scrollTop - top, grown, own ? 'by the engine' : 'by the browser']]; }, flung);
     endless.close(); long.remove();
     if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
