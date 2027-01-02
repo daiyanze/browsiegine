@@ -19,6 +19,25 @@ export interface Painter {
   fading(o: Look, lit: boolean): THREE.Material;
 }
 
+/**
+ * WebGL with low delay, which three.js has no word for. The canvas keeps its picture, or the screen may catch it just after the
+ * browser has emptied it. And it should be solid, as Chrome asks for nothing of the page to lie over one that is not. But Chrome in the
+ * Android emulator draws nothing at all on a solid one and reports no error, so that is tried out on another canvas first.
+ */
+function soon(canvas: HTMLCanvasElement, how: WebGLContextAttributes): WebGL2RenderingContext | null {
+  const make = (c: HTMLCanvasElement, alpha: boolean) => c.getContext('webgl2', { ...how, alpha, depth: true, stencil: false, preserveDrawingBuffer: true, desynchronized: true } as WebGLContextAttributes) as WebGL2RenderingContext | null;
+  const trial = document.createElement('canvas'), dot = new Uint8Array(4);
+  trial.width = trial.height = 4;
+  const gl = make(trial, false);
+  if (gl) {
+    gl.clearColor(1, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return make(canvas, dot[0]! < 200);
+}
+
 export class WebGLPainter implements Painter {
   readonly api = 'webgl';
   private gl: THREE.WebGLRenderer;
@@ -27,9 +46,7 @@ export class WebGLPainter implements Painter {
 
   constructor(canvas: HTMLCanvasElement, shadows: boolean, lowDelay = false) {
     const how = { antialias: true, powerPreference: 'high-performance' } as const;
-    // three.js has no word for it, so the canvas is made ready here. It must be solid, or nothing of the page may lie over it,
-    // and keep its picture, or the screen may catch it just after the browser has emptied it.
-    const context = lowDelay ? canvas.getContext('webgl2', { ...how, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: true, desynchronized: true } as WebGLContextAttributes) : null;
+    const context = lowDelay ? soon(canvas, how) : null;
     this.gl = new THREE.WebGLRenderer({ canvas, ...how, ...(context && { context, preserveDrawingBuffer: true }) });
     this.gl.autoClear = false;
     this.gl.info.autoReset = false;
