@@ -7,6 +7,9 @@ import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
 import { openWebGPU } from '../../src/solid/webgpu';
+import { Core } from '../../src/wasm';
+import * as queens from '../../docs/demos/files/queens';
+import { WASM } from '../../docs/demos/files/queens.wasm';
 import { KIND } from './kind';
 
 const auto = new URLSearchParams(location.search).has('auto'), zh = !auto && /^zh/i.test(navigator.language);
@@ -186,6 +189,11 @@ async function all(): Promise<void> {
     const [a, t] = [seen.steps, performance.now()]; await wait(1000); const rate = (seen.steps - a) / (performance.now() - t) * 1000;
     // A simulator without a graphics card may fall behind, but it is never too fast.
     return [rate > (auto ? 5 : 50) && rate < 70, `${rate.toFixed(1)} a second, ${seen.pictures} pictures`];
+  });
+  await attempt('heavy sums run as WebAssembly, and the same without', async () => {
+    const core = new Core(WASM, queens), times: number[] = [], ways = [false, true].map((plainly) => { core.plainly = plainly; const { f } = core, from = performance.now(), n = f.queens(10); times.push(Math.round(performance.now() - from)); return n; });
+    core.plainly = false;
+    return [core.fast && ways.every((n) => n === 724), { fast: core.fast, ways, ms: times }];
   });
   await attempt('a flat picture fills the screen', async () => {
     const r = canvas.getBoundingClientRect(), p = [...g.getImageData(canvas.width - 2, canvas.height - 2, 1, 1).data];
