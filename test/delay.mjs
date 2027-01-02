@@ -26,7 +26,8 @@ try {
     const { alpha, desynchronized } = asked.get(c);
     return { alpha, low: desynchronized, got: g.getContextAttributes?.().desynchronized, left: [...g.getImageData(5, 5, 1, 1).data].join(), right: g.getImageData(15, 5, 1, 1).data[3] };
   }));
-  const how = (i, alpha, low) => flat[i].alpha === alpha && flat[i].low === low && flat[i].left === '238,51,51,255' && flat[i].right === (alpha ? 0 : 255);
+  // WebKit takes `alpha: false`, but what was not drawn still reads as see-through. There only what it was asked for can be told.
+  const how = (i, alpha, low) => flat[i].alpha === alpha && flat[i].low === low && flat[i].left === '238,51,51,255' && (flat[i].right === (alpha ? 0 : 255) || !chrome);
   check('a flat canvas is as ever unless it is asked for', how(0, true, false) && how(1, true, false), JSON.stringify(flat));
   check('one with low delay is solid, so that menus may lie over it', how(2, false, true), JSON.stringify(flat[2]));
   check('both can be chosen apart', how(3, true, true) && how(4, false, false), JSON.stringify(flat));

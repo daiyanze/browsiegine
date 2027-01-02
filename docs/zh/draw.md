@@ -35,7 +35,7 @@ const g = flat(canvas, { lowDelay: true });   // 代替 canvas.getContext('2d')
 - 有这个功能的是安卓、Windows 和 ChromeOS 上的 Chrome 和 Edge。Mac 上的 Chrome、Safari、iPhone 和 Firefox 照常显示，不会更快，也不会出错。
 - 画面可能撕裂，也就是上半张新、下半张旧。
 - 每一帧都要一口气铺满整张画布，不要先清空、过一会儿再画，不然会闪。
-- 这样的画布默认不透明，没画到的地方是黑色，菜单和按钮才能照常盖在上面。`seeThrough: true` 让它透明，但那时上面不能盖任何网页元素。
+- 这样的画布默认不透明，没画到的地方是黑色（Safari 里可能仍然透明，所以别靠这个黑色当背景），菜单和按钮才能照常盖在上面。`seeThrough: true` 让它透明，但那时上面不能盖任何网页元素。
 - 要在第一次画之前调用。画布建好以后改不了，要让玩家切换，就重新加载网页或换一张画布。
 
 ## Camera

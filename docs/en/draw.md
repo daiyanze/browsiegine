@@ -35,7 +35,7 @@ For 3D it is the fourth argument of `Stage`, see [there](solid.md#low-delay).
 - Chrome and Edge have it on Android, Windows and ChromeOS. Chrome on a Mac, Safari, iPhones and Firefox show the picture as ever, no sooner and without an error.
 - The picture may tear: the upper part is new and the lower part still old.
 - Cover the whole canvas in one go for every picture. Clear it first and draw a while later, and it flickers.
-- Such a canvas is solid, and black where nothing is drawn, so that menus and buttons may lie over it as usual. `seeThrough: true` lets the page show through, but then nothing of the page may lie over it.
+- Such a canvas is solid, and black where nothing is drawn (Safari may still let the page show there, so do not count on it for a background), so that menus and buttons may lie over it as usual. `seeThrough: true` lets the page show through, but then nothing of the page may lie over it.
 - Call it before anything is drawn. A canvas can not be changed later: to let players switch, load the page anew or take a new canvas.
 
 ## Camera
