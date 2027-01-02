@@ -9,6 +9,12 @@ const SURE = 8;
 /** What the last call found: how much later it came, in seconds, and how far the match stood out. */
 export const match = { late: 0, sharp: 0 };
 
+/** A tune of an own for each seat, in seconds, and how far it has to stand out in what the microphone hears. */
+const NOTE = 0.06;
+const NOTES = 8;
+export const TUNE = NOTE * NOTES;
+const CERTAIN = 12;
+
 const cos = new Float32Array(N / 2);
 const sin = new Float32Array(N / 2);
 const a = new Float32Array(N);
@@ -63,11 +69,61 @@ export function beside(mic: Float32Array, far: Float32Array, rate: number, held:
   for (let i = 0; i < low; i++) { a[i] = b[i] = 0; if (i) a[N - i] = b[N - i] = 0; }
   for (let i = high + 1; i < N - high; i++) a[i] = b[i] = 0;
   spectrum();
+  best(Math.round(((SOON - held) * rate) / 4), Math.round(((LATE - held) * rate) / 4));
+  match.late = (match.late * 4) / rate + held;
+  return match.sharp > SURE;
+}
+/** The highest point between two places, and how far it stands out from all the rest. */
+function best(from: number, to: number): void {
   let sum = 0, top = 0, at = 0;
   for (let i = 0; i < N; i++) sum += a[i] * a[i];
-  const from = Math.round(((SOON - held) * rate) / 4), to = Math.round(((LATE - held) * rate) / 4);
   for (let i = from; i <= to; i++) { const v = Math.abs(a[(i + N) % N]); if (v > top) { top = v; at = i; } }
-  match.late = (at * 4) / rate + held;
+  match.late = at;
   match.sharp = sum ? top / Math.sqrt(sum / N) : 0;
-  return match.sharp > SURE;
+}
+
+/**
+ * The tune with which a device shows that it is near: short gliding notes, in an order that only this seat
+ * has. They glide, because what stays the same is taken for noise by a phone, and removed.
+ */
+export function tune(seat: number, rate: number): Float32Array<ArrayBuffer> {
+  const d = new Float32Array(Math.round(TUNE * rate)), long = NOTE * rate;
+  let n = (seat + 1) * 7919, k = 0;
+  for (let i = 0; i < 9; i++) n = (n * 48271) % 2147483647;
+  for (let note = 0, last = -1; note < NOTES; note++) {
+    n = (n * 48271) % 2147483647;
+    let step = n % 8;
+    if (step === last) step = (step + 3) % 8;
+    last = step;
+    const from = 1000 * 2 ** (step / 5), to = from * (n & 256 ? 1.25 : 0.8);
+    for (let j = 0; j < long; j++) {
+      const i = Math.round(note * long) + j;
+      if (i >= d.length) break;
+      k += (2 * Math.PI * (from + ((to - from) * j) / long)) / rate;
+      d[i] = 0.25 * Math.sin(k) * Math.sin((Math.PI * j) / long);
+    }
+  }
+  return d;
+}
+/** Whether that tune is in what the microphone heard, `LONG` samples of it. */
+export function rings(mic: Float32Array, song: Float32Array, rate: number): boolean {
+  for (let i = 0; i < N; i++) {
+    const k = i * 4;
+    a[i] = (mic[k] + mic[k + 1] + mic[k + 2] + mic[k + 3]) / 4;
+    b[i] = k + 3 < song.length ? (song[k] + song[k + 1] + song[k + 2] + song[k + 3]) / 4 : 0;
+  }
+  spectrum();
+  // As above, but each tone counts as much as there is of it in the tune.
+  const hz = rate / 4 / N, low = Math.ceil(700 / hz), high = Math.min(N / 2 - 1, Math.floor(4000 / hz));
+  for (let i = low; i <= high; i++) {
+    const j = N - i;
+    const mr = a[i] + a[j], mi = b[i] - b[j], fr = b[i] + b[j], fi = a[j] - a[i], size = Math.sqrt(mr * mr + mi * mi) || 1;
+    a[i] = a[j] = (mr * fr + mi * fi) / size;
+    b[i] = (mi * fr - mr * fi) / size; b[j] = -b[i];
+  }
+  for (let i = 0; i < low; i++) { a[i] = b[i] = 0; if (i) a[N - i] = b[N - i] = 0; }
+  for (let i = high + 1; i < N - high; i++) a[i] = b[i] = 0;
+  spectrum();
+  best(0, N - 1);
+  return match.sharp > CERTAIN;
 }

@@ -215,6 +215,8 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `muted`, `gain` | Mutes the microphone; how loud the own voice is sent, from 0 to 2, where 1 is as it is |
 | `deaf`, `volume` | Hears nobody; how loud all the others are together, from 0 to 2 |
 | `adjust(id, { volume, muted })` | One player alone, only on this device. That player does not learn of it |
+| `adjust(id, { beside })` | The player says whether somebody is in the same room, `true` or `false`, and both devices go by it. `null` leaves it to the engine again |
+| `chime` | Set to `false`, the tune described below is not played. It is by itself |
 | `doubled` | For players with headphones. Set to `true`, those in the same room are played as well, and nobody gets softer while this player talks. See below for why that is not so by itself |
 | `speakers`, `talking` | The channel of each of the others, whether the microphone is on and whether they are talking; whether this player is |
 | `mics()`, `open(id)` | Lists the microphones; changes to one of them |
@@ -224,7 +226,11 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 - **Only the own team**: give each team a channel of its own, see [Teams](teams.md#only-the-own-team-hears-you).
 - **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
 - **Echo**: echo cancellation, noise suppression and automatic gain are on. They are those of the browser. The others are played by an audio element, because only that is sure to be taken out of the microphone again. When the volume of all and that of one player together are more than 1, or on an iPhone anything but 0 and 1, they are played in another way, which may echo from a loudspeaker and is a little later. While a player talks, the others are half as loud, because the echo cancellation of phones often leaves something behind.
-- **In the same room**: when two phones are close, the microphone of one hears the loudspeaker of the other, and everything said comes back again and again. No browser can take that away. So the engine compares the microphone with what comes over the network, and when it finds that somebody is right there, it plays them no more, and `beside` is `true` for them in `speakers`. It takes a second or two of talking, with both microphones opened before, so there may be an echo until then.
+- **In the same room**: when two phones are close, the microphone of one hears the loudspeaker of the other, and everything said comes back again and again. No browser can take that away. So the engine has to find out who is right there. It plays them no more, and `beside` is `true` for them in `speakers`. There are three ways:
+  - Opening the microphone while that of somebody else is open plays a tune of about half a second. Whoever hears it in the microphone knows that the two are in one room. Those in the channel do not hear each other for somewhat more than a second then, so that the tune cannot come over the network.
+  - If it was not heard, the microphone is compared with what is said over the network, and a second or two of talking may show it. Real phones change what the microphone hears, so this is not sure.
+  - If neither did, the player says so: `voice.adjust(id, { beside: true })`. Give everybody in your list such a button.
+- **Somebody who was found by the tune and walks away** is not noticed. Open the microphone again, or set `beside: false`. A phone with its sound off cannot play the tune, so there the button has to do.
 - With two in one room and a third elsewhere, the third may still hear an echo. Headphones help.
 - Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do. With up to three in a channel, sound is sent in shorter bits and comes about 20 ms sooner. With more it is not, so as not to crowd the Wi-Fi.
 - The microphone needs a page opened over https, or `localhost`. A game in an `iframe` needs `allow="microphone"` on it.
@@ -315,4 +321,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Talking was tried on two real Android phones, which showed an echo and a delay. What was done about it has not been tried on real phones yet.
+Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Talking was tried on two real Android phones, which showed an echo and a delay. After a first change there was still an echo when they were close, so the tune and the button for `beside` were added. Those have not been tried on real phones yet.

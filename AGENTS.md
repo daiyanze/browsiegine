@@ -41,7 +41,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### 兼容现有游戏
 
 - **给 `Room` 加的新属性，`Match` 都要当作可能没有。** 有的游戏自己写房间交给 `Match`。断线重连加了 `linked`，没有它的房间被当成断线，整局停住。判断写成 `=== false`，不要写 `!room.linked`。（`test/match.mjs` 里的假房间故意只有最早的属性，不要往里补。）
-- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 的 `version` 也加一。不改的话，新旧版本会连在一起再出错。
+- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 和 `examples/duo/server.mjs` 的 `version` 一起加一，漏了后一个就进不了服务器的房间。（`test/lan.mjs` 的 `server`）不改的话，新旧版本会连在一起再出错。
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
@@ -52,7 +52,8 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **手指按下时 iPhone 不让出声，抬起才行。** 从摇杆开始的游戏曾一直没有声音。新的声音类要经过 `src/wake.ts` 或 `src/quiet.ts`，不要只自己调 `resume()`。（`test/repo.mjs`）
 - **安静时要让声卡休息。** 开着的声卡没声音也费电。短音效用 `Quiet`，它会自己休息和醒来。
 - **不要因为声卡的 `state` 是 `running` 就不叫醒它。** Safari 里刚被叫停的声卡还会说自己在响，那一刻放的声音会丢，直到再点一下。（`test/heard.mjs`）
-- **别人的语音要用 `<audio>` 元素放，不要经过 `AudioContext`。** 浏览器只保证从话筒里去掉连接收到、原样播放的声音。第一版经过网页的声卡放，安卓手机外放有回声，也更晚。同一个房间的两台手机会互相串音，回声消除管不了，靠 `src/lan/beside.ts` 认出来后不放。（`test/lan.mjs` 的 `voice`）
+- **别人的语音要用 `<audio>` 元素放，不要经过 `AudioContext`。** 浏览器只保证从话筒里去掉连接收到、原样播放的声音。第一版经过网页的声卡放，安卓手机外放有回声，也更晚。同一个房间的两台手机会互相串音，回声消除管不了，靠 `src/lan/beside.ts` 认出来后不放。
+- **认出同一个房间的手机，不能只靠比较说话的声音。** 用录音模拟时都认得出，两台真安卓离近了还是有回声。所以开麦克风时放一声提示音让对方听，再留一个让玩家自己点的按钮。（`test/lan.mjs` 的 `tunes`）
 - 几处声音代码会被几个 PR 同时改：`src/synth.ts`、`src/clips.ts`、`src/stereo.ts`。冲突时两边的意思都要留，再跑 `test/heard.mjs`。
 
 ### 画面
