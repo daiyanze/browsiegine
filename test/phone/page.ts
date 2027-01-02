@@ -303,10 +303,11 @@ async function all(): Promise<void> {
     return [steps > 10 && steps < 25 && m.foe === -1 && hunch(m)?.[0] === 7.5 && at(40) > 0 && at(60) === 0, [steps, m.foe, at(40), at(60)]];
   });
   await attempt('long thinking goes on beside the page', async () => {
-    let on = 0, going = true; const count = () => { on++; if (going) requestAnimationFrame(count); }; requestAnimationFrame(count);
+    // Timers and not pictures: a busy simulator may draw only once in this time, though nothing keeps the page from going on.
+    let on = 0; const count = setInterval(() => { on++; }, 20);
     const t = new Thinker<number, number>('onmessage = ({ data }) => { const end = Date.now() + 600; while (Date.now() < end); postMessage({ id: data.id, a: data.q * 2 }); };', () => -1);
     let got = 0; t.ask(21, (a) => { got = a; });
-    await until(() => got, 20000); going = false; t.end();
+    await until(() => got, 20000); clearInterval(count); t.end();
     return [got === 42 && on > 3, { got, on }];
   });
   await attempt('a notice goes away by itself, and an arrow points out of the window', async () => {
