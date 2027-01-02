@@ -2,7 +2,7 @@
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
 import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
-import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
+import { Beacon, Match, Nearby, Room, Teams, Voice, aroundTabs, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
 import { Blocks, Stage } from '../../src/solid';
@@ -239,6 +239,19 @@ async function all(): Promise<void> {
     const swapped = await until(() => now() === '[[1],[0]] [[1],[0]]', 5000);
     guest.leave(); host.leave();
     return [placed && asked && over && waits && swapped, { placed, asked, end, waits, swapped }];
+  });
+
+  await attempt('a room shows up in the list of another one', async () => {
+    const about = { game: 'check', version: 1, meet: meetTabs('syndroo-nearby'), seats: 2, name: 'Ann' }, list = new Nearby(aroundTabs('syndroo-nearby'), about), host = await Room.open(about);
+    new Beacon(host, aroundTabs('syndroo-nearby'));
+    const seen = await until(() => list.rooms[0]?.name === 'Ann' && list.rooms[0].no === '', 5000), guest = await Room.join(list.rooms[0].code, about);
+    const full = await until(() => list.rooms[0]?.no === 'full', 5000), same = guest.id === list.rooms[0]?.id;
+    guest.leave(); await host.lock();
+    const begun = await until(() => list.rooms[0]?.no === 'closed', 5000);
+    host.leave();
+    const gone = await until(() => !list.rooms.length, 5000);
+    list.close();
+    return [seen && full && same && begun && gone, { seen, full, same, begun, gone }];
   });
 
   await attempt('two can play on a server that has no player', async () => {

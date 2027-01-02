@@ -2,7 +2,8 @@
 // It needs no page.
 import { type MatchRoom, Match, type Rules } from './match';
 import { key, type Why } from './meet';
-import { BIG, clean, FRESH, type Hearer, isPart, type Note, type Part, type Pass, SILENT, type Seat } from './room';
+import type { Sign } from './nearby';
+import { BIG, clean, FRESH, type Hearer, isPart, newId, type Note, type Part, type Pass, SILENT, type Seat } from './room';
 import { type Knock, unwrap, wrap } from './wire';
 
 export interface ServerAbout {
@@ -65,6 +66,8 @@ export class ServerRoom implements MatchRoom {
   readonly lead = NOBODY;
   readonly host = true;
   readonly linked = true;
+  /** The same on every device that is in this room. */
+  readonly id = newId();
   private all: Seat[] = [];
   private guests = new Map<number, Guest>();
   /** Those who have not said yet who they are. They already have the number of their seat. */
@@ -92,7 +95,7 @@ export class ServerRoom implements MatchRoom {
   get round(): number | null { return this.own; }
   /** What people come in with. A new one is told to everybody who is in. */
   get code(): string { return this.named; }
-  set code(code: string) { if (code === this.named) return; this.named = code; this.spread(); }
+  set code(code: string) { if (code === this.named) return; this.named = code; this.spread(); this.stir(); }
 
   /** Returns what stops the listening again. */
   on<K extends keyof ServerEvents>(what: K, fn: ServerEvents[K]): () => void { this.listeners[what].add(fn); return () => this.listeners[what].delete(fn); }
@@ -134,7 +137,7 @@ export class ServerRoom implements MatchRoom {
     this.pass(note, !!how.fast);
   }
   /** Nobody new comes in, or they may again. Those whose seat is kept always may. */
-  async lock(on = true): Promise<void> { if (this.shut !== on) { this.shut = on; this.spread(); } }
+  async lock(on = true): Promise<void> { if (this.shut !== on) { this.shut = on; this.spread(); this.stir(); } }
   /** Also gives a seat free that is kept for somebody. */
   remove(id: number): void {
     const g = this.guests.get(id);
@@ -190,9 +193,12 @@ export class ServerRoom implements MatchRoom {
     this.tellSeats();
   }
   private vacate(id: number): void { this.all = this.all.filter((s) => s.id !== id); delete this.keys[id]; this.since.delete(id); }
-  private word(k: string): Note { return { k, t: 0, id: NOBODY, server: true, seats: this.all, shut: this.shut, code: this.named, round: this.own }; }
+  private word(k: string): Note { return { k, t: 0, id: NOBODY, room: this.id, server: true, seats: this.all, shut: this.shut, code: this.named, round: this.own }; }
   private spread(): void { for (const g of this.guests.values()) if (g.in) this.send(g.id, this.word('seats')); }
-  private tellSeats(): void { this.spread(); this.emit('seats', this.all); }
+  private tellSeats(): void { this.spread(); this.stir(); this.emit('seats', this.all); }
+  private stir(): void { this.parts.get('near')?.heard(NOBODY, null); }
+  /** For `Beacon`. @internal */
+  get sign(): Sign { return { game: this.about.game, version: this.about.version, most: this.about.seats ?? 8, term: 0, door: !this.over }; }
   private emit<K extends keyof ServerEvents>(what: K, ...args: Parameters<ServerEvents[K]>): void { for (const fn of [...this.listeners[what]]) (fn as (...a: unknown[]) => void)(...args); }
 
   // ---- what they say ----
@@ -240,7 +246,7 @@ export class ServerRoom implements MatchRoom {
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
-  /** `Teams` begins to listen, or stops with null. @internal */
+  /** `Teams` or `Beacon` begins to listen, or stops with null. @internal */
   answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
   /** For `Teams`: to everybody or to one seat. @internal */
   call(part: Part, data: unknown, to?: number): void { this.pass({ k: part, from: NOBODY, to, d: data }, false); }

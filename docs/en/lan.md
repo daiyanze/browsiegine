@@ -284,6 +284,8 @@ A browser cannot look for devices nearby, so a small service, also used to come 
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
 
+In a program for the computer or a phone app, the game can also list the rooms that are open on the same Wi-Fi. See [Rooms nearby](nearby.md).
+
 ## Mods
 
 The host picks mods and the others get the same ones once they agree, or everybody brings their own. See [Mods with friends](mods.md).
