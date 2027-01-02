@@ -71,6 +71,12 @@ is('and comes back', await rest(phone), { page: 2, at: 2, turns: '', clicks: '' 
 await swipe([20, 60], [380, 60]); await phone.waitForTimeout(30); await swipe([20, 60], [200, 60]); is('two quick ones are two pages', await rest(phone), { page: 0, turns: '1,0', clicks: '' });
 await drag([380, 60], [80, 60]); for (const x of [110, 150, 190]) await touch('touchMove', [x, 60]); await touch('touchEnd'); is('thrown back, it stays', await rest(phone), { page: 0, turns: '' });
 await swipe([300, 60], [60, 60], 150); is('pulled over by more than half, it goes on without a throw', await rest(phone), { page: 1, turns: '1', clicks: '' });
+// A phone that draws eight pictures a second: one move, or none, and the rest of the way only when the finger is up.
+const late = (...xs) => phone.evaluate((xs) => { const e = document.elementFromPoint(xs[0], 60); xs.forEach((x, i) => { const end = i === xs.length - 1, t = new Touch({ identifier: 1, target: e, clientX: x, clientY: 60 }); if (i) window.clock += 100; e.dispatchEvent(new TouchEvent(!i ? 'touchstart' : end ? 'touchend' : 'touchmove', { bubbles: true, cancelable: true, touches: end ? [] : [t], changedTouches: [t] })); }); }, xs);
+if (browser.browserType().name() !== 'webkit') {
+  await late(300, 200, 60); is('a busy phone that tells of one move', await rest(phone), { page: 2, turns: '2', clicks: '' });
+  await late(60, 300); is('or of none', await rest(phone), { page: 1, turns: '1', clicks: '' });
+}
 await swipe([100, 40], [108, 125]); is('up and down over a button is no press and turns nothing', await rest(phone), { page: 1, turns: '', clicks: '' });
 await touch('touchStart', [100, 60]); await touch('touchMove', [106, 62]); await touch('touchEnd'); 
 // In WebKit a script makes these touches, and no click ever comes of them. There it only counts that the browser may make one.

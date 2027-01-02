@@ -81,7 +81,8 @@ export class Swipe {
     // They go to where the finger came down, also when that has left the page meanwhile.
     const { target } = e;
     this.listen(this.follows, target!, 'touchmove', (m) => this.go(m));
-    this.listen(this.follows, target!, 'touchend', (m) => { if (this.of(m)) { if ((this.mine || this.lost) && m.cancelable) m.preventDefault(); this.up(false, m.timeStamp); } });
+    // A phone that is busy tells of few moves, or of none, and how far it really went only here.
+    this.listen(this.follows, target!, 'touchend', (m) => { const t = this.of(m); if (t) { if (t.clientX !== this.lx || t.clientY !== this.ly) this.go(m); if ((this.mine || this.lost) && m.cancelable) m.preventDefault(); this.up(false, m.timeStamp); } });
     this.listen(this.follows, target!, 'touchcancel', (m) => { if (this.of(m)) this.up(true, m.timeStamp); });
   }
   private of(e: TouchEvent): Touch | undefined { return Array.from(e.changedTouches).find((t) => t.identifier === this.id); }
