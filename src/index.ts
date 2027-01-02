@@ -8,6 +8,8 @@ export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Bound, Device, Side } from './controls';
 export { Controls } from './controls';
+export { Swipe } from './swipe';
+export { Pager } from './pager';
 export { Typing } from './typing';
 export type { PadButton, PadCap, PadKind } from './pad';
 export { Pad } from './pad';

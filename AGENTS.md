@@ -66,6 +66,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### Safari 和手机
 
 - 点按钮不会让它得到焦点，不要靠 `document.activeElement` 判断点了什么。
+- **不要在 `touchend` 里自己补一次点击，滑动用 `Swipe` 或 `Pager`。** 游戏大厅曾在滑过一次后，把下一次抬手当成点击补发。第二次滑动要是起止都在同一张封面上，就会打开那款游戏。测试用的 Chrome 里这时的 `touchend` 拦不住，补发不会发生，所以一直没测出来；换成能拦住的触摸就能重现。（`test/pager.mjs`）
 - **自己网站的图片用能中断的 `fetch` 取，不要只靠 `Image`。** Safari 里放弃了的 `Image` 还占着连接，每个服务器只有六条；八张图没回应之后，整页的请求都卡住了。见 `src/assets.ts`。（`test/phone/page.ts` 里的八张图，要在真 Safari 上跑）
 - 没有地址的脚本出错时只给 “Script error.”，看不到原因，所以 Mod 用 `data:` 地址。
 - Mod 里的死循环会让整张网页停住，引擎发现不了，文档里要写明。

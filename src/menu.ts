@@ -1,5 +1,6 @@
 import type { Pad } from './pad';
 import { Nudges } from './nudges';
+import { pagerOf } from './pager';
 
 /** Keys that lead from one button to the next. */
 export const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
@@ -34,25 +35,34 @@ export class Menu {
     if (pad.pressed(pad.yes)) return now.click();
     if (pad.right.y) this.scroller(now, root).scrollBy(0, pad.right.y * 900 * dt);
     const way = this.nudges.read(dt);
-    if (way) this.focus(ahead(this.list(root), now, way));
+    if (way) this.focus(this.next(root, now, way));
   }
 
   /** Moves the focus without a gamepad, such as with arrow keys: [1, 0] is to the right. Where nothing has it yet, it goes to the first one. False when there is nothing that way. */
   move(way: [number, number]): boolean {
-    const root = this.now(), at = root && this.focused(root), to = !root ? undefined : at ? ahead(this.list(root), at, way) : this.start(root);
+    const root = this.now(), at = root && this.focused(root), to = !root ? undefined : at ? this.next(root, at, way) : this.start(root);
     this.focus(to);
     return !!to;
   }
   /** Where the focus begins in a panel. */
   first(root: HTMLElement): HTMLElement | undefined { const all = this.list(root); return all.find((e) => 'first' in e.dataset) ?? all[0]; }
 
+  /** At the edge of a page of a `Pager` that is the same height on the next one. */
+  private next(root: HTMLElement, at: HTMLElement, way: [number, number]): HTMLElement | undefined {
+    const all = this.list(root), pager = way[0] ? pagerOf(at) : undefined;
+    if (!pager || !root.contains(pager.box)) return ahead(all, at, way);
+    const mine = (e: HTMLElement) => pager.box.contains(e), to = ahead(all.filter(mine), at, way);
+    if (to || !pager.turn(way[0], true)) return to ?? ahead(all.filter((e) => !mine(e)), at, way);
+    const y = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }, x = (e: HTMLElement) => e.getBoundingClientRect().left * way[0];
+    return this.list(root).filter(mine).sort((a, b) => Math.abs(y(a) - y(at)) - Math.abs(y(b) - y(at)) || x(a) - x(b))[0];
+  }
   private now(): HTMLElement | null {
     const root = this.open();
     if (root !== this.root) { this.root = root; this.last = null; this.nudges.clear(); }
     return root;
   }
   private list(root: HTMLElement): HTMLElement[] {
-    return Array.from(root.querySelectorAll<HTMLElement>(ABLE)).filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+    return Array.from(root.querySelectorAll<HTMLElement>(ABLE)).filter((el) => !(el as HTMLButtonElement).disabled && !el.closest('[inert]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
   }
   private focused(root: HTMLElement): HTMLElement | null {
     const el = (root.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
@@ -70,7 +80,8 @@ export class Menu {
   private focus(el: HTMLElement | undefined): void {
     if (!el) return;
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // A page that is still coming must not be pulled in.
+    if (!pagerOf(el)?.moving) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   private scroller(from: HTMLElement, root: HTMLElement): HTMLElement {
     for (let el: HTMLElement | null = from; el && el !== root; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;

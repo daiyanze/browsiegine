@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -331,6 +331,15 @@ async function all(): Promise<void> {
     say('Put a thumb on the round stick and push it to the right.', '拇指按住左边的圆盘，往右推。'); const push = came('touchmove'); ask('push Stick');
     await attempt('the stick steers', async () => [await until(() => seen.far > 0.9, HAND), seen.far], push);
     await attempt('and lets go', async () => [await until(() => !thumbs.pulled && !controls.move.x, auto ? 8000 : HAND), controls.move]);
+    // Pages that are one button each, so that a swipe begins and ends on the same one.
+    const box = document.createElement('div'); box.setAttribute('role', 'img'); box.ariaLabel = 'Pages'; box.style.cssText = 'position:fixed;left:50%;top:38%;width:140px;height:120px;margin-left:-70px;z-index:9';
+    let pressed = 0; for (const c of ['#7ce0b8', '#ffd23d', '#9fd0ff']) { const b = document.createElement('button'); b.style.cssText = `background:${c};border:0;font-size:40px;color:#131a33`; b.textContent = '→'; b.onclick = () => { pressed++; }; box.append(b); }
+    document.body.append(box); const pager = new Pager(box, { start: 2, keys: false });
+    for (const [n, name] of [[1, 'a page follows the finger and turns'], [0, 'and the next, and no swipe presses what is under it']] as const) {
+      say('Swipe the coloured box to the right.', '在彩色方块上往右滑。'); const slid = came('touchmove'); ask('push Pages');
+      await attempt(name, async () => { const ok = await until(() => pager.page <= n && !pager.moving, HAND); await wait(500); return [ok && pager.page === n && !pressed, [pager.page, pager.at, pressed]]; }, slid);
+    }
+    pager.close(); box.remove();
     if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
   }

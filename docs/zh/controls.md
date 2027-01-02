@@ -77,6 +77,23 @@ button.onclick = async () => {
 - 让玩家查看和改掉所有按键的一页，现成的有 [`Guide`](guide.md)。整个设置页可以交给 [`Settings`](settings.md)。
 - 写了 `save` 就会记住。这个名字发布后不要改。
 
+### 滑动
+
+手机上没有按键的游戏，例如 2048 或跑酷，滑一下就是一个动作。用 `swipe` 说在哪个元素上滑：
+
+<!-- given: import { Controls } from 'syndroo'; declare const board: HTMLElement; -->
+```ts
+const controls = new Controls({
+  jump: { keys: ['Space'], pad: ['south'], swipe: 'up' },   // 往上滑也是跳
+}, { on: () => true, swipe: board });
+```
+
+- 没有别的动作要的方向，就是 `left`、`right`、`up`、`down`，键盘、手柄和滑动读起来一样：`controls.hit('left')`。
+- 方向一清楚就算，不等松手。每滑一次算一次，不会一直按着。
+- 写了 `swipe` 的动作，触屏上的提示是箭头，例如 ↑。
+- 同一块地方不要又放 `Thumbs` 又写 `swipe`，左手拇指推摇杆也会被当成滑动。
+- 菜单、关卡一页页翻，用 [`Pager`](pager.md)，页面会跟着手指走。
+
 ### 震动
 
 `controls.rumble(0.5, 0.1)` 让手柄用一半的力震 0.1 秒；用触屏时震手机。不是每个手柄和浏览器都行，iPhone 上的网页不能震，所以别只靠它告诉玩家什么。
