@@ -52,6 +52,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 - **手指按下时 iPhone 不让出声，抬起才行。** 从摇杆开始的游戏曾一直没有声音。新的声音类要经过 `src/wake.ts` 或 `src/quiet.ts`，不要只自己调 `resume()`。（`test/repo.mjs`）
 - **安静时要让声卡休息。** 开着的声卡没声音也费电。短音效用 `Quiet`，它会自己休息和醒来。
 - **不要因为声卡的 `state` 是 `running` 就不叫醒它。** Safari 里刚被叫停的声卡还会说自己在响，那一刻放的声音会丢，直到再点一下。（`test/heard.mjs`）
+- **别人的语音要用 `<audio>` 元素放，不要经过 `AudioContext`。** 浏览器只保证从话筒里去掉连接收到、原样播放的声音。第一版经过网页的声卡放，安卓手机外放有回声，也更晚。同一个房间的两台手机会互相串音，回声消除管不了，靠 `src/lan/beside.ts` 认出来后不放。（`test/lan.mjs` 的 `voice`）
 - 几处声音代码会被几个 PR 同时改：`src/synth.ts`、`src/clips.ts`、`src/stereo.ts`。冲突时两边的意思都要留，再跑 `test/heard.mjs`。
 
 ### 画面
@@ -66,6 +67,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### Safari 和手机
 
 - 点按钮不会让它得到焦点，不要靠 `document.activeElement` 判断点了什么。
+- **不要在 `touchend` 里自己补一次点击，滑动用 `Swipe` 或 `Pager`。** 游戏大厅曾在滑过一次后，把下一次抬手当成点击补发。第二次滑动要是起止都在同一张封面上，就会打开那款游戏。测试用的 Chrome 里这时的 `touchend` 拦不住，补发不会发生，所以一直没测出来；换成能拦住的触摸就能重现。（`test/pager.mjs`）
 - **自己网站的图片用能中断的 `fetch` 取，不要只靠 `Image`。** Safari 里放弃了的 `Image` 还占着连接，每个服务器只有六条；八张图没回应之后，整页的请求都卡住了。见 `src/assets.ts`。（`test/phone/page.ts` 里的八张图，要在真 Safari 上跑）
 - 没有地址的脚本出错时只给 “Script error.”，看不到原因，所以 Mod 用 `data:` 地址。
 - Mod 里的死循环会让整张网页停住，引擎发现不了，文档里要写明。
@@ -115,7 +117,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 
 ## 还没试过的
 
-这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机和语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
+这些做好了，但没有依据说它们能用，写文档时不要说成试过：真的安卓手机（整个自检网页在一台真 iPhone 上通过了，2027-01-01），真手柄，两台真手机同一个 Wi-Fi 联机，改掉回声和延迟之后的语音，真 Wi-Fi 或互联网上的服务器（`ServerRoom`），真 Wi-Fi 上找附近的房间（`Nearby`，连同 Bonjour 和安卓的写法），Safari 里的断线重连和换房主，Firefox。挤的时候自动少发（`src/lan/match.ts` 的 `CROWD`）只在模拟的 Wi-Fi 上试过，数值等真机结果再调。`sea.ts` 还没有 WebGPU 写法。试过了就从这里划掉。
 
 ## 修好一个问题之后
 

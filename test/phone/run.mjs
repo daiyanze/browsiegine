@@ -57,7 +57,8 @@ async function fingers(page) {
   const cdp = await page.context().newCDPSession(page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
   const middle = async (name) => { const b = await page.getByLabel(name, { exact: true }).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const press = async (name) => { const at = await middle(name); await send('touchStart', at); await wait(60); await send('touchEnd'); };
-  return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); } };
+  return { press, async push(name) { const [x, y] = await middle(name); await send('touchStart', [x, y]); for (let i = 1; i <= 10; i++) { await send('touchMove', [x + i * 8, y]); await wait(16); } await wait(300); await send('touchEnd'); },
+    async fling(name) { const [x, y] = await middle(name); await send('touchStart', [x, y + 60]); for (let i = 1; i <= 8; i++) { await send('touchMove', [x, y + 60 - i * 16]); await wait(8); } await send('touchEnd'); } };
 }
 /** An emulator that is busy may not do what it is told the first time. */
 async function sure(act, done, secs = 40) {
@@ -106,6 +107,8 @@ const hands = {
     await page.goto(url);
     return {
       ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
+      // What goes through the browser arrives too slowly here to be a throw. Android itself is quick; the list lies in the middle of the screen.
+      async fling() { const [w, h] = /(\d+)x(\d+)/.exec(adb('wm', 'size').split('\n').filter(Boolean).pop()).slice(1).map(Number); adb('input', 'swipe', ...[w / 2, h * 0.63, w / 2, h * 0.45, 120].map((v) => String(Math.round(v)))); },
       turn: (on) => sure(() => adb('wm', 'user-rotation', 'lock', on ? '1' : '0'), () => /mCurrentRotation=ROTATION_(\d+)/.exec(adb('dumpsys', 'window', 'displays'))?.[1] === (on ? '90' : '0')),
       async leave() {
         const front = () => /ResumedActivity.*com\.android\.chrome/.test(adb('dumpsys', 'activity', 'activities'));
@@ -201,6 +204,7 @@ try {
     await within(90000, hand.shot(`${how}-${n}-${next.replace(/\W/g, '-')}`));
     if (what === 'press') await within(90000, hand.press(name));
     else if (what === 'push') await within(90000, hand.push(name));
+    else if (what === 'fling') await within(90000, hand.fling(name));
     else if (what === 'type') await within(90000, (async () => { await hand.type(name); await wait(400); await hand.shot(`${how}-${n}-typed`); await hand.press('Send'); })());
     else if (what === 'turn') await within(90000, hand.turn(name !== 'back'));
     else if (what === 'leave') await within(90000, hand.leave());

@@ -1,0 +1,22 @@
+<section id="title" class="panel">
+  <div id="worlds"></div>
+  <nav id="dots"></nav>
+  <p><kbd data-act="pageBack"></kbd> <kbd data-act="pageOn"></kbd> <span id="said">{{Swipe, roll the wheel or use the arrows|滑动、滚轮或方向键都能翻页}}</span></p>
+</section>
+<section id="paused" hidden></section>
+<section id="done" hidden></section>
+<style>
+  body { font: 600 16px system-ui; color: #fff; background: #131a33; }
+  .panel { position: fixed; inset: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 10px; padding: 16px 0; }
+  .panel[hidden] { display: none; }
+  #worlds > div { display: grid; grid-template: auto 1fr 1fr / repeat(3, 1fr); gap: 10px; padding: 4px 24px; }
+  h2 { grid-column: 1/-1; margin: 0; text-align: center; font-size: 22px; }
+  button { border: 0; border-radius: 12px; font: 700 24px system-ui; color: #131a33; background: var(--c); }
+  button:focus-visible, [data-device=pad] button:focus { outline: 4px solid #fff; outline-offset: 2px; }
+  #dots { display: flex; justify-content: center; gap: 8px; }
+  #dots i { width: 9px; height: 9px; border-radius: 5px; background: #fff5; transition: width .2s; }
+  #dots .on { width: 24px; background: #fff; }
+  p { margin: 0; text-align: center; }
+  kbd { font: inherit; padding: 1px 8px; border-radius: 6px; background: #fff; color: #131a33; }
+  kbd:empty { display: none; }
+</style>

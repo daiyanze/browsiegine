@@ -161,7 +161,7 @@ export class Guide {
     const controls = this.controls!, all = (typeof acts === 'string' ? [acts] : [...acts]);
     const keys: HTMLElement[] = says ? [cap(device === 'pad' ? controls.pad.fill(says) : says)] : [];
     if (device === 'touch') {
-      if (!says) for (const a of all) { const s = printed(a); if (s) keys.push(cap(s)); }
+      if (!says) for (const a of all) { const s = printed(a) || controls.cap(a, 'touch'); if (s) keys.push(cap(s)); }
     } else for (const a of all) {
       if (a === 'move' && device === 'pad') keys.push(cap(controls.cap('move', 'pad')));
       else for (const one of a === 'move' ? ['up', 'left', 'down', 'right'].filter((w) => controls.keys(w).length) : [a]) keys.push(this.button(one, what, device));
