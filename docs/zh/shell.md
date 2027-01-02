@@ -133,6 +133,7 @@ const shell = new Shell({ title, paused, done, upgrade }, {}, {
 });
 ```
 
+- 标题、暂停和结束画面 30 秒没人碰，会少画一些来省电，见[省电](rules.md#省电)。标题后面的动画一定要很顺的话，写 `picture.doze = 0`。
 - `alone` 返回假时，切走不会自动暂停。玩家还能自己打开暂停画面，但 `going` 仍是真，因为别人还在玩。
 - `front` 打开时，游戏收不到操作，暂停键也不管用。规则照样走，想停就先调用 `pause`。
 - `first` 是一开始显示的画面，例如 `loading`，不写就是 `title`。

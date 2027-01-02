@@ -63,6 +63,18 @@ picture.sharp = 1.5;   // at most 1.5 canvas pixels for each CSS pixel; 2 by def
 - While a room with friends is open, `fps` does nothing, or everybody would see the others later. A game that is connected in another way than by a `Room` sets `picture.together = true` for as long as it is.
 - `fillWindow` and `Stage` go by `sharp` themselves. When you change it the window gets a `resize`, and the canvas is sized anew. If you size a canvas yourself, use `picture.scale()` in place of `devicePixelRatio`.
 
+Phones are often just left lying with the game open. When nobody has touched the title, the pause or the end for 30 seconds, `Loop` goes down to 12 pictures a second: what moves still moves, only less smoothly. A finger, the mouse, a key or a gamepad brings all of them back. With [`Shell`](shell.md) there is nothing to write. Without it, say when the game waits for the player:
+
+<!-- given: import { picture } from 'syndroo'; declare const playing: boolean; -->
+```ts
+picture.calm = !playing;   // it only waits for the player now, as behind a title
+picture.doze = 60;         // after so many seconds without a touch, 30 by default; 0 is never, such as for a title that is a film
+```
+
+- It never happens during play, nor while playing with friends.
+- `dt` gets longer, so the rules and whatever moves by time go just as fast. What moves by counting frames gets slower: let it go by `dt`.
+- It is only about `Loop`. If you call `requestAnimationFrame` yourself, look at `picture.dozing` and draw less while it is true. CSS animations go on as they are.
+
 ## Less sharp rather than slow
 
 A weaker phone, or one that got warm, may not manage all the pixels in time. Better a little soft than stuttering. With one line a 2D game looks after that by itself:
@@ -82,7 +94,7 @@ autoSharp();
 - `picture.eased` is how much is left, 1 for all of it.
 - On a page with a `Stage` it does nothing. For 3D there is [`stage.ease`](solid.md), which goes by the same rules and leaves the words on top sharp.
 
-Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again.
+Sound needs nothing from you: after 20 seconds of silence `Synth`, `Clips` and `Stereo` turn the sound card off, and the next sound turns it on again. When another tab or app is in front they do not wait for those 20 seconds, and what is heard just then goes on for a second at most. The [microphone and the camera](sense.md#out-of-sight) close as well, and open again when the player is back.
 
 ## One convention
 

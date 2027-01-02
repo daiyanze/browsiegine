@@ -133,6 +133,7 @@ const shell = new Shell({ title, paused, done, upgrade }, {}, {
 });
 ```
 
+- When nobody touches the title, the pause or the end for 30 seconds, fewer pictures are drawn to save power, see [Saving power](rules.md#saving-power). If what moves behind your title has to stay smooth, set `picture.doze = 0`.
 - While `alone` gives false, nothing pauses by itself. Players can still open the pause screen, but `going` stays true, because the others play on.
 - While `front` is open, the game gets no input and the pause key does nothing. The rules go on; call `pause` first to stop them.
 - `first` is the screen to begin with, such as `loading`. Without it that is `title`.

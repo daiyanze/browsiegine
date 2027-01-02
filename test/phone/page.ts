@@ -364,11 +364,13 @@ async function all(): Promise<void> {
     // A list that is thrown goes on when the finger has gone, and also when it grows meanwhile.
     const long = document.createElement('div'); long.setAttribute('role', 'img'); long.ariaLabel = 'List'; long.style.cssText = box.style.cssText + ';height:240px;background:#131a33';
     const grow = () => { for (let i = 0; i < 12; i++) { const r = document.createElement('div'); r.textContent = `${long.children.length + 1}`; r.style.cssText = 'height:50px;color:#fff;font-size:24px'; long.append(r); } };
-    grow(); document.body.append(long); let grown = 0, left = -1, own = false;
+    grow(); document.body.append(long); let grown = 0, own = false, top = 0, y = 0, pushed = -1;
     const endless = new Pager(long, { list: true, keys: false, more: async () => { await wait(150); grow(); grown++; } });
-    addEventListener('touchend', () => { left = long.scrollTop; }, { capture: true, passive: true });
+    // How far the finger itself went, since a busy browser has not told the page yet how far the list is when the finger leaves.
+    addEventListener('touchstart', (e) => { top = long.scrollTop; y = e.touches[0].clientY; }, { capture: true, passive: true });
+    addEventListener('touchend', (e) => { pushed = y - e.changedTouches[0].clientY; }, { capture: true, passive: true });
     say('Throw the list upwards, quickly.', '在列表上快速往上甩。'); const flung = came('touchmove'); ask('fling List');
-    await attempt('a thrown list goes on by itself', async () => { const ok = await until(() => { own ||= (endless as unknown as { coasts: boolean }).coasts; return left > 0 && long.scrollTop > left + 40; }, HAND); await wait(1500); return [ok, [left, long.scrollTop, grown, own ? 'by the engine' : 'by the browser']]; }, flung);
+    await attempt('a thrown list goes on by itself', async () => { const ok = await until(() => { own ||= (endless as unknown as { coasts: boolean }).coasts; return pushed > 0 && long.scrollTop - top > pushed + 20; }, HAND); await wait(1500); return [ok, [pushed, long.scrollTop - top, grown, own ? 'by the engine' : 'by the browser']]; }, flung);
     endless.close(); long.remove();
     if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
@@ -430,6 +432,25 @@ async function all(): Promise<void> {
       const all = [t.now, q('#tab-a').hidden, before, asks, once, did, b.textContent, controls.device, named];
       box.remove();
       return [t.now === 'tab-b' && asks === 'again' && once === 0 && did === 1 && b.textContent === 'quit' && (controls.device === 'touch') === !named, all];
+    });
+    await attempt('a pause that nobody touches shows few pictures', async () => {
+      // Beside it the pictures of the browser itself are counted: right after the home screen a simulator may show none for
+      // seconds. Then it says nothing about the engine and is done again. An engine that hangs is found, as the browser goes on.
+      let n = 0, shown = 0, few = 0, raw = 0, tries = 0;
+      const own = new Loop(() => { n++; }), was = picture.doze;
+      let on = true; const count = () => { shown++; if (on) requestAnimationFrame(count); };
+      picture.doze = 1; own.start(); requestAnimationFrame(count);
+      do {
+        await wait(1500); n = shown = 0;
+        const t = performance.now(); await wait(2000);
+        const secs = (performance.now() - t) / 1000;
+        few = n / secs; raw = shown / secs;
+      } while (raw < 20 && ++tries < 8);
+      on = false;
+      dispatchEvent(new Event('pointermove'));
+      const all = !picture.limit;
+      own.stop(); picture.doze = was;
+      return [few > 4 && few < 14 && all, [few, raw, tries, all]];
     });
     say('Go on with the game.', '点“继续”。');
     q('#on').textContent = zh ? '继续' : 'Go on';
@@ -494,6 +515,12 @@ async function all(): Promise<void> {
   });
   stereo.play('left', 1, 0); await wait(700);
   note('sound is heard while the microphone is open', await asks('Did you hear a sound just now?', '刚才又听到一声了吗？'));
+  say('Go to the home screen, wait three seconds, come back here and hum again.', '回到手机主屏幕，等三秒，切回这里，再哼一声。');
+  await attempt('the microphone closes while one is away, and hears again afterwards', async () => {
+    const was = mic.stream?.getTracks()[0], gone = await until(() => document.hidden, HAND), shut = was?.readyState;
+    const ok = await until(() => !document.hidden && mic.level > 0.2, HAND);
+    return [gone && shut === 'ended' && ok, [gone, shut, mic.live, mic.level]];
+  });
   mic.shut();
   const cam = new Webcam();
   say('Press the button, allow the camera and wave.', '点按钮，允许摄像头，然后挥挥手。');

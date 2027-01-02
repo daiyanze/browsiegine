@@ -1,3 +1,4 @@
+import { away, onAway } from '../away';
 import { beside, LONG, match } from './beside';
 import { near, type Signal, stays, strip } from './peer';
 import type { Room } from './room';
@@ -86,12 +87,15 @@ export class Voice {
   private asked = 0;
   private n = 0;
   private over = false;
-  private timer: number;
+  private timer = 0;
   private heard = new Float32Array(1024);
   private longMic = new Float32Array(LONG);
   private longFar = new Float32Array(LONG);
   private listeners = new Set<() => void>();
   private unseat: () => void;
+  private unhear: () => void;
+  /** How often it listens for who is talking, in ms. */
+  private each = 0;
 
   /** Hears the others at once. The microphone stays closed until `open`. One room has one `Voice`. */
   constructor(private room: Room, channel = 'all') {
@@ -107,7 +111,8 @@ export class Voice {
     this.out.channelCount = 1;
     this.pre.connect(this.ear);
     this.pre.connect(this.out);
-    this.timer = setInterval(() => this.listen(), 100) as unknown as number;
+    this.unhear = onAway(() => this.pace());
+    this.pace();
     for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true);
     this.wake();
     const seats = room.on('seats', (seats) => { 
@@ -233,6 +238,7 @@ export class Voice {
     this.over = true;
     this.asked++;
     this.unseat();
+    this.unhear();
     this.room.answer('call', null);
     clearInterval(this.timer);
     for (const e of ['pointerup', 'keydown']) removeEventListener(e, this.wake, true);
@@ -244,7 +250,15 @@ export class Voice {
     this.listeners.clear();
   }
 
-  private changed(): void { for (const fn of [...this.listeners]) fn(); }
+  /** Out of sight nobody sees who is talking. An open microphone needs to know it all the same, for how loud the others are. */
+  private pace(): void {
+    const each = away() && (!this.mic || this.hushed) ? 1000 : 100;
+    if (each === this.each || this.over) return;
+    this.each = each;
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.listen(), each) as unknown as number;
+  }
+  private changed(): void { this.pace(); for (const fn of [...this.listeners]) fn(); }
   private balance(): void { for (const o of this.others.values()) this.play(o); }
   /**
    * An element plays the others, and not the sound card of the page: browsers promise to take out of the

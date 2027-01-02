@@ -137,6 +137,16 @@ function frame(): void {
 - It knows where something moves, but not whether that is a hand or a face. To find those, give `video` to another library such as MediaPipe. The engine leaves them out because they weigh several MB.
 - As a texture in 3D: `new VideoTexture(cam.video)`, which comes from three.js.
 
+## Out of sight
+
+When the player goes to another tab or app, or locks the phone, `Mic` and `Webcam` close the microphone and the camera, and the sign for them goes out. They open again when the player is back, with nothing for you to write. Browsers stop the motion sensors themselves, and what `level` has set stays.
+
+- Meanwhile `live` is false and `level` is 0. After coming back it takes a moment until it is true again, so do not ask for another press as soon as it is false.
+- If one cannot be had again, for example because another program has it, the function that you gave to the constructor runs, as when it is pulled out.
+- `mic.stream` is a new one each time. While you record, or if another library has it, set `mic.stays = true` and it stays open out of sight. `Webcam` has `stays` too.
+- A player who allowed it only once may be asked again after a long time away.
+- [`Voice`](lan.md#talking), for talking with friends, does not close: the talk goes on.
+
 ## Limits of browsers
 
 - The page has to be opened over https. `localhost` is an exception.

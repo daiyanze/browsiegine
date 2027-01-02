@@ -1,4 +1,5 @@
 import type { Swing } from '../motion';
+import { stir } from '../picture';
 import { key, LanError, type Meet, type Why } from './meet';
 import { Peer, type Signal } from './peer';
 
@@ -146,9 +147,11 @@ export class Remote {
     this.held = new Set(down);
     // The first one only says where the counting begins.
     if (!was) return;
-    for (const b in hits) if (hits[b] > (was.hits[b] ?? 0)) this.tapped.add(b);
-    if (num(r.shakes, 1e9) > num(was.shakes, 1e9)) this.shook = true;
+    for (const b in hits) if (hits[b] > (was.hits[b] ?? 0)) { this.tapped.add(b); stir(); }
+    if (down.length) stir();
+    if (num(r.shakes, 1e9) > num(was.shakes, 1e9)) { this.shook = true; stir(); }
     if (swing && swing[0] !== was.swing?.[0]) {
+      stir();
       const [, t, x, y, speed] = swing;
       const best = this.rounds.reduce<{ took: number; ahead: number } | null>((a, b) => (a && a.took <= b.took ? a : b), null);
       this.swing = { x: num(x, 1), y: num(y, 1), speed: num(speed, 1e4), t: best ? t - best.ahead : now - (r.t - t) };

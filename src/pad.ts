@@ -1,4 +1,5 @@
 import { hyp } from './math';
+import { stir } from './picture';
 
 /** The buttons of a gamepad by where they are, because every maker prints something else on them. */
 export type PadButton = 'south' | 'east' | 'west' | 'north' | 'l1' | 'r1' | 'l2' | 'r2' | 'view' | 'menu' | 'l3' | 'r3' | 'up' | 'down' | 'left' | 'right';
@@ -114,6 +115,7 @@ export class Pad<A extends string = never> {
         if (a !== undefined && this.on()) { this.held.add(b); this.tapped.add(a); }
       } else { this.there.delete(b); this.held.delete(b); this.eaten.delete(b); }
     }
+    if (this.fresh.size || hyp(this.left.x, this.left.y) > 0.5 || hyp(this.right.x, this.right.y) > 0.5) stir();
     if (!this.active && (this.fresh.size || hyp(this.left.x, this.left.y) > 0.5 || hyp(this.right.x, this.right.y) > 0.5)) this.use(true);
     else if (other && this.active) this.change(false);
   }
