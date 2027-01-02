@@ -10,6 +10,8 @@ const code = (await build({ stdin: { resolveDir: '.', contents: `
 import { Controls, Pager, Shell } from './src';
 const w = window as any, q = (s: string) => document.querySelector<HTMLElement>(s)!;
 Object.assign(w, { clicks: [], turns: [], went: [], hits: [], runs: 0, seen: [] });
+// Whether the browser may still make a click of the last touch.
+addEventListener('touchend', (e) => { w.free = !e.defaultPrevented; });
 document.addEventListener('click', (e) => w.clicks.push((e.target as HTMLElement).textContent));
 const shell = new Shell({ title: q('#title'), paused: q('#paused'), done: q('#done') }, {});
 const pager = new Pager(q('#pages'), { controls: shell.controls, turn: (p, hand) => w.turns.push(p + (hand ? '' : ' by itself')) });
@@ -55,7 +57,7 @@ await phone.evaluate(() => { window.seen = []; }); await swipe([190, 60], [110, 
 is('a short throw goes on', await rest(phone), { page: 1, at: 1, turns: '1', clicks: '' });
 const way = await phone.evaluate(() => window.seen); check('on the way there are pictures in between, never back and never too far', way.filter((v) => v > 0.2 && v < 1).length > 4 && way.every((v, i) => v <= 1 && (!i || v >= way[i - 1])), JSON.stringify(way));
 // What once opened a game by mistake: the second swipe, which began and ended on the same button.
-await swipe([190, 60], [20, 60]); is('another one right away, all on one button, presses nothing', await rest(phone), { page: 2, turns: '2', clicks: '' });
+await swipe([190, 60], [20, 60]); is('another one right away, all on one button, presses nothing', { ...(await rest(phone)), free: await phone.evaluate(() => window.free) }, { page: 2, turns: '2', clicks: '', free: false });
 await phone.touchscreen.tap(100, 60); is('the next tap is heard, once', await take(phone), { clicks: 'a3' });
 await drag([350, 60], [50, 60]); is('at the end it only gives a little', { ok: await phone.evaluate(() => window.pager.at > 2.1 && window.pager.at < 2.4) }, { ok: true }); await touch('touchEnd');
 is('and comes back', await rest(phone), { page: 2, at: 2, turns: '', clicks: '' });
@@ -63,7 +65,9 @@ await swipe([20, 60], [380, 60]); await phone.waitForTimeout(30); await swipe([2
 await drag([380, 60], [80, 60]); await touch('touchMove', [110, 60]); await touch('touchMove', [150, 60]); await touch('touchEnd'); is('thrown back, it stays', await rest(phone), { page: 0, turns: '' });
 await swipe([300, 60], [60, 60], 150); is('pulled over by more than half, it goes on without a throw', await rest(phone), { page: 1, turns: '1', clicks: '' });
 await swipe([100, 40], [108, 125]); is('up and down over a button is no press and turns nothing', await rest(phone), { page: 1, turns: '', clicks: '' });
-await touch('touchStart', [100, 60]); await touch('touchMove', [106, 62]); await touch('touchEnd'); is('a finger that shakes a little still taps', await take(phone), { clicks: 'a2', page: 1 });
+await touch('touchStart', [100, 60]); await touch('touchMove', [106, 62]); await touch('touchEnd'); 
+// In WebKit a script makes these touches, and no click ever comes of them. There it only counts that the browser may make one.
+const shaken = await take(phone); is('a finger that shakes a little still taps', { ...shaken, free: await phone.evaluate(() => window.free) }, { page: 1, free: true, ...(browser.browserType().name() === 'webkit' ? {} : { clicks: 'a2' }) });
 await drag([300, 60], [250, 60]); await touch('touchStart', [250, 60, 0], [100, 60, 1]); await touch('touchEnd'); is('a second finger ends it', await rest(phone), { page: 1, at: 1, turns: '', clicks: '' });
 await swipe([300, 60], [150, 60]); await phone.waitForTimeout(20); await touch('touchStart', [100, 60]); await touch('touchEnd'); is('a tap while it flies only catches it', await rest(phone), { page: 2, clicks: '' });
 check('pages that are not there cannot be reached', await phone.evaluate(() => [...document.querySelector('#pages').children].map((e) => e.inert && e.style.visibility === 'hidden').join()) === 'true,true,false');
