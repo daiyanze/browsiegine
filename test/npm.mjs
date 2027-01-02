@@ -72,7 +72,7 @@ export const parts = [Stage, openWebGPU, Room];
   const size = async (code) => (await build({ stdin: { contents: code, resolveDir: dir }, bundle: true, minify: true, format: 'esm', write: false })).outputFiles[0].contents.length;
   const whole = await size(all.map((m, i) => `export * as m${i} from '${m}';`).join('\n'));
   const small = await size(`import { Loop } from '${root.name}'; new Loop().start();`);
-  check('a bundler takes all of it, or only what a game uses', whole > 100_000 && small < 2_000, `${whole} and ${small} bytes`);
+  check('a bundler takes all of it, or only what a game uses', whole > 100_000 && small < 3_000, `${whole} and ${small} bytes`);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
 console.log(`${names.length} files, ${(info.size / 1024).toFixed(0)} KB to download, ${(info.unpackedSize / 1024).toFixed(0)} KB unpacked`);

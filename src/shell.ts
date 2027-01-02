@@ -2,6 +2,7 @@ import { Controls } from './controls';
 import type { Bound, Device } from './controls';
 import { Fit, base } from './fit';
 import { Menu, WAYS } from './menu';
+import { picture } from './picture';
 import { FIELD, typed } from './typing';
 
 /** The screens that every game has. While `play` is shown no panel is open. */
@@ -12,6 +13,8 @@ export type Screen = 'title' | 'play' | 'paused' | 'done';
  * The game stops by itself when the player looks at another tab or window, or the gamepad in use is gone, and
  * waits until the player goes on. Panels can be used with mouse, touch, arrow keys and gamepad, and the hints
  * change with what the player uses.
+ *
+ * While nobody touches anything on the title, the pause or the end for a while, fewer pictures are drawn, see `picture.doze`.
  *
  * It makes the `Controls` and a `Menu` and reads both: call `read` once for every picture, before the steps, and
  * `controls.flush` after each step. Where there is an `Input`, make this before its `attach`, and a `Typing` before this.
@@ -117,7 +120,10 @@ export class Shell<S extends string, A extends string = never> {
     this.controls.caps();
     this.how.hints?.(this.device);
   }
+  /** On these screens the game waits for the player, and need not draw as often when nobody is there. Others may be films. */
+  private rest(): void { picture.calm = !this.going && (this.at === 'title' || this.at === 'paused' || this.at === 'done'); }
   private lay(): void {
+    this.rest();
     for (const s of Object.keys(this.screens) as S[]) this.screens[s].hidden = s !== this.at;
     document.body.dataset.screen = this.at;
   }
@@ -146,9 +152,9 @@ export class Shell<S extends string, A extends string = never> {
   /** Goes on where it was paused. */
   resume(): void { if (this.at === 'paused') this.show(this.from); }
   /** Looks at everything the player does. Call once for every picture, before the steps, with the seconds since the last one. */
-  read(dt: number): void { this.controls.read(); this.menu.read(dt); }
+  read(dt: number): void { this.rest(); this.controls.read(); this.menu.read(dt); }
   /** Stops listening, for a game that ends while its page stays open. */
-  close(): void { for (const off of this.offs) off(); this.offs = []; for (const f of this.fits.values()) f.stop(); this.controls.close(); delete document.body.dataset.screen; delete document.body.dataset.device; }
+  close(): void { picture.calm = false; for (const off of this.offs) off(); this.offs = []; for (const f of this.fits.values()) f.stop(); this.controls.close(); delete document.body.dataset.screen; delete document.body.dataset.device; }
 }
 
 /** Whether the arrow keys already do something there. */

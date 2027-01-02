@@ -271,6 +271,13 @@ async function talk(browser, at) {
   check('voice: the own microphone can be turned down', soft < full * 0.5 && soft > 0.002, soft.toFixed(3));
   await set(a, { gain: 1 });
 
+  // Another tab or app in front of both: whoever talks goes on, and whoever only listens looks less often for who does.
+  const see = (p, hidden) => p.evaluate((hidden) => { Object.defineProperty(document, 'hidden', { configurable: true, value: hidden }); document.dispatchEvent(new Event('visibilitychange')); return duo().voice().each; }, hidden);
+  const away = [await see(a, true), await see(b, true)], through = await hears(b);
+  check('voice: out of sight the talk goes on', away.join() === '100,1000' && through > 0.02 && await a.evaluate(() => duo().voice().live), `${away} ${through.toFixed(3)}`);
+  const again = [await see(a, false), await see(b, false)];
+  check('voice: and back, all is as before', again.join() === '100,100' && (await hears(b)) > 0.02, again.join());
+
   await a.click('#mic');
   await b.waitForFunction(() => duo().voice().speakers.every((s) => !s.mic));
   check('voice: muted, nothing is sent', (await hears(b)) < 0.001);

@@ -22,13 +22,20 @@ export class Webcam {
   private time = -1;
   private shape = 0;
 
-  /** `lost` runs when the camera is pulled out or taken away. */
+  /** `lost` runs when the camera is pulled out or taken away, or cannot be had again after the page was out of sight. */
   constructor(lost: () => void = () => {}) {
-    this.held = new Capture('videoinput', () => { this.shut(); lost(); });
+    const over = () => { this.shut(); lost(); };
+    this.held = new Capture('videoinput', { lost: over, gone: () => { this.video.srcObject = null; this.forget(); }, back: () => { void this.show().catch(over); } });
     // Without these an iPhone shows it over the whole screen, or not at all.
     this.video.playsInline = this.video.muted = true;
   }
 
+  /**
+   * Out of sight the camera is closed, and opened again when the page is back: until then it is not `live`. True keeps
+   * it open, such as for a recording.
+   */
+  get stays(): boolean { return this.held.stays; }
+  set stays(on: boolean) { this.held.stays = on; }
   /** Whether there is a picture. */
   get live(): boolean { return !!this.held.stream && this.video.readyState >= 2; }
 
@@ -39,8 +46,11 @@ export class Webcam {
   async open(which: { back?: boolean; id?: string } = {}): Promise<void> {
     const { back = false, id } = which, size = { width: { ideal: 640 }, height: { ideal: 480 } };
     if (!(await this.held.open({ video: { ...size, ...(id ? { deviceId: { exact: id } } : { facingMode: back ? 'environment' : 'user' }) } }))) return;
-    const stream = this.held.stream!, facing = stream.getVideoTracks()[0]?.getSettings().facingMode;
-    this.mirrored = facing !== 'environment';
+    this.mirrored = this.held.stream!.getVideoTracks()[0]?.getSettings().facingMode !== 'environment';
+    await this.show();
+  }
+  private async show(): Promise<void> {
+    const stream = this.held.stream;
     this.forget();
     this.video.srcObject = stream;
     try { await this.video.play(); } catch {

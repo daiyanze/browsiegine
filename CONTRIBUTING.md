@@ -31,14 +31,14 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
-- `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮。
+- `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮，没人碰时少画几帧。
 - `test/settings.mjs` 检查 `Settings`：设置页上的按钮、实际多响、改键、外面的网页统一控制，以及下次打开还记得。
 - `test/choice.mjs` 检查 `Choice`：选角色、难度、地图的一组按钮怎么标记、锁住、记住，鼠标、触屏、键盘和手柄都能选。
 - `test/pager.mjs` 检查 `Pager`、`Swipe` 和 `Controls` 里的滑动：页面跟手、甩动、回弹，滑动不会误点，滚轮、键盘和手柄也能翻。
 - `test/gestures.mjs` 检查 `Gestures`、`Zoom`、`Drag`、`Controls` 的 `touch`，以及 `Pager` 的上下翻页和长列表：手指、鼠标、键盘和手柄都试。
 - `test/guide.mjs` 检查 `Guide`：操作说明页怎么打开和关掉，按键跟着设备变，当场改键，和朋友一起玩时不停下。
 - `test/fit.mjs` 检查 `Fit`：画面放不下时先收紧、再把设定收成按钮，转方向、换语言后重新排。
-- `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，不用真设备。
+- `test/senses.mjs` 用假的传感器、麦克风和摄像头检查 `Motion`、`Mic` 和 `Webcam`，也检查切走时关上、回来再开，不用真设备。
 - `test/mods.mjs` 用真的浏览器检查 Mod：写错时报的位置和行号对不对，坏的 Mod 会不会拖垮游戏，能不能联网或读到网页的存储。
 - `test/together.mjs` 检查联机时的 Mod：房主发、逐个同意、自己先装好、中途加入、重连、换房主，以及框里的一局。`bun test/together.mjs frame` 只跑其中一种。
 - `test/assets.mjs` 用会丢文件、不回应、断网的假网络检查 `Assets`。

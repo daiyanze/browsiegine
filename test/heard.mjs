@@ -71,6 +71,22 @@ addEventListener('click', () => { for (const s of Object.values(all)) s.wake(); 
   check('where it does not come back by itself, sounds do not pile up', late === 0, String(late));
   await tab.click('p');
   check('and the next press brings it back', await tab.waitForFunction(() => all.synth.c.state === 'running', null, { timeout: 3000 }).then(() => true, () => false));
+  // Another tab or app in front: no waiting, here for the 20 seconds that it takes otherwise.
+  await tab.evaluate(() => {
+    window.hide = (on) => { Object.defineProperty(document, 'hidden', { configurable: true, value: on }); document.dispatchEvent(new Event('visibilitychange')); };
+    for (const s of Object.values(all)) { s.wake(); s.quiet.secs = 20; }
+  });
+  for (const kind of ['synth', 'clips', 'stereo']) {
+    const run = (f, a) => tab.evaluate(f, [kind, a]), until = (s) => tab.waitForFunction(([k, s]) => all[k].c.state === s, [kind, s], { timeout: 4000 }).then(() => true, () => false);
+    await run(([k]) => all[k].wake()); await until('running');
+    await run(([k]) => { all[k].play('a'); hide(true); });
+    check(`${kind}: out of sight the sound card rests at once`, await until('suspended'));
+    await run(([k]) => { begun = 0; all[k].play('long'); });
+    const rang = await until('running'); await tab.waitForTimeout(700);
+    check(`${kind}: a sound that begins there is heard to its end`, rang && await run(([k]) => begun && all[k].c.state) === 'running' && await until('suspended'));
+    await run(() => hide(false)); await tab.waitForTimeout(150);
+    check(`${kind}: back, it waits for the next sound, and then stays on as before`, await run(([k]) => all[k].c.state) === 'suspended' && await run(([k]) => { all[k].play('b'); }) === undefined && await until('running') && await tab.waitForTimeout(700).then(() => run(([k]) => all[k].c.state)) === 'running');
+  }
   await tab.evaluate(() => all.synth.close()); await tab.waitForTimeout(700);
   check('closed, it stays closed, without errors', await tab.evaluate(() => all.synth.c === null) && !wrong.length, wrong.join(' '));
 }
