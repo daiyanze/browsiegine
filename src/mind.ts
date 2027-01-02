@@ -55,7 +55,7 @@ export interface Eyes<T> {
   feel?: number;
 }
 /** Whom it sees: of all in front of it, the nearest one that nothing hides. It does not change its mind for a little. Looking is dear, so not in every step. */
-export function lookOut<T extends { id: number; x: number; y: number }>(m: Mind, w: Wits, me: T, others: Iterable<T>, eyes: Eyes<T>): T | null {
+export function lookOut<T extends { id: number; x: number; y: number }>(m: Mind, w: Pick<Wits, 'view' | 'far'>, me: T, others: Iterable<T>, eyes: Eyes<T>): T | null {
   let best: T | null = null, near = Infinity;
   for (const o of others) {
     if (o === me) continue;
@@ -70,7 +70,7 @@ export function lookOut<T extends { id: number; x: number; y: number }>(m: Mind,
  * Tells it whom it sees now, -1 for nobody. With somebody new it has to react first and its aim is off. `ready`, from 0 to 1, is how
  * much of the reaction is done already, as for one that waited just there, and `wild` how many times the usual its aim is off.
  */
-export function notice(m: Mind, w: Wits, rng: Rng, foe: number, ready = 0, wild = 2.2): void {
+export function notice(m: Mind, w: Pick<Wits, 'react' | 'err'>, rng: Rng, foe: number, ready = 0, wild = 2.2): void {
   if (foe === m.foe) return;
   m.foe = foe;
   m.seen = foe < 0 ? 0 : w.react * ready;
@@ -79,14 +79,14 @@ export function notice(m: Mind, w: Wits, rng: Rng, foe: number, ready = 0, wild 
   m.ey = rng.range(-off, off) * 0.6;
 }
 /** Once a step while it sees somebody: time goes by and the hand gets steadier. `speed` is how fast that one moves, in what the game calls fast at about 4, and `hard` makes it harder, such as by distance. */
-export function steady(m: Mind, w: Wits, rng: Rng, dt: number, speed = 0, hard = 1): void {
+export function steady(m: Mind, w: Pick<Wits, 'err'>, rng: Rng, dt: number, speed = 0, hard = 1): void {
   const calm = 1 - dt * 2.6, err = w.err * hard;
   m.seen += dt;
   m.ex = m.ex * calm + rng.range(-1, 1) * err * (0.12 + 0.05 * speed);
   m.ey = m.ey * calm + rng.range(-1, 1) * err * 0.09;
 }
 /** Whether it has seen its foe for long enough to act. */
-export const reacts = (m: Mind, w: Wits): boolean => m.foe >= 0 && m.seen > w.react;
+export const reacts = (m: Mind, w: Pick<Wits, 'react'>): boolean => m.foe >= 0 && m.seen > w.react;
 
 /** Somebody is there or was: seen, told by a friend, or felt by a hit. Worth something for so many seconds. */
 export function remember(m: Mind, x: number, y: number, secs: number): void { m.hint = [x, y]; m.hintT = Math.max(m.hintT, secs); }

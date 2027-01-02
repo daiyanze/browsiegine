@@ -102,6 +102,7 @@ const thinker = new Thinker<Board, number>(source, (b) => best(b, 0.1));   // �
 thinker.ask(board, (move) => play(move));
 thinker.busy;      // 还在想
 thinker.stop();    // 不用想了，例如玩家悔棋
+thinker.apart;     // 在另一个线程里想；false 是只能在网页上想
 ```
 
 `source` 是线程里运行的整段脚本，用你的打包工具单独打成一个文件，再当作文字读进来。里面只要一行：

@@ -35,6 +35,8 @@ export class Thinker<Q, A> {
   }
   /** Whether it still thinks. */
   get busy(): boolean { return !!this.asked; }
+  /** Whether it has a thread of its own for that. False once it has to do it on the page. */
+  get apart(): boolean { return !this.broken; }
   /** Forgets the question, and stops the work on it at once. */
   stop(): void { if (!this.asked) return; this.asked = null; this.worker?.terminate(); this.worker = null; }
   /** When the game is over for good: also ends a worker that waits. */

@@ -5,7 +5,7 @@ import { NO_WAY, type Grid, type Way } from './grid';
 import type { Mind, Wits } from './mind';
 
 export interface Revealed {
-  w: Wits;
+  w: Pick<Wits, 'react' | 'view' | 'far'>;
   /** What stops its eyes, as for `sight`. */
   walls?: readonly Blind[] | Grid | ((dx: number, dy: number) => number);
   /** Cells of a grid no higher than this do not. */

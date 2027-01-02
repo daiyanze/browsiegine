@@ -102,6 +102,7 @@ const thinker = new Thinker<Board, number>(source, (b) => best(b, 0.1));   // wh
 thinker.ask(board, (move) => play(move));
 thinker.busy;      // still thinking
 thinker.stop();    // never mind, such as when a move is taken back
+thinker.apart;     // it has a thread of its own; false where it has to think on the page
 ```
 
 `source` is the whole script that runs in the thread. Build it into a file of its own with your bundler and read that in as text. It needs only one line:

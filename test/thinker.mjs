@@ -28,14 +28,14 @@ try {
     const none = new Thinker('', (q) => `${q} here`), got = []; none.ask('x', (a) => got.push(a)); none.ask('y', (a) => got.push(a)); r.sync = got.length; await until(() => got.length); await wait(150); r.none = got;
     const Real = window.Worker, bad = []; window.Worker = class { constructor() { throw new Error('not allowed'); } };
     const shut = new Thinker(source, () => 'here'); shut.ask({}, (a) => bad.push(a)); await until(() => bad.length); window.Worker = Real;
-    const broken = new Thinker('throw new Error("no")', () => 'here too'); broken.ask({}, (a) => bad.push(a)); await until(() => bad.length > 1); r.bad = bad;
+    const broken = new Thinker('throw new Error("no")', () => 'here too'); broken.ask({}, (a) => bad.push(a)); await until(() => bad.length > 1); r.bad = bad; r.apart = [t.apart, none.apart, shut.apart, broken.apart];
     return r;
   }, worker);
   check('it thinks while the page goes on', out.busy && out.idle && out.first.join() === 'cba' && out.frames > 8, JSON.stringify(out));
   check('a new question takes the place of the old one', out.second.join() === 'wen', out.second.join());
   check('it can be stopped, and asked again', out.stopped && out.third === 'niaga');
   check('without a worker it thinks on the page, but not at once', out.sync === 0 && out.none.join() === 'y here', JSON.stringify(out));
-  check('so it does where workers are not allowed or do not run', out.bad.join() === 'here,here too', out.bad.join());
+  check('so it does where workers are not allowed or do not run', out.bad.join() === 'here,here too' && out.apart.join() === 'true,false,false,false', JSON.stringify(out));
 
   // A page whose rules forbid workers only says so after one was made.
   const strict = await browser.newPage();
