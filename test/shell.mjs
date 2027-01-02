@@ -110,8 +110,9 @@ await phone.tap('#on'); await hide(phone, true); await hide(phone, false); is('a
   const few = (r) => r.fps > 6 && r.fps < 14, many = (r) => r.fps > 25, say = (r) => `${r.fps.toFixed(1)} ${r.time.toFixed(2)}`, show = (s) => quiet.evaluate((s) => window.shell.show(s), s), idle = () => quiet.waitForTimeout(600);
   await idle(); let r = await pace();
   check('a title that nobody touches shows few pictures, and time runs as fast', few(r) && r.time > 0.85, say(r));
+  const dozed = await quiet.evaluate(() => window.picture.dozing);
   const soon = await quiet.evaluate(async () => { const w = window; dispatchEvent(new PointerEvent('pointermove')); const n = w.drawn; await new Promise((f) => setTimeout(f, 300)); return w.drawn - n; });
-  check('a touch brings all of them back at once', soon > 8, String(soon));
+  check('a touch brings all of them back at once', dozed && soon > 8, `${dozed} ${soon}`);
   await idle(); await show('play'); await idle(); r = await pace();
   check('a round is never slowed down', many(r), say(r));
   await show('paused'); await idle(); r = await pace();

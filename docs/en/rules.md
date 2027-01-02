@@ -73,7 +73,7 @@ picture.doze = 60;         // after so many seconds without a touch, 30 by defau
 
 - It never happens during play, nor while playing with friends.
 - `dt` gets longer, so the rules and whatever moves by time go just as fast. What moves by counting frames gets slower: let it go by `dt`.
-- It is only about `Loop`. CSS animations and a `requestAnimationFrame` of your own go on as they are.
+- It is only about `Loop`. If you call `requestAnimationFrame` yourself, look at `picture.dozing` and draw less while it is true. CSS animations go on as they are.
 
 ## Less sharp rather than slow
 

@@ -73,7 +73,7 @@ picture.doze = 60;         // 多少秒没人碰才降，默认 30；0 是从不
 
 - 正在玩的时候不会降，和朋友联机时也不会。
 - 每帧的 `dt` 变长，规则和按时间走的动画还是一样快。按帧数走的动画会变慢，请改成按 `dt` 走。
-- 只管 `Loop`。CSS 动画和自己调用的 `requestAnimationFrame` 不受影响。
+- 只管 `Loop`。自己调用 `requestAnimationFrame` 的，看 `picture.dozing` 是不是真，自己少画。CSS 动画不受影响。
 
 ## 画不动时降低清晰度
 

@@ -37,6 +37,8 @@ export const picture = {
     stir();
     for (const e of STIRS) if (on) addEventListener(e, stir, { capture: true, passive: true }); else removeEventListener(e, stir, true);
   },
+  /** Whether it is down to few pictures now, for a game that calls `requestAnimationFrame` itself. */
+  get dozing(): boolean { return dozing(); },
   /** After how many seconds, see `calm`. 0 is never, such as for a title that is a film. */
   get doze(): number { return doze; },
   set doze(secs: number) { doze = secs > 0 ? secs : 0; },
