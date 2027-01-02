@@ -56,7 +56,7 @@ await key('ArrowRight'); is('a grid has a place for each', await key('Enter'), {
 is('the other way back, to where one was', await key('KeyQ'), { tab: 'game', focus: 'vol' });
 is('and again', await key('KeyE'), { focus: '2', hero: 2 });
 await key('KeyX'); check('a Pager in there has its own keys', await page.waitForFunction(() => window.pager.page === 1, null, { timeout: 3000 }).then(() => true, () => false)); is('and does not change the page', await step(), { tab: 'heroes' });
-await page.tap('[data-tab=more]'); is('a finger presses the name', await step(), { tab: 'more' });
+await page.tap('[data-tab=more]'); await page.waitForFunction(() => window.tabs.now === 'more', null, { timeout: 5000 }).catch(() => {}); is('a finger presses the name', await step(), { tab: 'more' });
 await load(); is('the page is kept', await step(), { tab: 'more' });
 await run(() => document.querySelector('[data-tab=more]').focus()); is('on the names the arrows turn', await key('ArrowLeft'), { tab: 'heroes', focus: 'heroes' }); await key('ArrowLeft');
 

@@ -125,7 +125,9 @@ await go('play'); await press(9); is('the pause', await hints('on'), { on: '|Opt
 // ---- touch ----
 const phone = await open({ hasTouch: true, isMobile: true });
 check('on a phone no keys are shown', (await phone.locator('#title [data-hint], #title [data-hint-less]').count()) === 0);
-await phone.tap('#toheroes'); await phone.tap('#toshop'); await phone.tap('#shopback'); is('and one goes back with a finger', await step(phone), { now: 'heroes' });
+// In WebKit a tap is over before its click has arrived.
+for (const [id, to] of [['toheroes', 'heroes'], ['toshop', 'shop'], ['shopback', 'heroes']]) { await phone.tap(`#${id}`); await phone.waitForFunction((to) => window.shell.now === to, to, { timeout: 5000 }).catch(() => check(`a finger on ${id} leads to ${to}`, false)); }
+is('and one goes back with a finger', await step(phone), { now: 'heroes' });
 
 // ---- alone, and what is wrong ----
 const bad = await open({}, true);
