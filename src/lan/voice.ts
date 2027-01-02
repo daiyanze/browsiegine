@@ -1,3 +1,4 @@
+import { beside, LONG } from './beside';
 import { near, type Signal, stays, strip } from './peer';
 import type { Room } from './room';
 
@@ -24,21 +25,30 @@ export interface Speaker {
   volume: number;
   /** Not heard here. The player does not learn of it. */
   muted: boolean;
+  /** In the same room, so that this player is heard through the air and not played as well. See `Voice.doubled`. */
+  beside: boolean;
 }
 
 /** Between two devices. `n` tells one call from the one before. */
 type Word =
   | { t: 'hi' | 'at'; channel: string; mic: boolean }
   | { t: 'bye' }
+  | { t: 'beside'; on: boolean }
   | { t: 'again'; n: number }
   | ({ t: 'call'; n: number } & Signal);
-interface Call { n: number; pc: RTCPeerConnection; early: RTCIceCandidateInit[]; told: boolean; own: RTCIceCandidateInit[]; late: number; sound?: { el: HTMLAudioElement; source: AudioNode; ear: AnalyserNode } }
-interface Other { is: Speaker; gain: GainNode; call: Call | null; until: number; tries: number; timer: number }
+interface Call { n: number; pc: RTCPeerConnection; early: RTCIceCandidateInit[]; told: boolean; own: RTCIceCandidateInit[]; late: number; sound?: { el: HTMLAudioElement; source: AudioNode; ear: AnalyserNode; long: AnalyserNode } }
+interface Other { is: Speaker; gain: GainNode; call: Call | null; until: number; tries: number; timer: number; /** Whether this device and that one noticed that they are in one room, and how sure this one is. */ mine: boolean; theirs: boolean; hits: number; misses: number; late: number; sure: number }
 
 const LOUDEST = 2;
 /** As loud as this counts as talking, and it goes on for as many milliseconds after. */
 const TALK = 0.012;
 const REST = 350;
+/** The own microphone is compared with what comes in this much later, in seconds, so that both parts of a match fit. */
+const HELD = 0.1;
+/** As often in a row, with the same delay, for one room; and as often not at all, or not for as many milliseconds, for two. */
+const HITS = 3;
+const MISSES = 10;
+const STALE = 120000;
 const level = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(LOUDEST, v)) : 1);
 const tidy = (channel: unknown) => String(channel ?? '').slice(0, 40);
 
@@ -54,11 +64,14 @@ export class Voice {
   /** What the microphone goes through, and what the others are sent. */
   private pre: GainNode;
   private ear: AnalyserNode;
+  private held: DelayNode;
+  private long: AnalyserNode;
   private out: MediaStreamAudioDestinationNode;
-  private all: GainNode;
   private at: string;
   private hushed = false;
   private quiet = false;
+  private twice = false;
+  private ticks = 0;
   private loud = 1;
   private sent = 1;
   private until = 0;
@@ -68,6 +81,8 @@ export class Voice {
   private over = false;
   private timer: number;
   private heard = new Float32Array(1024);
+  private longMic = new Float32Array(LONG);
+  private longFar = new Float32Array(LONG);
   private listeners = new Set<() => void>();
   private unseat: () => void;
 
@@ -78,12 +93,13 @@ export class Voice {
     this.pre = c.createGain();
     this.ear = c.createAnalyser();
     this.ear.fftSize = 1024;
+    this.held = new DelayNode(c, { maxDelayTime: HELD, delayTime: HELD });
+    this.long = new AnalyserNode(c, { fftSize: LONG });
+    this.held.connect(this.long);
     this.out = c.createMediaStreamDestination();
     this.out.channelCount = 1;
     this.pre.connect(this.ear);
     this.pre.connect(this.out);
-    this.all = c.createGain();
-    this.all.connect(c.destination);
     this.timer = setInterval(() => this.listen(), 100) as unknown as number;
     for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true);
     this.wake();
@@ -128,7 +144,7 @@ export class Voice {
   }
   /** How loud the own voice is sent: 0 is silent, 1 as it is, 2 at most. */
   get gain(): number { return this.sent; }
-  set gain(v: number) { this.pre.gain.value = this.sent = level(v); this.changed(); }
+  set gain(v: number) { this.pre.gain.value = this.sent = level(v); this.feed(); this.changed(); }
   /** Whether the own voice is being sent and loud enough to be heard. */
   get talking(): boolean { return this.talks; }
 
@@ -154,6 +170,7 @@ export class Voice {
     let source: AudioNode;
     try { source = this.c.createMediaStreamSource(stream); } catch { for (const t of stream.getTracks()) t.stop(); this.shown(); throw new MicError('busy'); }
     source.connect(this.pre);
+    source.connect(this.held);
     this.mic = { stream, source };
     // Pulled out, or taken away by the player.
     for (const t of stream.getTracks()) t.onended = () => { if (this.mic?.stream === stream) this.shut(); };
@@ -177,20 +194,30 @@ export class Voice {
   /** Hears nobody. The microphone is not touched. */
   get deaf(): boolean { return this.quiet; }
   set deaf(on: boolean) { this.quiet = !!on; this.balance(); this.changed(); }
+  /**
+   * Also plays those who are in the same room. They are not played by themselves: the microphone over there
+   * would hear the loudspeaker here, and everything said would come back again and again. For players with headphones.
+   */
+  get doubled(): boolean { return this.twice; }
+  set doubled(on: boolean) { this.twice = !!on; this.balance(); this.changed(); }
   /** One player, only on this device. It is forgotten when the player leaves. */
   adjust(id: number, to: { volume?: number; muted?: boolean }): void {
     const o = this.others.get(id);
     if (!o) return;
     if (to.volume !== undefined) o.is.volume = level(to.volume);
     if (to.muted !== undefined) o.is.muted = to.muted;
-    o.gain.gain.value = o.is.muted ? 0 : o.is.volume;
+    this.play(o);
     this.changed();
   }
 
   /** Called whenever anything here is different, such as who is talking. Returns what stops it again. */
   on(what: 'change', fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   /** Browsers only let sound begin from a press. The next one anywhere on the page does it by itself. */
-  wake = (): void => { if (!this.over && this.c.state !== 'running') void this.c.resume().catch(() => {}); };
+  wake = (): void => {
+    if (this.over) return;
+    if (this.c.state !== 'running') void this.c.resume().catch(() => {});
+    for (const o of this.others.values()) if (o.call?.sound?.el.paused) this.play(o);
+  };
   /** Leaves the talk, but not the room. */
   close(): void {
     if (this.over) return;
@@ -210,17 +237,60 @@ export class Voice {
   }
 
   private changed(): void { for (const fn of [...this.listeners]) fn(); }
-  private balance(): void { this.all.gain.value = this.quiet ? 0 : this.loud; }
+  private balance(): void { for (const o of this.others.values()) this.play(o); }
+  /**
+   * An element plays the others, and not the sound card of the page: browsers promise to take out of the
+   * microphone what came in over a connection and is played as it is, but not what the page made of it.
+   * It is also sooner. Only what an element cannot do takes the longer way: louder than it came, and on an
+   * iPhone any loudness in between.
+   */
+  private play(o: Other): void {
+    const loud = this.quiet || o.is.muted || (o.is.beside && !this.twice) ? 0 : o.is.volume * this.loud, el = o.call?.sound?.el;
+    if (el) { el.muted = !loud; el.volume = Math.min(1, loud); }
+    const plain = !!el && (!loud || Math.abs(el.volume - loud) < 0.001);
+    if (el && !plain) el.muted = true;
+    o.gain.gain.value = plain ? 0 : loud;
+    if (el?.paused) void el.play().catch(() => { /* With the next press, then. */ });
+  }
+  /** What the others are sent: the microphone as it is, which is soonest, or what was made of it. */
+  private get voice(): MediaStreamTrack { return (this.sent === 1 && this.mic?.stream.getAudioTracks()[0]) || this.out.stream.getAudioTracks()[0]; }
+  private feed(): void { for (const o of this.others.values()) for (const s of o.call?.pc.getSenders() ?? []) if (s.track !== this.voice) void s.replaceTrack(this.voice).catch(() => {}); }
   private hush(): void { for (const t of this.mic?.stream.getTracks() ?? []) t.enabled = !this.hushed; }
   private drop(): void {
     this.mic?.source.disconnect();
     for (const t of this.mic?.stream.getTracks() ?? []) { t.onended = null; t.stop(); }
     this.mic = null;
   }
-  private shown(): void { this.tell('at'); this.changed(); }
+  private shown(): void { this.feed(); this.tell('at'); this.changed(); }
   private tell(t: 'hi' | 'at' | 'bye', to?: number): void {
     if (!this.over) this.room.call('call', t === 'bye' ? { t } : { t, channel: this.at, mic: !!this.mic && !this.hushed }, to);
   }
+
+  /** Looks whether the microphone here hears a player who is talking sooner than the network brings it. */
+  private compare(o: Other, now: number): void {
+    const far = o.call?.sound?.long;
+    if (o.mine && o.is.talking && now - o.sure > STALE) this.settle(o, false);
+    if (!far || !o.is.talking || !this.mic || this.hushed || this.c.state !== 'running') return;
+    this.long.getFloatTimeDomainData(this.longMic);
+    far.getFloatTimeDomainData(this.longFar);
+    const late = beside(this.longMic, this.longFar, this.c.sampleRate, HELD);
+    if (late === null) return;
+    if (!late) { o.hits = Math.max(0, o.hits - 1); if (++o.misses >= MISSES) this.settle(o, false); return; }
+    o.hits = Math.abs(late - o.late) < 0.01 ? o.hits + 1 : 1;
+    o.late = late;
+    if (o.hits < HITS) return;
+    o.misses = 0;
+    o.sure = now;
+    this.settle(o, true);
+  }
+  private settle(o: Other, mine: boolean): void {
+    if (o.mine === mine) return;
+    o.mine = mine;
+    o.hits = o.misses = 0;
+    this.room.call('call', { t: 'beside', on: mine }, o.is.id);
+    this.together(o);
+  }
+  private together(o: Other): void { o.is.beside = o.mine || o.theirs; this.play(o); this.changed(); }
 
   /** Looks who is talking. */
   private listen(): void {
@@ -237,6 +307,7 @@ export class Voice {
       if (on !== o.is.talking) { o.is.talking = on; news = true; }
     }
     if (news) this.changed();
+    if (++this.ticks % 7 === 0) for (const o of this.others.values()) this.compare(o, now);
   }
 
   // ---- connecting ----
@@ -247,12 +318,13 @@ export class Voice {
       let o = this.others.get(from);
       if (!o) {
         const gain = this.c.createGain();
-        gain.connect(this.all);
-        o = { is: { id: from, channel: '', mic: false, talking: false, linked: false, volume: 1, muted: false }, gain, call: null, until: 0, tries: 0, timer: 0 };
+        gain.gain.value = 0;
+        gain.connect(this.c.destination);
+        o = { is: { id: from, channel: '', mic: false, talking: false, linked: false, volume: 1, muted: false, beside: false }, gain, call: null, until: 0, tries: 0, timer: 0, mine: false, theirs: false, hits: 0, misses: 0, late: 0, sure: 0 };
         this.others.set(from, o);
       }
       // Somebody who begins anew knows nothing of an old call.
-      if (w.t === 'hi') { this.hang(o); this.tell('at', from); }
+      if (w.t === 'hi') { o.mine = o.theirs = o.is.beside = false; o.hits = o.misses = 0; this.hang(o); this.tell('at', from); }
       o.is.channel = tidy(w.channel);
       o.is.mic = w.mic === true;
       this.link(o);
@@ -260,6 +332,7 @@ export class Voice {
       return;
     }
     const o = this.others.get(from);
+    if (o && w.t === 'beside') { o.theirs = w.on === true; this.together(o); return; }
     if (!o || !this.near(o)) return;
     if (w.t === 'again') { if (this.leads(o) && o.call?.n === w.n) this.retry(o); return; }
     if (w.t !== 'call') return;
@@ -283,21 +356,20 @@ export class Voice {
     try { pc = new RTCPeerConnection({ iceServers: [] }); } catch { return null; }
     const call: Call = (o.call = { n, pc, early: [], told: false, own: [], late: 0 });
     call.late = setTimeout(() => this.broke(o, call), 15000) as unknown as number;
-    if (this.leads(o)) pc.addTransceiver(this.out.stream.getAudioTracks()[0], { direction: 'sendrecv', streams: [this.out.stream] });
+    if (this.leads(o)) pc.addTransceiver(this.voice, { direction: 'sendrecv', streams: [this.out.stream] });
     pc.onicecandidate = ({ candidate: c }) => { if (c?.candidate && stays(c.candidate)) { if (call.told) this.room.call('call', { t: 'call', n, ice: c.toJSON() }, o.is.id); else call.own.push(c.toJSON()); } };
     pc.ontrack = ({ track }) => {
       if (o.call !== call || call.sound) return;
       const stream = new MediaStream([track]);
-      // Chrome only hands on what comes in when an element plays it too.
+      // Chrome only hands on what comes in when an element plays it too, even a muted one.
       const el = new Audio();
-      el.muted = true;
       el.srcObject = stream;
-      void el.play().catch(() => {});
-      const source = this.c.createMediaStreamSource(stream), ear = this.c.createAnalyser();
-      ear.fftSize = 1024;
+      const source = this.c.createMediaStreamSource(stream), ear = new AnalyserNode(this.c, { fftSize: 1024 }), long = new AnalyserNode(this.c, { fftSize: LONG });
+      source.connect(long);
       source.connect(ear);
       source.connect(o.gain);
-      call.sound = { el, source, ear };
+      call.sound = { el, source, ear, long };
+      this.play(o);
     };
     pc.onconnectionstatechange = async () => {
       if (o.call !== call) return;
@@ -331,7 +403,7 @@ export class Voice {
         if (s.sdp.type === 'offer') {
           const t = pc.getTransceivers()[0];
           t.direction = 'sendrecv';
-          await t.sender.replaceTrack(this.out.stream.getAudioTracks()[0]);
+          await t.sender.replaceTrack(this.voice);
           await this.describe(o, call);
         }
       } else if (s.ice && stays(String(s.ice.candidate))) {
@@ -360,7 +432,8 @@ export class Voice {
     o.call = null;
     clearTimeout(call.late);
     call.sound?.source.disconnect();
-    if (call.sound) call.sound.el.srcObject = null;
+    if (call.sound) { call.sound.el.pause(); call.sound.el.srcObject = null; }
+    o.gain.gain.value = 0;
     call.pc.close();
   }
   private forget(id: number): void {
