@@ -6,6 +6,8 @@ const SOON = 0.03;
 const LATE = 0.28;
 /** How far the best match has to stand out from chance. */
 const SURE = 8;
+/** What the last call found: how much later it came, in seconds, and how far the match stood out. */
+export const match = { late: 0, sharp: 0 };
 
 const cos = new Float32Array(N / 2);
 const sin = new Float32Array(N / 2);
@@ -35,10 +37,10 @@ function spectrum(): void {
 /**
  * Whether the microphone here heard what has just come in from another device, before it came: then
  * that player is in the same room. `mic` is taken `held` seconds late, and both have `LONG` samples up
- * to the same moment. Gives how much later it came, in seconds, or 0 when it was not heard. Two different
+ * to the same moment. `match` says more. Two different
  * voices seem to match now and then, but not several times with the same delay. Null while that player is quiet.
  */
-export function beside(mic: Float32Array, far: Float32Array, rate: number, held: number): number | null {
+export function beside(mic: Float32Array, far: Float32Array, rate: number, held: number): boolean | null {
   let loudMic = 0, loudFar = 0;
   for (let i = 0; i < N; i++) {
     const k = i * 4, soft = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
@@ -47,7 +49,7 @@ export function beside(mic: Float32Array, far: Float32Array, rate: number, held:
     a[i] = x * soft; b[i] = y * soft;
   }
   if (loudFar / N < 1e-5) return null;
-  if (loudMic / N < 1e-9) return 0;
+  if (loudMic / N < 1e-9) return false;
   spectrum();
   // Both spectra at once. Of each tone only how far it is shifted counts, not how loud it is.
   const hz = rate / 4 / N, low = Math.ceil(200 / hz), high = Math.min(N / 2 - 1, Math.floor(4000 / hz));
@@ -65,5 +67,7 @@ export function beside(mic: Float32Array, far: Float32Array, rate: number, held:
   for (let i = 0; i < N; i++) sum += a[i] * a[i];
   const from = Math.round(((SOON - held) * rate) / 4), to = Math.round(((LATE - held) * rate) / 4);
   for (let i = from; i <= to; i++) { const v = Math.abs(a[(i + N) % N]); if (v > top) { top = v; at = i; } }
-  return top > SURE * Math.sqrt(sum / N) ? (at * 4) / rate + held : 0;
+  match.late = (at * 4) / rate + held;
+  match.sharp = sum ? top / Math.sqrt(sum / N) : 0;
+  return match.sharp > SURE;
 }

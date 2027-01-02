@@ -183,6 +183,9 @@ async function talk(browser, at) {
   const ways = (p) => p.evaluate(() => [...duo().voice().others.values()].map((o) => [o.call.sound.el.muted, o.call.sound.el.paused, o.gain.gain.value].join()).join('/'));
   check('voice: the others come out of an element, so that the browser takes away the echo', (await ways(b)) === 'false,false,0/false,false,0', await ways(b));
   check('voice: and the microphone is sent as it is, without a detour', await a.evaluate(() => { const v = duo().voice(), t = v.mic.stream.getTracks()[0]; return [...v.others.values()].every((o) => o.call.pc.getSenders()[0].track === t); }));
+  const sent = (p) => p.evaluate(async () => { const pc = [...duo().voice().others.values()][0].call.pc, n = async () => { let n = 0; (await pc.getStats()).forEach((s) => { if (s.type === 'outbound-rtp') n = s.packetsSent; }); return n; }; const was = await n(), at = performance.now(); await new Promise((r) => setTimeout(r, 1000)); return ((await n() - was) * 1000) / (performance.now() - at); });
+  const many = await Promise.all([sent(a), sent(host)]);
+  check('voice: with three, sound goes out in bits of 10 ms', many.every((n) => n > 80), many.map(Math.round).join());
   await set(b, { volume: 2 });
   const loud = await hears(b);
   check('voice: they can be louder than they came', loud > full * 1.5, loud.toFixed(3));

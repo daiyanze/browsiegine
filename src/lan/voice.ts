@@ -1,4 +1,4 @@
-import { beside, LONG } from './beside';
+import { beside, LONG, match } from './beside';
 import { near, type Signal, stays, strip } from './peer';
 import type { Room } from './room';
 
@@ -36,18 +36,23 @@ type Word =
   | { t: 'beside'; on: boolean }
   | { t: 'again'; n: number }
   | ({ t: 'call'; n: number } & Signal);
-interface Call { n: number; pc: RTCPeerConnection; early: RTCIceCandidateInit[]; told: boolean; own: RTCIceCandidateInit[]; late: number; sound?: { el: HTMLAudioElement; source: AudioNode; ear: AnalyserNode; long: AnalyserNode } }
+interface Call { n: number; pc: RTCPeerConnection; early: RTCIceCandidateInit[]; told: boolean; own: RTCIceCandidateInit[]; late: number; brief?: boolean; sound?: { el: HTMLAudioElement; source: AudioNode; ear: AnalyserNode; long: AnalyserNode } }
 interface Other { is: Speaker; gain: GainNode; call: Call | null; until: number; tries: number; timer: number; /** Whether this device and that one noticed that they are in one room, and how sure this one is. */ mine: boolean; theirs: boolean; hits: number; misses: number; late: number; sure: number }
 
 const LOUDEST = 2;
+/** With as many others in a channel each bit of sound is half as long, and comes sooner by about 20 ms. With more, twice as many messages would crowd the Wi-Fi. */
+const FEW = 2;
 /** As loud as this counts as talking, and it goes on for as many milliseconds after. */
 const TALK = 0.012;
 const REST = 350;
 /** The own microphone is compared with what comes in this much later, in seconds, so that both parts of a match fit. */
 const HELD = 0.1;
-/** As often in a row, with the same delay, for one room; and as often not at all, or not for as many milliseconds, for two. */
-const HITS = 3;
-const MISSES = 10;
+/** Steps from one comparison to the next, of a tenth of a second. */
+const EVERY = 4;
+/** As many in a row, with the same delay, for one room, where a clear one counts twice; and as often not at all, or not for as many milliseconds, for two. */
+const HITS = 4;
+const CLEAR = 16;
+const MISSES = 17;
 const STALE = 120000;
 const level = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(LOUDEST, v)) : 1);
 const tidy = (channel: unknown) => String(channel ?? '').slice(0, 40);
@@ -273,11 +278,11 @@ export class Voice {
     if (!far || !o.is.talking || !this.mic || this.hushed || this.c.state !== 'running') return;
     this.long.getFloatTimeDomainData(this.longMic);
     far.getFloatTimeDomainData(this.longFar);
-    const late = beside(this.longMic, this.longFar, this.c.sampleRate, HELD);
-    if (late === null) return;
-    if (!late) { o.hits = Math.max(0, o.hits - 1); if (++o.misses >= MISSES) this.settle(o, false); return; }
-    o.hits = Math.abs(late - o.late) < 0.01 ? o.hits + 1 : 1;
-    o.late = late;
+    const same = beside(this.longMic, this.longFar, this.c.sampleRate, HELD);
+    if (same === null) return;
+    if (!same) { o.hits = Math.max(0, o.hits - 1); if (++o.misses >= MISSES) this.settle(o, false); return; }
+    o.hits = (Math.abs(match.late - o.late) < 0.01 ? o.hits : 0) + (match.sharp > CLEAR ? 2 : 1);
+    o.late = match.late;
     if (o.hits < HITS) return;
     o.misses = 0;
     o.sure = now;
@@ -307,7 +312,7 @@ export class Voice {
       if (on !== o.is.talking) { o.is.talking = on; news = true; }
     }
     if (news) this.changed();
-    if (++this.ticks % 7 === 0) for (const o of this.others.values()) this.compare(o, now);
+    if (++this.ticks % EVERY === 0) for (const o of this.others.values()) this.compare(o, now);
   }
 
   // ---- connecting ----
@@ -386,11 +391,16 @@ export class Voice {
     };
     return call;
   }
+  /** Asks the other side for short bits. Who is called does as the one who calls. */
+  private short(call: Call, sdp: string): string {
+    const few = call.brief ?? [...this.others.values()].filter((o) => this.near(o)).length <= FEW;
+    return few ? sdp.replace(/a=rtpmap:\d+ opus[^\r\n]*\r\n/i, '$&a=ptime:10\r\n') : sdp;
+  }
   private async describe(o: Other, call: Call): Promise<void> {
     await call.pc.setLocalDescription();
     if (o.call !== call) return;
     const d = call.pc.localDescription!;
-    this.room.call('call', { t: 'call', n: call.n, sdp: { type: d.type, sdp: strip(d.sdp) } }, o.is.id);
+    this.room.call('call', { t: 'call', n: call.n, sdp: { type: d.type, sdp: this.short(call, strip(d.sdp)) } }, o.is.id);
     call.told = true;
     for (const ice of call.own.splice(0)) this.room.call('call', { t: 'call', n: call.n, ice }, o.is.id);
   }
@@ -401,6 +411,7 @@ export class Voice {
         await pc.setRemoteDescription({ type: s.sdp.type, sdp: strip(String(s.sdp.sdp)) });
         for (const c of call.early.splice(0)) await pc.addIceCandidate(c);
         if (s.sdp.type === 'offer') {
+          call.brief = /^a=ptime:10\r?$/m.test(String(s.sdp.sdp));
           const t = pc.getTransceivers()[0];
           t.direction = 'sendrecv';
           await t.sender.replaceTrack(this.voice);
