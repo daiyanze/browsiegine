@@ -25,8 +25,12 @@ export class WebGLPainter implements Painter {
   /** Which version of each picture the graphics card has. */
   private sent = new WeakMap<THREE.Texture, number>();
 
-  constructor(canvas: HTMLCanvasElement, shadows: boolean) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(canvas: HTMLCanvasElement, shadows: boolean, lowDelay = false) {
+    const how = { antialias: true, powerPreference: 'high-performance' } as const;
+    // three.js has no word for it, so the canvas is made ready here. It must be solid, or nothing of the page may lie over it,
+    // and keep its picture, or the screen may catch it just after the browser has emptied it.
+    const context = lowDelay ? canvas.getContext('webgl2', { ...how, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: true, desynchronized: true } as WebGLContextAttributes) : null;
+    this.gl = new THREE.WebGLRenderer({ canvas, ...how, ...(context && { context, preserveDrawingBuffer: true }) });
     this.gl.autoClear = false;
     this.gl.info.autoReset = false;
     this.gl.shadowMap.enabled = shadows;
