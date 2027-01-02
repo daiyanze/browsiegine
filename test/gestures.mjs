@@ -61,7 +61,9 @@ const open = async (what, how = {}, query = '') => {
   const frames = (n = 2) => page.evaluate(async (n) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); }, n);
   const take = async () => { await frames(); return page.evaluate(() => window.take()); };
   const press = async (i, axes = [0, 0, 0, 0], ms = 0) => { for (const down of [true, false]) { await page.evaluate(([i, down, axes]) => { window.gamepad = { connected: true, index: 0, id: 'test', mapping: 'standard', axes: down ? axes : [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, n) => ({ pressed: down && n === i, value: +(down && n === i) })) }; }, [i, down, axes]); await frames(3); if (down && ms) await page.waitForTimeout(ms); } };
-  return { page, t, go, frames, take, press, tap: (x, y) => page.touchscreen.tap(x, y), get: (f, a) => page.evaluate(f, a), until: (f, a) => page.waitForFunction(f, a) };
+  return { page, t, go, frames, take, press, 
+    // What stands in for a tap in WebKit ends in a real click of a mouse, which here is one more tap. No phone does that.
+    tap: async (x, y) => { if (!webkit) return page.touchscreen.tap(x, y); await t('touchStart', [x, y]); await t('touchEnd'); }, get: (f, a) => page.evaluate(f, a), until: (f, a) => page.waitForFunction(f, a) };
 };
 const PHONE = { hasTouch: true, isMobile: true };
 const later = (p, ms) => p.page.waitForTimeout(ms);
