@@ -40,6 +40,8 @@ interface Call { n: number; pc: RTCPeerConnection; early: RTCIceCandidateInit[];
 interface Other { is: Speaker; gain: GainNode; call: Call | null; until: number; tries: number; timer: number; /** Whether this device and that one noticed that they are in one room, and how sure this one is. */ mine: boolean; theirs: boolean; hits: number; misses: number; late: number; sure: number }
 
 const LOUDEST = 2;
+/** The others are this much as loud while the player here talks. No phone takes all of its loudspeaker out of the microphone. */
+const HUSH = 0.5;
 /** With as many others in a channel each bit of sound is half as long, and comes sooner by about 20 ms. With more, twice as many messages would crowd the Wi-Fi. */
 const FEW = 2;
 /** As loud as this counts as talking, and it goes on for as many milliseconds after. */
@@ -200,8 +202,9 @@ export class Voice {
   get deaf(): boolean { return this.quiet; }
   set deaf(on: boolean) { this.quiet = !!on; this.balance(); this.changed(); }
   /**
-   * Also plays those who are in the same room. They are not played by themselves: the microphone over there
-   * would hear the loudspeaker here, and everything said would come back again and again. For players with headphones.
+   * For players with headphones: the others stay as loud while this player talks, and those who are in the same
+   * room are played too. They are not played by themselves: the microphone over there
+   * would hear the loudspeaker here, and everything said would come back again and again.
    */
   get doubled(): boolean { return this.twice; }
   set doubled(on: boolean) { this.twice = !!on; this.balance(); this.changed(); }
@@ -254,6 +257,8 @@ export class Voice {
     if (el) { el.muted = !loud; el.volume = Math.min(1, loud); }
     const plain = !!el && (!loud || Math.abs(el.volume - loud) < 0.001);
     if (el && !plain) el.muted = true;
+    // Not by way of the page, where nothing is taken out of the microphone for sure.
+    if (el && plain && loud && this.talks && !this.twice) el.volume = loud * HUSH;
     o.gain.gain.value = plain ? 0 : loud;
     if (el?.paused) void el.play().catch(() => { /* With the next press, then. */ });
   }
@@ -304,7 +309,7 @@ export class Voice {
     let news = false;
     if (this.mic && !this.hushed && loud(this.ear)) this.until = now + REST;
     const talks = !!this.mic && !this.hushed && now < this.until;
-    if (talks !== this.talks) { this.talks = talks; news = true; }
+    if (talks !== this.talks) { this.talks = talks; this.balance(); news = true; }
     for (const o of this.others.values()) {
       const ear = o.call?.sound?.ear;
       if (ear && loud(ear)) o.until = now + REST;

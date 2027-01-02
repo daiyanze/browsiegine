@@ -136,6 +136,10 @@ async function room(browser, at) {
   // What each hears: alone the neighbour's loudspeaker must stay silent.
   const on = (p) => p.evaluate(() => [...duo().voice().others.values()].map((o) => (!o.call.sound.el.muted || o.gain.gain.value > 0 ? 1 : 0)).join());
   check('voice: they are not played to each other, but the third is, and hears both', (await Promise.all(all.map(on))).join('/') === '0,1/0,1/1,1', (await Promise.all(all.map(on))).join('/'));
+  const loudness = (p, v) => p.waitForFunction((v) => [...duo().voice().others.values()].every((o) => o.call.sound.el.volume === v), v, { timeout: 8000 }).then(() => true, () => false);
+  const softer = await loudness(far, 0.5);
+  await far.click('#mic');
+  check('voice: the others are softer while one talks, and as before after that', softer && await loudness(far, 1));
   await near.check('#doubled');
   check('voice: with headphones they can be', await on(near) === '1,1');
   await near.uncheck('#doubled');
