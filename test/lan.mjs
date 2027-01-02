@@ -502,6 +502,8 @@ if (process.argv[2] !== 'parts') {
       await guest.waitForFunction((x) => Math.abs(duo().state.players[0].x - x) > 100, x, { timeout: 5000 });
       await host.keyboard.up(x > 480 ? 'KeyA' : 'KeyD');
       check(`${how}: and the old one plays on as a guest`, true);
+      // It still slides, and may get a star on the way. The score counts once it stands.
+      await guest.waitForFunction(() => { const p = duo().state.players[0]; return Math.hypot(p.vx, p.vy) < 1; }, null, { timeout: 5000 });
       check(`${how}: under the same code the new host is found`, await guest.evaluate((c) => duo().room.code === c, code) && await back(host, 0, await read(guest)));
       // And back again, this time because its page is closed.
       await guest.close();
