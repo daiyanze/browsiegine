@@ -91,6 +91,11 @@ for (const d of readdirSync('docs/demos').filter((f) => f.endsWith('.ts')).map((
   // The WebKit of Playwright connects nothing on a LAN, see test/repo.mjs, so there it can only say so.
   if (d === 'teams' && browser.browserType().name() === 'webkit') console.log('SKIP  the example teams connects all five: no connection comes about');
   else if (d === 'teams') check('the example teams connects all five', await page.waitForFunction(() => document.querySelectorAll('#guest .team > *').length === 5, null, { timeout: 30000 }).then(() => true, () => false), await page.locator('#note').textContent());
+  if (d === 'nearby') {
+    const line = (text) => page.waitForFunction((t) => document.querySelector('#list').textContent === t, text, { timeout: 10000 }).then(() => true, () => false), first = await line('Ann 1/3, come in');
+    await page.click('#lock');
+    check('the example nearby lists a room and what becomes of it', first && await line('Ann 1/3, has begun'), await page.locator('#list').textContent());
+  }
   await page.mouse.click(380, 150);
   for (const k of ['KeyD', 'Space']) await page.keyboard.press(k, { delay: 60 });
   check(`the example ${d} runs`, !wrong.length && n > 1, `${wrong.join(' | ')} ${n} colours`);

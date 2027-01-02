@@ -42,6 +42,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 #panel{position:fixed;z-index:2;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:min(340px,calc(100% - 20px));max-height:calc(100% - 80px);overflow:auto;display:grid;gap:12px;padding:16px;border-radius:14px;background:#10151f;font-size:15px}
 #panel button{min-height:44px;padding:0 14px}#panel label{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:10px}
 #panel input{min-height:36px;padding:0;background:none;accent-color:#ffc531}
+#panel .tick{grid-template-columns:22px 1fr}#panel .tick input{width:22px}
 #panel select{font:inherit;min-width:0;width:100%;min-height:40px;border-radius:8px;border:0;padding:0 8px;background:#36415a;color:#f3f5fa}
 #voices{display:grid;gap:8px}#voices div{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:10px}
 #voices span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px}
@@ -95,6 +96,7 @@ body:not(.typing)>#lines .old{display:none}
 <label><span data-en="Their volume">别人的音量</span><input id="loud" type="range" min="0" max="2" step="0.05" value="1"></label>
 <label><span data-en="My volume">我的音量</span><input id="gain" type="range" min="0" max="2" step="0.05" value="1"></label>
 <label id="which" hidden><span data-en="Microphone">麦克风</span><select id="mics"></select></label>
+<label class="tick"><input id="doubled" type="checkbox"><span data-en="I wear headphones: play everybody in full">我戴着耳机：所有人都照常播放</span></label>
 <div id="voices"></div>
 <p data-en="While muted, hold V to talk. Whoever is blocked is neither heard nor read.">静音时，按住 V 说话。屏蔽一个人后，听不到他说话，也看不到他发的文字。</p>
 </div>

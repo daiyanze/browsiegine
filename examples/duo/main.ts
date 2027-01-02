@@ -124,6 +124,7 @@ function talk(r: Room): void {
   const v = (voice = new Voice(r, $<HTMLSelectElement>('channel').value));
   v.volume = +$<HTMLInputElement>('loud').value;
   v.gain = +$<HTMLInputElement>('gain').value;
+  v.doubled = $<HTMLInputElement>('doubled').checked;
   // `quit` may already have cleared the room when the last word comes.
   v.on('change', () => { if (voice === v) heard(v); });
   $('bar').hidden = false;
@@ -158,7 +159,7 @@ function heard(v: Voice): void {
       if (chat?.muted(s.id)) v.adjust(s.id, { muted: true });
     }
     row.classList.toggle('on', s.talking);
-    row.children[0].textContent = nameOf(s.id) + (s.channel !== v.channel ? T(`（频道 ${s.channel}）`, ` (channel ${s.channel})`) : !s.linked ? T('（连接中）', ' (connecting)') : s.mic ? '' : T('（麦克风关着）', ' (microphone off)'));
+    row.children[0].textContent = nameOf(s.id) + (s.channel !== v.channel ? T(`（频道 ${s.channel}）`, ` (channel ${s.channel})`) : !s.linked ? T('（连接中）', ' (connecting)') : s.beside ? T('（在旁边，直接听得到）', ' (beside you, heard without this)') : s.mic ? '' : T('（麦克风关着）', ' (microphone off)'));
     row.children[2].textContent = s.muted ? T('取消屏蔽', 'Unblock') : T('屏蔽', 'Block');
   }
 }
@@ -178,6 +179,7 @@ $('mic').onclick = () => { if (!voice) return; if (voice.live) voice.muted = !vo
 $('deaf').onclick = () => { if (voice) voice.deaf = !voice.deaf; };
 $('mics').onchange = () => void openMic($<HTMLSelectElement>('mics').value);
 $('channel').onchange = () => { const c = $<HTMLSelectElement>('channel').value; if (voice) voice.channel = c; if (chat) chat.channel = c; whom(); };
+$('doubled').onchange = () => { if (voice) voice.doubled = $<HTMLInputElement>('doubled').checked; };
 $('loud').oninput = () => { if (voice) voice.volume = +$<HTMLInputElement>('loud').value; };
 $('gain').oninput = () => { if (voice) voice.gain = +$<HTMLInputElement>('gain').value; };
 // Held down, V lets a muted player talk.

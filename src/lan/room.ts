@@ -1,5 +1,6 @@
 import { type GuestSide, key, LanError, type Meet, tidy, type Why } from './meet';
 import { Peer, type Signal, type Way } from './peer';
+import type { Sign } from './nearby';
 import { find, forget, keep, lay, take } from './ticket';
 import { Wire } from './wire';
 import { roomed } from '../picture';
@@ -45,9 +46,9 @@ interface Events {
   door: (open: boolean) => void;
 }
 
-/** What else uses the room, by the kind of its notes: `Voice`, `Chat`, `SharedMods` and `Teams`. */
-export type Part = 'call' | 'chat' | 'mods' | 'team';
-export const isPart = (k: string): k is Part => k === 'call' || k === 'chat' || k === 'mods' || k === 'team';
+/** What else uses the room, by the kind of its notes: `Voice`, `Chat`, `SharedMods` and `Teams`. `Beacon` is `near`, and has no notes. */
+export type Part = 'call' | 'chat' | 'mods' | 'team' | 'near';
+export const isPart = (k: string): k is Exclude<Part, 'near'> => k === 'call' || k === 'chat' || k === 'mods' || k === 'team';
 export interface Hearer { heard(from: number, data: any): void; over(): void }
 /** Between the engine's own parts. */
 export type Note = { k: string; [key: string]: unknown };
@@ -79,6 +80,8 @@ const ANSWER = 4000;
 const PAGE = 20000;
 /** What one shows at the door who had a seat before. `t` only comes from a host who finds that another one has its code. */
 export interface Pass { id: number; key: string; t?: number }
+/** For a room, so that it is told from others. */
+export const newId = (): string => key().slice(0, 12);
 export const clean = (name: unknown): string => Array.from(String(name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 16).join('');
 
 /**
@@ -96,6 +99,8 @@ export const clean = (name: unknown): string => Array.from(String(name ?? '').re
 export class Room {
   /** What others type to come in. */
   code = '';
+  /** The same on every device of this room, whoever is the host. No secret: `Nearby` shows it to everybody. */
+  id = newId();
   /** The own seat. It stays the same, whoever is the host. Whoever opened the room has 0. */
   me = 0;
   private at = -1;
@@ -205,7 +210,11 @@ export class Room {
 
   /** Returns what stops the listening again. */
   on<K extends keyof Events>(what: K, fn: Events[K]): () => void { this.listeners[what].add(fn); return () => this.listeners[what].delete(fn); }
-  private emit<K extends keyof Events>(what: K, ...args: Parameters<Events[K]>): void { for (const fn of [...this.listeners[what]]) (fn as (...a: unknown[]) => void)(...args); }
+  private emit<K extends keyof Events>(what: K, ...args: Parameters<Events[K]>): void { this.stir(); for (const fn of [...this.listeners[what]]) (fn as (...a: unknown[]) => void)(...args); }
+  /** For `Beacon`: what others see of this room may have changed. */
+  private stir(): void { this.parts.get('near')?.heard(this.me, null); }
+  /** For `Beacon`. @internal */
+  get sign(): Sign { return { game: this.about.game, version: this.about.version, most: this.about.seats ?? 8, term: this.term, door: !this.adrift && (!!this.line || (this.shut && !this.about.back)) }; }
 
   /** To everybody else, or only to the seat `to`. `fast` may get lost and never waits. At most 64 KB. */
   say(data: unknown, how: { to?: number; fast?: boolean } = {}): void {
@@ -221,8 +230,11 @@ export class Room {
     // Whoever may have to follow has to know.
     if (this.about.handover) this.spread();
     // Those who drop out still come in by it.
-    if (this.about.back) return;
-    if (on) { this.line?.close(); this.line = null; } else await this.openDoor();
+    if (this.about.back) return this.stir();
+    if (!on) return this.openDoor();
+    this.line?.close();
+    this.line = null;
+    this.stir();
   }
   /** Only the host. Also gives a seat free that is kept for somebody. */
   remove(id: number): void {
@@ -291,6 +303,7 @@ export class Room {
     if (!this.wanted || this.line) { line.close(); return; }
     this.line = line;
     if (this.code !== line.code) { this.code = line.code; if (this.about.handover) this.spread(); }
+    this.stir();
     this.remember();
   }
   /** Whether this device should have a line at the door. */
@@ -349,7 +362,7 @@ export class Room {
   }
   private mark(id: number): void { this.all = this.all.map((s) => (s.id === id ? { ...s, gone: true, away: true, ping: 0 } : s)); }
   private vacate(id: number): void { this.all = this.all.filter((s) => s.id !== id); delete this.keys[id]; this.since.delete(id); }
-  private word(k: string): Note { return { k, t: this.term, id: this.at, seats: this.all, shut: this.shut, code: this.code, round: this.own, ...(this.about.back && this.about.handover ? { keys: this.keys, door: this.door } : {}) }; }
+  private word(k: string): Note { return { k, t: this.term, id: this.at, room: this.id, seats: this.all, shut: this.shut, code: this.code, round: this.own, ...(this.about.back && this.about.handover ? { keys: this.keys, door: this.door } : {}) }; }
   private spread(): void { for (const g of this.links.values()) if (g.in) this.send(g.id, this.word('seats')); }
   private tellSeats(): void { this.spread(); this.emit('seats', this.all); }
 
@@ -426,6 +439,7 @@ export class Room {
   }
   private seated(m: Note): void {
     this.all = m.seats as Seat[];
+    if (typeof m.room === 'string') this.id = m.room;
     this.shut = m.shut === true;
     this.told = (m.round as number | null) ?? null;
     if (m.keys) { this.keys = m.keys as Record<number, string>; this.door = String(m.door); }
@@ -663,11 +677,11 @@ export class Room {
     this.swap = swap;
     this.fresh = how?.fresh ?? null;
     const own = how?.round ?? null;
-    if (own !== this.own) { this.own = own; if (this.host) this.spread(); }
+    if (own !== this.own) { this.own = own; if (this.host) this.spread(); this.stir(); }
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 
-  /** `Voice`, `Chat`, `SharedMods` or `Teams` begins to listen, or stops with null. @internal */
+  /** `Voice`, `Chat`, `SharedMods`, `Teams` or `Beacon` begins to listen, or stops with null. @internal */
   answer(part: Part, by: Hearer | null): void { if (by) this.parts.set(part, by); else this.parts.delete(part); }
   /** For `Voice`, `Chat`, `SharedMods` and `Teams`: to everybody else or to one seat, by way of the host. @internal */
   call(part: Part, data: unknown, to?: number): void {

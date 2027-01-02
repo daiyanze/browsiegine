@@ -215,6 +215,7 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 | `muted`, `gain` | Mutes the microphone; how loud the own voice is sent, from 0 to 2, where 1 is as it is |
 | `deaf`, `volume` | Hears nobody; how loud all the others are together, from 0 to 2 |
 | `adjust(id, { volume, muted })` | One player alone, only on this device. That player does not learn of it |
+| `doubled` | For players with headphones. Set to `true`, those in the same room are played as well, and nobody gets softer while this player talks. See below for why that is not so by itself |
 | `speakers`, `talking` | The channel of each of the others, whether the microphone is on and whether they are talking; whether this player is |
 | `mics()`, `open(id)` | Lists the microphones; changes to one of them |
 | `shut`, `close` | Closes the microphone but goes on listening; leaves the talk. Leaving the room does that by itself |
@@ -222,8 +223,10 @@ voice.on('change', () => {                   // somebody talks, mutes, changes c
 - **Push to talk**: begin with `muted = true`, set it to `false` when the key goes down and back when it comes up.
 - **Only the own team**: give each team a channel of its own, see [Teams](teams.md#only-the-own-team-hears-you).
 - **Channels really are apart**: sound is only sent to devices in the same channel, and not even the host gets that of another. But everybody names their own channel, so a game that was tampered with can name that of the other team.
-- Echo cancellation, noise suppression and automatic gain are on. They are those of the browser.
-- Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do.
+- **Echo**: echo cancellation, noise suppression and automatic gain are on. They are those of the browser. The others are played by an audio element, because only that is sure to be taken out of the microphone again. When the volume of all and that of one player together are more than 1, or on an iPhone anything but 0 and 1, they are played in another way, which may echo from a loudspeaker and is a little later. While a player talks, the others are half as loud, because the echo cancellation of phones often leaves something behind.
+- **In the same room**: when two phones are close, the microphone of one hears the loudspeaker of the other, and everything said comes back again and again. No browser can take that away. So the engine compares the microphone with what comes over the network, and when it finds that somebody is right there, it plays them no more, and `beside` is `true` for them in `speakers`. It takes a second or two of talking, with both microphones opened before, so there may be an echo until then.
+- With two in one room and a third elsewhere, the third may still hear an echo. Headphones help.
+- Everybody is connected to everybody else in the channel, so the more there are, the more a phone has to do. With up to three in a channel, sound is sent in shorter bits and comes about 20 ms sooner. With more it is not, so as not to crowd the Wi-Fi.
 - The microphone needs a page opened over https, or `localhost`. A game in an `iframe` needs `allow="microphone"` on it.
 - While the microphone is open, an iPhone may turn down the other sounds of the game.
 
@@ -284,6 +287,8 @@ A browser cannot look for devices nearby, so a small service, also used to come 
 
 While you work on a game, `meetTabs()` in place of `meet(…)` connects tabs of one browser without any service. For another way altogether, write a `Meet` of your own.
 
+In a program for the computer or a phone app, the game can also list the rooms that are open on the same Wi-Fi. See [Rooms nearby](nearby.md).
+
 ## Mods
 
 The host picks mods and the others get the same ones once they agree, or everybody brings their own. See [Mods with friends](mods.md).
@@ -310,4 +315,4 @@ Some rounds should not be shared, for instance because of content that belongs t
 
 The most common one is `unreachable`: another Wi-Fi, a VPN, or the Wi-Fi of a hotel, school or mall that keeps devices apart.
 
-Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Real phones, real Wi-Fi and real microphones have not been tried yet.
+Most of the automatic tests only run in Chrome. In Safari and in simulated phones, only two players who connect and play have been tried. Talking was tried on two real Android phones, which showed an echo and a delay. What was done about it has not been tried on real phones yet.
