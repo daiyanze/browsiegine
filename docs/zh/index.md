@@ -40,6 +40,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 3D 世界 | [Stage 和它的伙伴](solid.md) |
 | 把网页变成地图 | [PageMap、PageFx](page.md) |
 | 同一个 Wi-Fi 下几个人一起玩 | [Room、Match、Voice](lan.md) |
+| 列出同一个 Wi-Fi 里开着的房间 | [Beacon、Nearby](nearby.md) |
 | 分队：自己选、随机、平均 | [Teams](teams.md) |
 | 一台机器只当服务器，不用玩 | [ServerRoom](server.md) |
 | 手机当手柄，画面在电脑上 | [Remotes、Handset](remote.md) |
