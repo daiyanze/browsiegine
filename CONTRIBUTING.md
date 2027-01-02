@@ -21,6 +21,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `examples/hop/` 是只用引擎做的小样例“在网页上跳平台”。`bun run hop` 生成 `examples/hop/out/index.html`，打开就能玩。
 - `test/repo.mjs` 检查仓库自己的规矩：有没有漏跑的测试、不能改的名字、更新说明是不是两种语言。不用浏览器，一秒跑完。
 - `npm/new/` 是 `npx syndroo new` 的命令和它生成的小游戏，随 npm 包一起发布。`test/new.mjs` 用打好的包真的建一个、编译并玩一局，不联网；要先 `bun run package`。模板里 `{{English|中文}}` 按语言二选一。
+- `test/wasm.mjs` 检查 `npx syndroo wasm` 和 `Core`：编译、过期提醒、报错，以及两种写法的答案一样，不用浏览器。命令在 `npm/new/wasm.js`；`npm/flat.ts` 和 `src/wasm/flat.ts` 是同一组函数的两种写法，要一起改。改了 `docs/demos/files/queens.ts` 要跑 `bun npm/new/syndroo.js wasm docs/demos/files/queens.ts`。
 - `test/lan.mjs` 会用两个标签页真的玩一局；在 `services/meet` 里装过依赖的话，也用真的配对服务再玩一局。`bun test/lan.mjs voice` 只试语音，包括两个人在同一个房间里；`room` 和 `tunes` 只试后面这一项，前者靠说话认出来，后者靠提示音。
 - `test/solid.mjs` 用 WebGL 和 WebGPU 各画一遍同样的画面，比较像素。改 `src/solid/` 里的着色器时两种都要改，都在 `painter.ts` 和 `gpu.ts` 里。
 - `test/match.mjs` 在模拟的网络上量朋友那边晚多少、卡不卡、预测错时回弹多少，也看网络挤满时大家会不会一起少发、平时会不会变慢，不用浏览器。`bun test/match.mjs show` 列出各种网络下的数字。
@@ -30,6 +31,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/dark.mjs` 检查光照和被墙挡住的视线，也要用 Playwright 和 Chrome。
 - `test/delay.mjs` 检查低延迟画布：有没有按要求创建，画面和普通画布是否一样。快不快只有真屏幕能看出来，用文档里的 delay 例子比。
 - `test/collide.mjs` 检查撞墙、平台和子弹，不用浏览器。
+- `test/minds.mjs` 检查电脑玩家：有代价和跳跃的寻路和穷举的结果一样，看、反应、记忆、避让，不用浏览器。`test/thinker.mjs` 用浏览器检查另一个线程里的长考和调试画面。
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
 - `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮，没人碰时少画几帧。
