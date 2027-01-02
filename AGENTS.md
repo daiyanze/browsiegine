@@ -41,7 +41,7 @@ bun test/phone/run.mjs chrome   # 先 bun run docs，再在本机试自检网页
 ### 兼容现有游戏
 
 - **给 `Room` 加的新属性，`Match` 都要当作可能没有。** 有的游戏自己写房间交给 `Match`。断线重连加了 `linked`，没有它的房间被当成断线，整局停住。判断写成 `=== false`，不要写 `!room.linked`。（`test/match.mjs` 里的假房间故意只有最早的属性，不要往里补。）
-- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 的 `version` 也加一。不改的话，新旧版本会连在一起再出错。
+- **联机消息的格式一变，就在更新说明里写“联机游戏请改自己的 `version`”**，样例 `examples/duo/main.ts` 和 `examples/duo/server.mjs` 的 `version` 一起加一，漏了后一个就进不了服务器的房间。（`test/lan.mjs` 的 `server`）不改的话，新旧版本会连在一起再出错。
 - **少发消息要房主和玩家一起少。** 只有一边少发，省下的条数会被给另一边的回执补满，Wi-Fi 照样挤。平时也不要少发，每秒 30 次会让画面晚到约 30 毫秒。（`test/match.mjs`）
 - **规则里不用 `Math.random` 和时钟，也尽量不用正弦等函数。** 不同浏览器算出的末位可能不同，联机会走散。用 `Rng` 和步数。
 - **服务器上没有网页，也没有房主。** `src/lan/server.ts` 和它引用到的文件，加载时不能碰 `document` 或 `window`。给 `Room` 加功能时想一想 `room.served` 的情况：谁都不是房主，`lead` 是 -1。（`test/server.mjs`）
