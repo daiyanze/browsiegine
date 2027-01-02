@@ -27,7 +27,7 @@ sound.play('coin', 0.4);   // less loud, for what others do
 - The same sound plays once within 0.045 seconds, so a shot that hits ten enemies does not hurt. The second argument changes that.
 - `sound.muted = true` mutes it. To let players set how loud it is, use [Settings](settings.md).
 - Call `close` when the game ends but its page stays open.
-- After 20 seconds of silence the sound card rests, which saves power. The next sound wakes it: it may come a moment late, but it is not lost. The same goes for `Clips` and `Stereo`.
+- After 20 seconds of silence the sound card rests, which saves power. The next sound wakes it: it may come a moment late, but it is not lost. The same goes for `Clips` and `Stereo`. Out of sight it rests at once, but a sound that begins there, such as one that says it is the player's turn, is heard to its end.
 - The waves are `sine` (round), `triangle` (soft), `square` (like an old console) and `sawtooth` (harsh). A frequency must not be 0.
 
 ## Clips

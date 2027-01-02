@@ -63,6 +63,18 @@ picture.sharp = 1.5;   // 每个 CSS 像素最多 1.5 个画布像素，默认 2
 - 开着和朋友联机的房间时，`fps` 不起作用，不然每个人看到别人都会晚一点。游戏不用 `Room`、自己连线的，联机时写 `picture.together = true`，结束后改回来。
 - `fillWindow` 和 `Stage` 自己会按 `sharp` 来。改了它，窗口会收到一次 `resize`，画布就重新铺一遍。自己定画布大小的，用 `picture.scale()` 代替 `devicePixelRatio`。
 
+手机常常就这样开着放在一边。标题、暂停和结束画面 30 秒没人碰，`Loop` 就降到每秒 12 帧，动画还在动，只是没那么顺；手指、鼠标、键盘或手柄一动就恢复。用 [`Shell`](shell.md) 的不用写什么，没用的自己说现在是不是在等玩家：
+
+<!-- given: import { picture } from 'syndroo'; declare const playing: boolean; -->
+```ts
+picture.calm = !playing;   // 现在只是在等玩家，例如标题后面
+picture.doze = 60;         // 多少秒没人碰才降，默认 30；0 是从不，例如标题画面是一段影片
+```
+
+- 正在玩的时候不会降，和朋友联机时也不会。
+- 每帧的 `dt` 变长，规则和按时间走的动画还是一样快。按帧数走的动画会变慢，请改成按 `dt` 走。
+- 只管 `Loop`。自己调用 `requestAnimationFrame` 的，看 `picture.dozing` 是不是真，自己少画。CSS 动画不受影响。
+
 ## 画不动时降低清晰度
 
 弱一点的手机，或者发热以后的手机，可能来不及画完所有像素。宁可糊一点，也不要卡。写一行，2D 游戏就会自己调：
@@ -82,7 +94,7 @@ autoSharp();
 - `picture.eased` 是现在留下的比例，1 是没有降。
 - 网页里有 `Stage` 时它不起作用。3D 用 [`stage.ease`](solid.md)，规则一样，而且盖在上面的字不会变糊。
 
-声音不用管：`Synth`、`Clips` 和 `Stereo` 安静 20 秒后自己关掉声卡，下一个声音再打开。
+声音不用管：`Synth`、`Clips` 和 `Stereo` 安静 20 秒后自己关掉声卡，下一个声音再打开。切到别的标签页或应用时不等这 20 秒，正在响的最多再响一秒。[麦克风和摄像头](sense.md#切走的时候)也会先关上，回来再开。
 
 ## 一条约定
 

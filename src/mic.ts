@@ -18,9 +18,18 @@ export class Mic {
   private wave = new Float32Array(2048);
   private held: Capture;
 
-  /** `lost` runs when the microphone is pulled out or taken away. */
-  constructor(lost: () => void = () => {}) { this.held = new Capture('audioinput', () => { this.shut(); lost(); }); }
+  /** `lost` runs when the microphone is pulled out or taken away, or cannot be had again after the page was out of sight. */
+  constructor(lost: () => void = () => {}) {
+    const gone = () => { this.still(); void this.c?.suspend().catch(() => {}); };
+    this.held = new Capture('audioinput', { lost: () => { this.shut(); lost(); }, gone, back: () => { try { this.listen(); } catch { this.shut(); lost(); } } });
+  }
 
+  /**
+   * Out of sight the microphone is closed, and opened again when the page is back: another `stream` then, and until
+   * then it is not `live`. True keeps it open, such as for a recording.
+   */
+  get stays(): boolean { return this.held.stays; }
+  set stays(on: boolean) { this.held.stays = on; }
   get live(): boolean { return !!this.ear; }
   /** For what the engine does not do, such as recording. */
   get stream(): MediaStream | null { return this.held.stream; }
@@ -36,11 +45,7 @@ export class Mic {
     void c.resume().catch(() => {});
     // The sound of the game itself should not count. The other two would take away blowing and make whispers loud.
     try { if (!(await this.held.open({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false, ...(id ? { deviceId: { exact: id } } : {}) } }))) return; } catch (e) { if (!this.live) this.rest(); throw e; }
-    this.source?.disconnect();
-    try { this.source = c.createMediaStreamSource(this.held.stream!); } catch { this.shut(); throw new SenseError('busy'); }
-    this.ear = c.createAnalyser();
-    this.ear.fftSize = this.wave.length;
-    this.source.connect(this.ear);
+    try { this.listen(); } catch { this.shut(); throw new SenseError('busy'); }
   }
   /** Closes the microphone, and the browser's sign for it goes out. */
   shut(): void { this.held.shut(); this.rest(); }
@@ -78,6 +83,15 @@ export class Mic {
     return null;
   }
 
+  private listen(): void {
+    const c = this.c!;
+    this.source?.disconnect();
+    this.source = c.createMediaStreamSource(this.held.stream!);
+    this.ear = c.createAnalyser();
+    this.ear.fftSize = this.wave.length;
+    this.source.connect(this.ear);
+  }
+  private still(): void { this.source?.disconnect(); this.ear = this.source = null; }
   private hear(): boolean {
     if (!this.ear) return false;
     // A phone call puts it to sleep.
@@ -86,8 +100,8 @@ export class Mic {
     return true;
   }
   private rest(): void {
-    this.source?.disconnect();
+    this.still();
     void this.c?.close().catch(() => {});
-    this.c = this.ear = this.source = null;
+    this.c = null;
   }
 }

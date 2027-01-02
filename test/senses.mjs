@@ -261,6 +261,30 @@ for (const [phone, s] of [['Android', 1], ['an iPhone, where all signs are the o
   const http = await visit([], 'http://game.test/');
   check('without https there is nothing to ask', (await http.evaluate(async () => (await Promise.all([new Mic(), new Webcam(), new Motion()].map((s) => why(s.open())))).join())) === 'unsupported,unsupported,unsupported');
 }
+{
+  // Another tab or app in front: nothing listens and nothing looks, and it is all back afterwards.
+  const q = await visit();
+  await q.evaluate(async () => {
+    window.hide = (on) => { Object.defineProperty(document, 'hidden', { configurable: true, value: on }); document.dispatchEvent(new Event('visibilitychange')); };
+    window.lost = []; window.mic = new Mic(() => lost.push('mic')); window.cam = new Webcam(() => lost.push('cam'));
+    await mic.open(); await cam.open({ back: true }); cam.mirrored = true;
+  });
+  const until = (f) => q.waitForFunction(f, null, { timeout: 5000 }).then(() => true, () => false);
+  check('both are open', await until(() => mic.level > 0.3 && cam.live));
+  const off = await q.evaluate(() => { const t = [mic.stream, cam.video.srcObject].map((s) => s.getTracks()[0]); hide(true); return [...t.map((t) => t.readyState), mic.live, cam.live, mic.level, mic.stream, cam.video.srcObject].join(); });
+  check('out of sight the microphone and the camera are closed', off === 'ended,ended,false,false,0,,', off);
+  check('and the sound card of the microphone rests', await until(() => mic.c.state === 'suspended'));
+  await q.evaluate(() => hide(false));
+  check('back, they are opened again as they were', await until(() => mic.level > 0.3 && cam.live && !cam.video.paused) && await q.evaluate(() => cam.mirrored && !lost.length));
+  await q.evaluate(() => { for (let i = 0; i < 5; i++) { hide(true); hide(false); } hide(true); }); await q.waitForTimeout(500);
+  check('there and back in haste, it ends as it should', !(await q.evaluate(() => mic.live || cam.live || mic.stream || cam.held.stream)));
+  await q.evaluate(() => { mic.shut(); hide(false); });
+  check('what was shut meanwhile stays shut', await until(() => cam.live) && await q.evaluate(() => !mic.live && !mic.stream && !mic.c));
+  check('one that stays is left alone', await q.evaluate(async () => { cam.stays = true; const s = cam.video.srcObject; hide(true); await new Promise((f) => setTimeout(f, 100)); const ok = cam.live && cam.video.srcObject === s; hide(false); return ok && cam.video.srcObject === s; }));
+  const late = await q.evaluate(async () => { const o = mic.open(); hide(true); await o; await new Promise((f) => setTimeout(f, 50)); return [mic.live, mic.stream].join(); });
+  check('opened just as the page went away, it waits too', late === 'false,', late);
+  check('one that cannot be had again is lost, and it says so once', await q.evaluate(async () => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotReadableError')); hide(false); await new Promise((f) => setTimeout(f, 50)); hide(true); hide(false); await new Promise((f) => setTimeout(f, 50)); return lost.join(); }) === 'mic');
+}
 check('nothing went wrong', !errors.length, errors.join(' | '));
 await browser.close();
 rmSync(dir, { recursive: true });
