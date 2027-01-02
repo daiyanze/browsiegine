@@ -1,6 +1,6 @@
 // Rooms that others in the same network can see without a code: `Beacon` puts one up, `Nearby` lists them. How the devices
 // hear of each other is up to the `Around` that the game brings. The code is still what people come in with.
-import { type Around, bytes } from './around';
+import { type Around, type Blind, bytes } from './around';
 import { tidy } from './meet';
 import { clean, type Hearer, type Part, type Seat } from './room';
 
@@ -49,7 +49,7 @@ export interface Found {
   data: unknown;
 }
 /** On its way. The names are short because there is little room. */
-interface Card { g: string; v: string | number; i: string; t: number; c: string; n: string; p: number; m: number; l?: 1; d?: unknown }
+interface Card { g: string; v: string | number; i: string; t: number; /** When it was written, so that of two from one host the later one counts. */ s: number; c: string; n: string; p: number; m: number; l?: 1; d?: unknown }
 
 /**
  * Lets everybody in the same network see this room. Every device makes one as soon as it has a room; only the one
@@ -58,6 +58,7 @@ interface Card { g: string; v: string | number; i: string; t: number; c: string;
  */
 export class Beacon {
   private last: string | null = null;
+  private at = 0;
   private over = false;
   private said: BeaconAbout;
   constructor(private room: ShownRoom, private around: Around, about: BeaconAbout = {}) {
@@ -80,10 +81,16 @@ export class Beacon {
   private look(): void {
     if (this.over) return;
     const { room } = this, { game, version, most, term, door } = room.sign;
-    const card: Card = { g: game, v: version, i: room.id, t: term, c: room.code, n: this.name, p: room.seats.length, m: most, ...(room.locked && { l: 1 }), d: this.said.data };
-    this.put(room.host && room.code && door ? JSON.stringify(card) : null);
+    const card: Omit<Card, 's'> = { g: game, v: version, i: room.id, t: term, c: room.code, n: this.name, p: room.seats.length, m: most, ...(room.locked && { l: 1 }), d: this.said.data };
+    this.put(room.host && room.code && door ? card : null);
   }
-  private put(text: string | null): void { if (text !== this.last) { this.last = text; this.around.show(text); } }
+  private put(card: Omit<Card, 's'> | null): void {
+    const text = card && JSON.stringify(card);
+    if (text === this.last) return;
+    this.last = text;
+    this.at = Math.max(this.at + 1, Date.now());
+    this.around.show(card && JSON.stringify({ ...card, s: this.at }));
+  }
 }
 
 /**
@@ -99,13 +106,19 @@ export class Nearby {
   private listeners = new Set<(rooms: readonly Found[]) => void>();
   private stop: (() => void) | null = null;
   private over = false;
+  private blind: Blind = '';
   constructor(around: Around, private about: { game: string; version: string | number }) {
-    const stop = around.look((from, text) => this.heard(from, text));
+    const stop = around.look((from, text) => this.heard(from, text), (no) => { if (this.over || no === this.blind) return; this.blind = no; this.tell(); });
     if (this.over) stop(); else this.stop = stop;
   }
   /** Full ones, those that have begun and those with another version are in it too, see `no`. */
   get rooms(): readonly Found[] { return this.list; }
-  /** Runs when a room came, went or changed. Returns what stops it. */
+  /**
+   * Why no rooms can be seen: `blocked` if the player or the system does not allow it, `offline` without a network. '' if it
+   * works, and also where the program around the game does not know.
+   */
+  get no(): Blind { return this.blind; }
+  /** Runs when a room came, went or changed, and when `no` did. Returns what stops it. */
   on(_what: 'change', fn: (rooms: readonly Found[]) => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   close(): void { this.over = true; this.stop?.(); this.stop = null; this.listeners.clear(); this.seen.clear(); this.list = []; }
 
@@ -115,7 +128,7 @@ export class Nearby {
     if (card && card.g === this.about.game) this.seen.set(from, { card, n: ++this.count }); else if (!this.seen.delete(from)) return;
     // An old host may still be up for a while. The newest counts.
     const best = new Map<string, { card: Card; n: number }>();
-    for (const s of this.seen.values()) { const b = best.get(s.card.i); if (!b || s.card.t > b.card.t || (s.card.t === b.card.t && s.n > b.n)) best.set(s.card.i, s); }
+    for (const s of this.seen.values()) { const b = best.get(s.card.i); if (!b || s.card.t > b.card.t || (s.card.t === b.card.t && (s.card.s > b.card.s || (s.card.s === b.card.s && s.n > b.n)))) best.set(s.card.i, s); }
     for (const id of best.keys()) if (!this.places.has(id)) this.places.set(id, this.places.size);
     const list = [...best.values()].sort((a, b) => this.places.get(a.card.i)! - this.places.get(b.card.i)!).map(({ card: c }): Found => ({
       id: c.i, code: c.c, name: c.n, people: c.p, seats: c.m, no: c.v !== this.about.version ? 'version' : c.l ? 'closed' : c.p >= c.m ? 'full' : '', data: c.d,
@@ -124,8 +137,9 @@ export class Nearby {
     if (now === this.text) return;
     this.text = now;
     this.list = list;
-    for (const fn of [...this.listeners]) fn(list);
+    this.tell();
   }
+  private tell(): void { for (const fn of [...this.listeners]) fn(this.list); }
 }
 
 /** Said at once, also where nobody sees it yet, and not first when this one becomes the host. */
@@ -141,5 +155,5 @@ function read(text: string): Card | null {
   if (!c || typeof c.g !== 'string' || (typeof c.v !== 'string' && typeof c.v !== 'number') || typeof c.i !== 'string' || !/^[\w-]{1,40}$/.test(c.i)) return null;
   const code = tidy(String(c.c ?? ''));
   if (!code || !number(c.t) || !number(c.p) || !number(c.m)) return null;
-  return { g: c.g, v: c.v, i: c.i, t: c.t, c: code, n: clean(c.n), p: c.p, m: c.m, ...(c.l && { l: 1 }), d: c.d ?? null };
+  return { g: c.g, v: c.v, i: c.i, t: c.t, s: number(c.s) ? c.s : 0, c: code, n: clean(c.n), p: c.p, m: c.m, ...(c.l && { l: 1 }), d: c.d ?? null };
 }

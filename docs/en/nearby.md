@@ -38,7 +38,7 @@ beacon.data = { map: 'sea' };      // another map, and the lists of the others f
 import { Nearby } from 'syndroo/lan';
 
 const nearby = new Nearby(around, about);      // it uses game and version
-nearby.on('change', draw);
+nearby.on('change', draw);                     // the list changed, or nearby.no did
 draw(nearby.rooms);                            // empty at first, mostly for less than a second
 
 async function choose(id: string) {
@@ -58,6 +58,8 @@ async function choose(id: string) {
 | `no` | Why one cannot come in now: `full`, `closed` when it has begun, `version` for another version, or `''` if one can |
 | `data` | What the `Beacon` of the host has, or `null` |
 
+`nearby.no` says why none can be seen: `blocked` if the player or the system does not allow the local network, `offline` without a network, or `''` if all is well or the program around the game cannot tell. A change runs `change` as well. When the list is empty, look at it first to choose between “no rooms nearby” and “please allow the local network”.
+
 - Rooms that are full, have begun or have another version are in the list too, so that you can say why. Leave them out by `no` if you like. Rooms of other games never show up.
 - Each room keeps its place and new ones come last, so the line that a gamepad has chosen does not jump. Remember the chosen `id`, not the number of the line.
 - When the host leaves and another one follows, the room may be gone from the list for some seconds. It comes back with the same `id`, in the same place.
@@ -76,7 +78,7 @@ Bonjour from Apple and `NsdManager` on Android follow the same standard (DNS-SD)
 ```ts
 interface Around {
   show(text: string | null): void;
-  look(fn: (from: string, text: string | null) => void): () => void;
+  look(fn: (from: string, text: string | null) => void, state?: (no: '' | 'blocked' | 'offline') => void): () => void;
 }
 ```
 
@@ -84,11 +86,13 @@ interface Around {
 |---|---|
 | `show(text)` | Lets everybody on the same network see this text in place of the one before. `null` takes it down |
 | `look(fn)` | Calls `fn(from, text)` when a text of somebody else shows up or changes, and `fn(from, null)` when it is taken down or the device is gone. Also tells what is already there. Returns what stops it |
-| `from` | Any name that tells which device it is from, and stays while the text is up. With Bonjour, the name of the service |
+| `state` | May be ignored. Call `state('blocked')` or `state('offline')` when you know that it cannot work, and `state('')` when it does again |
+| `from` | Any name that tells one text from another. With Bonjour, the name of the service |
 
 - A text has at most 1000 bytes of UTF-8 (`LONGEST`). Hand it on as it is; there is no need to understand it.
 - It has to be cut up for the TXT record of Bonjour: each entry has at most 255 bytes with its key. Do not cut within a character, or put the bytes together again before you decode them.
-- Do not tell a device its own text.
+- Do not tell a device its own text, nor one under a name it had before.
+- A changed text may go up under another name: put up the new one first, then take down the old one. Older Android cannot read changes of a service that keeps its name, so there it is the only way. `Nearby` goes by the `id` of the room. While both are up it takes the one written later, whichever came first, so the room does not blink or show up twice.
 - When the page is closed or loaded anew, the program has to take the text down itself. The page may not get to it.
 - `show` and `look` do not wait, and must not throw.
 
@@ -99,7 +103,8 @@ UDP multicast, for instance. The engine says things again, copes with what gets 
 ```ts
 interface Cast {
   send(text: string): void;                       // to everybody on the network who listens
-  on(fn: (text: string) => void): () => void;     // all that comes in, the own ones too if you like
+  // all that comes in, the own ones too if you like. state is that of an Around, and may be ignored
+  on(fn: (text: string) => void, state?: (no: '' | 'blocked' | 'offline') => void): () => void;
 }
 ```
 
@@ -145,6 +150,7 @@ A device that has said nothing for 9 seconds is gone. On a computer with several
 |---|---|
 | `g`, `v` | Game and version, from `About` |
 | `i`, `t` | The `id` of the room; how many times the host has changed. Of two texts for one room, the higher one counts |
+| `s` | When it was written, in milliseconds. With the same `t`, the higher one counts |
 | `c`, `n` | The code; the name |
 | `p`, `m` | How many are in it; how many can be |
 | `l` | `1` when it is locked |

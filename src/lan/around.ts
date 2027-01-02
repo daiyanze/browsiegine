@@ -1,6 +1,8 @@
 // How devices in one network let each other know of something before anybody has a code. A page cannot do that, so the program
 // around it has to bring the way. It touches no page: a server uses it as well.
 
+/** Why nobody can be seen at the moment: the player or the system does not allow it, there is no network, or '' if it works. */
+export type Blind = '' | 'blocked' | 'offline';
 /** One notice of each device, which all the others in the same network can see. The program around the game brings it. */
 export interface Around {
   /** Puts this up in place of what was there before, or takes it down with null. It is at most `LONGEST` bytes of UTF-8. */
@@ -8,15 +10,16 @@ export interface Around {
   /**
    * Tells what the others show, from now on and what is already there, and null when it is taken down or the device is gone.
    * `from` is any name for the one that shows it, the same as long as it does. The own notice is left out. Returns what stops it.
+   * `state`, for a way that knows, hears why nothing can be seen and '' when it works again.
    */
-  look(fn: (from: string, text: string | null) => void): () => void;
+  look(fn: (from: string, text: string | null) => void, state?: (no: Blind) => void): () => void;
 }
 /** For a way that only sends and gets single texts, such as UDP. They may get lost, come twice or in another order. */
 export interface Cast {
   /** To everybody in the network who listens. */
   send(text: string): void;
-  /** What comes in, the own ones too if that is easier. Returns what stops it. */
-  on(fn: (text: string) => void): () => void;
+  /** What comes in, the own ones too if that is easier. Returns what stops it. `state` is the same as for an `Around`. */
+  on(fn: (text: string) => void, state?: (no: Blind) => void): () => void;
 }
 
 /** So many bytes a notice has at most, so that it fits into one packet and into the record of a service of Bonjour. */
@@ -35,11 +38,13 @@ const MARK = 'syndroo1', MOST = 200;
 export function aroundCast(cast: Cast): Around {
   const own = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
   const say = (word: string) => cast.send(`${MARK} ${own} ${word}`);
-  const ears = new Set<(from: string, text: string | null) => void>(), others = new Map<string, { text: string; heard: number }>();
+  const ears = new Map<(from: string, text: string | null) => void, ((no: Blind) => void) | undefined>(), others = new Map<string, { text: string; heard: number }>();
+  let blind: Blind = '';
   let now: string | null = null, stop: (() => void) | null = null, timer: ReturnType<typeof setInterval> | undefined, soon: ReturnType<typeof setTimeout>[] = [], answer: ReturnType<typeof setTimeout> | undefined, ticked = 0, said = 0;
   /** In place of what was still to be said before. */
   const repeat = (word: string) => { for (const t of soon) clearTimeout(t); say(word); soon = TIMES.slice(1).map((ms) => setTimeout(() => say(word), ms)); };
-  const tell = (from: string, text: string | null) => { for (const fn of [...ears]) fn(from, text); };
+  const tell = (from: string, text: string | null) => { for (const fn of [...ears.keys()]) fn(from, text); };
+  const state = (no: Blind) => { if (no === blind) return; blind = no; for (const fn of [...ears.values()]) fn?.(no); };
   const heard = (all: string) => {
     if (typeof all !== 'string' || all.length > LONGEST + 50) return;
     const m = /^syndroo1 ([a-z0-9]{1,32}) (who|off|is ([^]+))$/.exec(all);
@@ -65,8 +70,8 @@ export function aroundCast(cast: Cast): Around {
   /** Nothing runs and nobody listens while nothing is shown and nobody looks. */
   const settle = () => {
     const on = now !== null || ears.size > 0;
-    if (on && !stop) { ticked = performance.now(); stop = cast.on(heard); timer = setInterval(tick, 1000); }
-    if (!on && stop) { stop(); stop = null; clearInterval(timer); }
+    if (on && !stop) { ticked = performance.now(); stop = cast.on(heard, state); timer = setInterval(tick, 1000); }
+    if (!on && stop) { stop(); stop = null; clearInterval(timer); blind = ''; }
   };
   return {
     show(text) {
@@ -76,11 +81,12 @@ export function aroundCast(cast: Cast): Around {
       said = performance.now();
       repeat(text === null ? 'off' : `is ${text}`);
     },
-    look(fn) {
+    look(fn, state) {
       // Each call has a place of its own, also with the same function.
       const ear = (from: string, text: string | null) => fn(from, text);
       for (const [from, o] of others) fn(from, o.text);
-      ears.add(ear);
+      if (blind) state?.(blind);
+      ears.set(ear, state);
       settle();
       for (const ms of TIMES) setTimeout(() => { if (ears.has(ear)) say('who'); }, ms);
       return () => { ears.delete(ear); if (!ears.size) others.clear(); settle(); };

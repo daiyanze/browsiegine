@@ -134,6 +134,36 @@ async function lists() {
   check('closed it is empty', !list.rooms.length);
 }
 
+/** An `Around` of a system that shows each change under another name, the new one first, and that says what is wrong. */
+async function systems() {
+  let see = null, say = null; const rows = [];
+  const around = { show() {}, look(fn, state) { see = fn; say = state; return () => {}; } };
+  const room = made(), beacon = new Beacon(room, { show: (t) => rows.push(t), look: () => () => {} }, { data: 1 }), list = new Nearby(around, about);
+  let told = 0; list.on('change', () => told++);
+  beacon.data = 2; beacon.data = 3;
+  see('n1', rows[0]); see('n2', rows[1]);
+  check('under a new name it is the same room', list.rooms.length === 1 && list.rooms[0].data === 2, JSON.stringify(list.rooms));
+  see('n1', rows[0]);
+  check('the old one said again does not count', list.rooms[0].data === 2);
+  see('n1', null);
+  check('nor does it take the room along', list.rooms.length === 1 && told === 2, String(told));
+  see('n3', rows[2]); see('n2', null);
+  check('and once more', list.rooms.length === 1 && list.rooms[0].data === 3);
+  const late = new Nearby({ show() {}, look(fn) { fn('n3', rows[2]); fn('n2', rows[1]); return () => {}; } }, about);
+  check('whoever finds both takes the later one, in any order', late.rooms.length === 1 && late.rooms[0].data === 3);
+  told = 0; say('blocked'); say('blocked');
+  check('the list says why it sees nothing', list.no === 'blocked' && told === 1);
+  say(''); check('and that it works again', list.no === '' && told === 2);
+  list.close(); say('offline'); check('closed it says nothing', told === 2);
+
+  let state = null; const cast = aroundCast({ send() {}, on(fn, s) { state = s; return () => {}; } }), one = new Nearby(cast, about);
+  state('offline'); const two = new Nearby(cast, about);
+  check('a way that only sends can say so too, also to who comes later', one.no === 'offline' && two.no === 'offline');
+  state(''); check('and both hear that it is over', !one.no && !two.no);
+  one.close(); two.close();
+  beacon.close();
+}
+
 async function server() {
   const net = network(), room = new ServerRoom({ ...about, seats: 2, code: 'SERV' }), list = new Nearby(net.around('me'), about), beacon = new Beacon(room, net.around('s'), { name: 'Living room' });
   check('a server shows its room', await until(() => brief(list) === 'SERV Living room 0/2'), brief(list));
@@ -199,5 +229,5 @@ async function real() {
   web.close();
 }
 
-await Promise.all([ways(), losses(), lists(), server(), real()]);
+await Promise.all([ways(), losses(), lists(), systems(), server(), real()]);
 process.exit(failures ? 1 : 0);

@@ -6,7 +6,7 @@ export type { Crowd, MatchRoom, Own, Rules } from './match';
 export { CROWD, Match } from './match';
 export type { GuestLine, GuestSide, HostSide, Meet, Why } from './meet';
 export { LanError, meet, meetServer, meetTabs, tidy } from './meet';
-export type { Around, Cast } from './around';
+export type { Around, Blind, Cast } from './around';
 export { aroundCast, aroundTabs, LONGEST } from './around';
 export type { BeaconAbout, Found, ShownRoom, Sign } from './nearby';
 export { Beacon, Nearby } from './nearby';

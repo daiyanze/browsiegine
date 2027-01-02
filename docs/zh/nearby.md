@@ -38,7 +38,7 @@ beacon.data = { map: 'sea' };      // 换了地图，别人的列表也跟着变
 import { Nearby } from 'syndroo/lan';
 
 const nearby = new Nearby(around, about);      // 用到 game 和 version
-nearby.on('change', draw);
+nearby.on('change', draw);                     // 列表变了，或者 nearby.no 变了
 draw(nearby.rooms);                            // 刚开始是空的，一般一秒内就有
 
 async function choose(id: string) {
@@ -58,6 +58,8 @@ async function choose(id: string) {
 | `no` | 现在为什么进不去：`full` 满了，`closed` 已经开始，`version` 版本不同，`''` 是能进 |
 | `data` | 房主的 `Beacon` 写的，没写是 `null` |
 
+`nearby.no` 说明为什么一个都看不到：`blocked` 是玩家或系统不允许访问本地网络，`offline` 是没有网络，`''` 是正常，或者外面的程序说不出来。变化时也触发 `change`。列表空着时先看它，再决定显示“附近没有房间”还是“请打开本地网络权限”。
+
 - 满了、已经开始、版本不同的房间也在列表里，好告诉玩家为什么进不去。不想显示就按 `no` 去掉。别的游戏的房间不会出现。
 - 每个房间的位置不变，新来的排在最后，所以手柄选中的那一行不会乱跳。记住选中的是 `id`，不要记第几行。
 - 房主走了，换人接着当时，这个房间可能会从列表里消失几秒再回来，位置和 `id` 都不变。
@@ -76,7 +78,7 @@ async function choose(id: string) {
 ```ts
 interface Around {
   show(text: string | null): void;
-  look(fn: (from: string, text: string | null) => void): () => void;
+  look(fn: (from: string, text: string | null) => void, state?: (no: '' | 'blocked' | 'offline') => void): () => void;
 }
 ```
 
@@ -84,11 +86,13 @@ interface Around {
 |---|---|
 | `show(text)` | 让同一个网络里的人看到这段文字，代替之前那段。`null` 是撤下来 |
 | `look(fn)` | 别人的文字出现或变了，就调用 `fn(from, text)`；撤下或设备不见了，调用 `fn(from, null)`。已经在的也要告诉。返回的函数用来停下 |
-| `from` | 随便一个名字，能分清是哪台设备登的就行，登着的时候不要变。Bonjour 里用服务名 |
+| `state` | 可以不理它。知道用不了时调用 `state('blocked')` 或 `state('offline')`，好了再调用 `state('')` |
+| `from` | 随便一个名字，能分清是哪一条就行。Bonjour 里用服务名 |
 
 - 一段文字最多 1000 字节（UTF-8，`LONGEST`），内容原样送到，不用看懂。
 - 放进 Bonjour 的 TXT 记录时要切开：每一条连同键名最多 255 字节，而且不要从一个字的中间切，或者按字节拼回去再解码。
-- 自己登的不要告诉自己。
+- 自己登的不要告诉自己，换过的旧名字也算。
+- 内容变了可以换一个名字登：先登新的，再撤旧的。旧安卓读不到同名服务的变化，只能这样做。`Nearby` 按房间的 `id` 合并，两条都在时用后写的那条，先收到哪一条都一样，房间不会闪一下或出现两次。
 - 网页被关掉或重新加载时，外面的程序要自己撤下来，网页那时可能来不及说。
 - `show` 和 `look` 不等待，也不要抛出错误。
 
@@ -99,7 +103,8 @@ interface Around {
 ```ts
 interface Cast {
   send(text: string): void;                       // 发给网络里所有在听的人
-  on(fn: (text: string) => void): () => void;     // 收到的每一条，自己发的也可以给
+  // 收到的每一条，自己发的也可以给。state 和 Around 的一样，可以不理它
+  on(fn: (text: string) => void, state?: (no: '' | 'blocked' | 'offline') => void): () => void;
 }
 ```
 
@@ -145,6 +150,7 @@ const around = aroundCast({
 |---|---|
 | `g`、`v` | 游戏和版本，来自 `About` |
 | `i`、`t` | 房间的 `id`；换过几次房主，同一个房间有两条时大的算数 |
+| `s` | 什么时候写的，毫秒。`t` 一样时大的算数 |
 | `c`、`n` | 房间码；名字 |
 | `p`、`m` | 现在几个人；最多几个人 |
 | `l` | 是 `1` 时关着门 |
