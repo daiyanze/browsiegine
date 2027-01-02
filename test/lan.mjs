@@ -393,7 +393,7 @@ async function write(browser, at) {
   check('chat: a digit says a quick line', true);
 
   await guest.click('#talk');
-  await guest.locator('#voices button').click();
+  await guest.locator('#voices .plain:first-of-type').click();
   check('chat: who is blocked is gone from the chat and the voice', !(await lines(guest)).some((l) => l.startsWith('Player 1')) && await guest.evaluate(() => duo().voice().speakers[0].muted));
   await host.keyboard.press('Digit1');
   await guest.waitForTimeout(300);
