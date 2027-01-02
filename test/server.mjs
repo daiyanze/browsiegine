@@ -15,13 +15,13 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 const { Chat, Match, meetServer, Room } = await import('../src/lan/index.ts');
 
 /** A server with one room, and what a test does to its lines: cut them, or let nothing out. */
-function serve(about) {
+function serve(about, way = {}) {
   const room = new ServerRoom(about), lines = [];
   const web = Bun.serve({
     port: 0, hostname: '127.0.0.1',
     fetch: (req, s) => (s.upgrade(req, { data: {} }) ? undefined : new Response('', { status: 404 })),
     websocket: {
-      open(ws) { const l = { ws, stuck: false, sent: [] }; lines.push(l); ws.data.end = room.enter({ send: (d) => { l.sent.push(d); ws.send(JSON.stringify(d)); }, close: () => ws.close(), behind: () => l.stuck }); },
+      open(ws) { const l = { ws, stuck: false, sent: [] }; lines.push(l); ws.data.end = room.enter({ send: (d) => { l.sent.push(d); ws.send(JSON.stringify(d)); }, close: () => ws.close(), behind: () => l.stuck, ...way.text && { text: (d) => { l.sent.push(JSON.parse(d)); ws.send(d); } }, ...way.bytes && { bytes: (d) => { l.sent.push(d); ws.send(d); } } }); },
       message(ws, m) { let d = null; try { d = JSON.parse(m); } catch { /* It is nothing. */ } ws.data.end.heard(d); },
       close(ws) { ws.data.end.lost(); },
     },
@@ -90,6 +90,38 @@ const cases = {
     check('the end of the match stops the rules', g.t === t && await until(() => rooms[0].round === null));
     for (const f of stops) f();
     s.stop();
+  },
+  async 'many on one server'() {
+    for (const way of [{ text: true }, { text: true, bytes: true }]) {
+      const name = way.bytes ? 'as bytes' : 'as text', N = 24;
+      const s = serve({ ...base, seats: N }, way), about = { ...base, meet: s.meet }, rooms = [];
+      for (let i = 0; i < N; i++) rooms.push(await Room.join('ROOM', about));
+      const g = { t: 0, all: rooms.map((_, id) => ({ id, x: id * 10, hops: 0, name: `N${id}` })), score: { deep: { n: 0 } }, shots: [] }, past = new Map();
+      const match = s.room.play({ every: 3, grain: { x: 0.01 }, step: (by) => { g.t++; for (const p of g.all) { p.x += 0.1234; p.hops += by[p.id]?.hop ? 1 : 0; } if (g.t % 20 === 0) { g.score.deep.n += 7; match.tell(g.t); } if (g.t % 9 === 0) { g.shots.push({ id: g.t, x: g.t / 7 }); if (g.shots.length > 4) g.shots.shift(); } if (g.t % 3 === 0) past.set(g.t, JSON.stringify(g.all.map((p) => p.hops)) + g.score.deep.n + g.shots.map((x) => x.id)); }, save: () => g, check: (i) => (i && typeof i === 'object' ? i : null), hold: () => ({}) });
+      const hops = Array(N).fill(0), steps = Array(N).fill(0), told = rooms.map(() => []); let on = true;
+      const ms = rooms.map((r, i) => new Match(r, { grain: { x: 0.01 }, read: () => { const hop = on && steps[i]++ % 31 === 5; if (hop) hops[i]++; return hop ? { hop } : {}; }, step() {}, save: () => null, told: (e) => told[i].push(e), glide: ['x'] })), stops = ms.map((m) => steady(60, () => m.step()));
+      await until(() => ms.every((m) => m.state()?.t > 90));
+      const same = () => ms.every((m) => { const x = m.state(), n = m.newest, y = m.pure.get(n); return x && past.get(n) === JSON.stringify(y.all.map((p) => p.hops)) + y.score.deep.n + y.shots.map((x) => x.id); });
+      check(`${name}: everybody has what the server has`, same());
+      // What a game does to what it gets to draw is its own business.
+      for (const m of ms) { const x = m.state(); x.score.deep.n = -1; x.all.length = 0; }
+      const size = (l) => l.sent.filter((m) => m instanceof Uint8Array || m.b).slice(-20).map((m) => m.byteLength ?? m.b.length);
+      const sizes = size(s.lines[0]);
+      check(`${name}: and it is small`, sizes.length === 20 && Math.max(...sizes) < 180 && (s.lines[0].sent.some((m) => m instanceof Uint8Array)) === !!way.bytes, sizes.join());
+      // Some get nothing for a moment, one of them for longer than the server remembers.
+      const t = g.t; for (const i of [3, 4]) s.lines[i].stuck = true;
+      await until(() => g.t > t + 30); s.lines[3].stuck = false; await until(() => g.t > t + 150); s.lines[4].stuck = false;
+      // And one gets rubbish.
+      s.room.send(5, new Uint8Array([2, 0xff, 0x12, 0x34]).buffer); s.room.send(5, new Uint8Array([2]).buffer); s.room.send(5, new Uint8Array([9, 1]).buffer);
+      check(`${name}: whoever missed something catches up`, await until(() => ms.every((m) => m.newest > t + 160 && !m.waiting)) && same(), ms.map((m) => m.newest - t).join());
+      on = false; const end = g.t;
+      await until(() => g.t > end + 40);
+      check(`${name}: what one did once counts once`, g.all.map((p) => p.hops).join() === hops.join() && hops[0] > 4, `${g.all.map((p) => p.hops)} and ${hops}`);
+      const right = (l, from = 0) => l.every((n, k) => (k ? n === l[k - 1] + 20 : n >= from));
+      check(`${name}: and what happened is told once, in order`, told.every((l, i) => i === 4 ? new Set(l).size === l.length : l.length > 8 && right(l)), JSON.stringify(told.find((l) => !right(l)) ?? told[0]));
+      for (const f of stops) f();
+      s.stop();
+    }
   },
   async 'one that says nothing'() {
     const s = serve(base), mute = [];
