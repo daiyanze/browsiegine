@@ -13,6 +13,9 @@ const GIVE = 0.4;
 const STEP = 0.85;
 /** Pixels that a list has to be pulled down to be loaded anew. */
 const PULLED = 60;
+/** Seconds in which a thrown list loses most of its speed, as on an iPhone, and the pixels a second from which it counts as thrown. */
+const COAST = 0.5;
+const FLUNG = 150;
 const pagers = new WeakMap<Element, Pager>();
 /** Those that wait for the keys of the same `Controls`. */
 const sharing = new WeakMap<Controls<any>, Set<Pager>>();
@@ -41,7 +44,7 @@ export class Pager {
   /** How many there are. */
   get pages(): number { return this.list ? 1 + Math.ceil(Math.max(0, this.last - 0.02)) : Math.max(1, this.how.of?.() ?? this.box.children.length); }
   /** Whether the pages are moving, by themselves or with a finger. */
-  get moving(): boolean { return this.frame !== 0 || !!this.swipe?.busy; }
+  get moving(): boolean { return this.frame !== 0 || this.coasts || !!this.swipe?.busy; }
   /** Which way they turn: 'x' to the side, 'y' up and down. */
   readonly way: Way;
   /** Whether it is a list that scrolls. */
@@ -62,6 +65,10 @@ export class Pager {
   private asking = false;
   private whole = false;
   private loading = false;
+  /** Looks after a list from a touch until it is still: whether it does, whether a finger is on it, and whether this moves it. */
+  private watch = 0;
+  private touched = false;
+  private coasts = false;
   private offs: (() => void)[] = [];
 
   /**
@@ -170,7 +177,7 @@ export class Pager {
 
   private get able(): boolean { return (!this.how.on || this.how.on()) && this.box.getClientRects().length > 0; }
   private clamp(n: number): number { return Math.max(0, Math.min(this.pages - 1, Math.round(n) || 0)); }
-  private stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; }
+  private stop(): void { cancelAnimationFrame(this.frame); cancelAnimationFrame(this.watch); this.frame = this.watch = 0; this.coasts = false; }
   /** All that a list can scroll, in pages, and how far it has, in pixels. */
   private get last(): number { const { box } = this; return Math.max(0, this.way === 'x' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight) / this.wide; }
   private get scroll(): number { return this.way === 'x' ? this.box.scrollLeft : this.box.scrollTop; }
@@ -191,6 +198,7 @@ export class Pager {
     const other = to !== this.to;
     this.to = to;
     this.goal = goal;
+    if (this.watch) this.stop();
     if (!this.swipe?.busy) this.run();
     // The page is there at once, so that the focus can go to it.
     if (other) this.put(this.where);
@@ -236,11 +244,47 @@ export class Pager {
   private near(at: number): number { const { last } = this; return at >= last - 0.02 ? this.pages - 1 : this.clamp(at); }
   /** The browser moves it, which no page can do as well. This only keeps count, and steps back when a finger or the wheel takes over. */
   private scrolls(listen: <K extends keyof WindowEventMap>(el: EventTarget, type: K, fn: (e: WindowEventMap[K]) => void, passive: boolean) => void): void {
-    const { box, way } = this, halt = () => { if (!this.frame) return; this.stop(); this.speed = 0; this.scrolled(true); };
+    const { box, way } = this, halt = () => { const { moving } = this; cancelAnimationFrame(this.watch); this.watch = 0; if (!moving) return; this.stop(); this.speed = 0; this.scrolled(true); };
     listen(box, 'scroll', () => { if (!this.frame) this.scrolled(true); this.grow(); }, true);
-    listen(box, 'touchstart', halt, true);
+    listen(box, 'touchstart', (e) => { halt(); this.follow(e); }, true);
     listen(box, 'wheel', (e) => { halt(); if (way === 'x' && Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.ctrlKey) box.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); }, true);
     if (this.how.fresh && way === 'y') this.pullable(listen);
+  }
+  /**
+   * A list that is thrown goes on by itself. Browsers see to that, but not in every app that shows pages, and some stop when the list grows
+   * meanwhile. Where it stands still though it was quick, this goes on with the same speed.
+   */
+  private follow(e: TouchEvent): void {
+    cancelAnimationFrame(this.watch);
+    let was = this.scroll, at = was, then = 0, v = 0, idle = 0;
+    this.touched = true;
+    const el = e.target!, up = (u: Event) => { if ((u as TouchEvent).targetTouches.length) return; this.touched = false; for (const t of ['touchend', 'touchcancel']) el.removeEventListener(t, up); if (u.type === 'touchcancel' && !this.coasts) { cancelAnimationFrame(this.watch); this.watch = 0; } };
+    for (const t of ['touchend', 'touchcancel']) el.addEventListener(t, up, { passive: true });
+    const look = (now: number): void => {
+      const dt = then ? Math.min(0.05, Math.max(0.001, (now - then) / 1000)) : 1 / 60, is = this.scroll, by = is - was, most = this.last * this.wide, ends = (v < 0 && is <= 0.5) || (v > 0 && is >= most - 1);
+      then = now;
+      was = is;
+      if (this.coasts) {
+        if (ends || Math.abs(v) < 15) { this.stop(); this.scrolled(true); return; }
+        // By others, such as a program that leads elsewhere.
+        if (Math.abs(is - at) > 2) at = is;
+        at = clamp(at + v * COAST * (1 - Math.exp(-dt / COAST)), 0, most);
+        v *= Math.exp(-dt / COAST);
+        if (this.way === 'x') this.box.scrollLeft = at; else this.box.scrollTop = at;
+        was = at;
+      } else {
+        // While a finger rests, its speed is forgotten. Afterwards what counts is how fast it was before it stood still.
+        idle = by || this.touched ? 0 : idle + 1;
+        if (!idle) v += (by / dt - v) * (1 - Math.exp(-dt / 0.04));
+        if (idle > 2) {
+          if (Math.abs(v) < FLUNG || ends) { this.watch = 0; return; }
+          this.coasts = true;
+          at = is;
+        }
+      }
+      this.watch = requestAnimationFrame(look);
+    };
+    this.watch = requestAnimationFrame(look);
   }
   private scrolled(hand: boolean): void {
     this.measure();
