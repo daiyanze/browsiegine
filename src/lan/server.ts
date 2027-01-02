@@ -4,6 +4,7 @@ import { type MatchRoom, Match, type Rules } from './match';
 import { key, type Why } from './meet';
 import type { Sign } from './nearby';
 import { BIG, clean, FRESH, type Hearer, isPart, newId, type Note, type Part, type Pass, SILENT, type Seat } from './room';
+import { Voices } from './voices';
 import { type Knock, type Parcel, unwrap, wrap } from './wire';
 
 export interface ServerAbout {
@@ -100,6 +101,8 @@ export class ServerRoom implements MatchRoom {
   private listeners: { [K in keyof ServerEvents]: Set<ServerEvents[K]> } = { seats: new Set(), said: new Set() };
   private parts = new Map<Part, Hearer>();
   private named: string;
+  /** Many voices go by way of this room, see voices.ts. */
+  private voices = new Voices((to, d) => this.sendAll(to, { k: 'call', from: NOBODY, d }, true));
 
   constructor(private about: ServerAbout) { this.named = about.code ?? ''; }
 
@@ -170,6 +173,7 @@ export class ServerRoom implements MatchRoom {
     for (const g of this.guests.values()) { this.send(g.id, { k: 'bye', how: 'left' }); g.line.close(); }
     this.guests.clear();
     this.since.clear();
+    this.voices.close();
     this.all = [];
     for (const part of [...this.parts.values()]) part.over();
     this.emit('seats', this.all);
@@ -201,6 +205,7 @@ export class ServerRoom implements MatchRoom {
   private drop(g: Guest, lost = false): void {
     if (this.guests.get(g.id) !== g) return;
     this.guests.delete(g.id);
+    this.voices.gone(g.id);
     g.line.close();
     if (!g.in) return;
     if (this.about.back && lost) {
@@ -231,7 +236,7 @@ export class ServerRoom implements MatchRoom {
       }
       this.send(g.id, { ...this.word('hello'), you: g.id, key: this.keys[g.id] });
       this.tellSeats();
-    } else if (m.k === 'say' || isPart(m.k)) { if (JSON.stringify(m).length > BIG) return; m.from = g.id; this.pass(m, fast); }
+    } else if (m.k === 'say' || isPart(m.k)) { if (JSON.stringify(m).length > BIG) return; m.from = g.id; if (m.k !== 'call' || !this.voices.heard(g.id, m.d)) this.pass(m, fast); }
     else if (m.k === 'pong') { if (seat) seat.ping = Math.round(performance.now() - g.asked); }
     else if (m.k === 'away') { if (seat && seat.away !== !!m.on) { seat.away = !!m.on; this.tellSeats(); } }
     else if (m.k === 'bye') this.drop(g, m.page === true);

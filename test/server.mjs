@@ -133,6 +133,20 @@ const cases = {
     check('who is silent for long is out', await until(() => !s.room.seats.length, 19000) && performance.now() - from > 14000 && mute.at(-1) === 'closed');
     s.stop();
   },
+  async 'voices by way of the server'() {
+    const s = serve({ ...base, seats: 64 }), got = Array.from({ length: 12 }, () => []), ends = got.map((g, i) => { const e = s.room.enter({ send: (d) => g.push(d), close() {} }); e.heard({ line: 1, ...base }); e.heard({ n: { k: 'hello', name: `V${i}` } }); return e; });
+    const call = (i, d) => ends[i].heard({ n: { k: 'call', to: -1, d } }), heard = (i) => got[i].map((m) => m.d?.n ?? m.n).filter((n) => n?.k === 'call' && n.d.t === 'heard').flatMap((n) => n.d.all);
+    ends.forEach((_, i) => call(i, { t: 'at', channel: i < 10 ? 'red' : 'blue', mic: true }));
+    for (let n = 0; n < 4; n++) { for (let i = 0; i < 12; i++) call(i, { t: 'said', n: n * 3, d: ['a', 'b', `${i}`] }); await wait(70); }
+    for (const d of [{ t: 'said' }, { t: 'said', n: -1, d: ['a'] }, { t: 'said', n: 1, d: [1] }, { t: 'said', n: 1, d: ['x'.repeat(5000)] }, { t: 'said', n: 1, d: Array(50).fill('a') }]) call(10, d);
+    await wait(100);
+    const who = (i) => [...new Set(heard(i).map(([id]) => id))].sort((a, b) => a - b).join();
+    check('voices only go to those in the same channel, and to six at once at most', who(9) === '0,1,2,3,4,5' && who(10) === '10,11' && who(11) === '10,11', [9, 10, 11].map(who).join(' / '));
+    check('no bit of them is missing or comes twice', [0, 3].every((id) => heard(9).filter((a) => a[0] === id).flatMap(([, n, d]) => d.map((b, k) => `${n + k}${b}`)).join() === Array.from({ length: 12 }, (_, k) => `${k}${['a', 'b', id][k % 3]}`).join()), JSON.stringify(heard(9).filter((a) => a[0] === 3)));
+    call(11, { t: 'at', channel: '', mic: false }); const was = heard(11).length; await wait(450); call(10, { t: 'said', n: 90, d: ['z'] }); await wait(100);
+    check('whoever has left the channel hears nothing more', heard(11).length === was && !got.slice(0, 10).some((_, i) => who(i).includes('10')));
+    s.stop();
+  },
   async 'nobody there'() {
     check('no server at the address', (await why(Room.join('ROOM', { ...base, meet: meetServer('http://127.0.0.1:9') }))) === 'offline');
     check('a page cannot open a room there', (await why(Room.open({ ...base, meet: meetServer('http://127.0.0.1:9') }))) === 'unsupported');

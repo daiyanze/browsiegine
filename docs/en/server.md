@@ -74,7 +74,7 @@ room.on('said', (from, data) => { if (from === room.lead && data?.begin) begin(d
 - `meetServer` connects to `address/code`. One server can have many rooms and picks one by the code. When there is none, it answers `{ no: 'unknown' }`.
 - It need not be a WebSocket: write a `Meet` of your own and add `server: true` to what `join` gives back.
 - Coming back after dropping out works as always, with `back` on both sides. `handover` does nothing on a server, as there is no host to follow.
-- Voices still go straight from player to player and not through the server, so only people on one network hear each other. `SharedMods` needs a player who is the host and does not work on a server yet.
+- Voices go straight from player to player and not through the server, so only people on one network hear each other. With more than 8 in one channel the server passes them on, see [Talking](lan.md#talking). `SharedMods` needs a player who is the host and does not work on a server yet.
 
 ## Many in one round
 
