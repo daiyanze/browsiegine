@@ -242,7 +242,7 @@ export class ServerRoom implements MatchRoom {
     this.fresh = how?.fresh ?? null;
     if (!fn) { this.beat?.(); this.beat = null; }
     const own = how?.round ?? null;
-    if (own !== this.own) { this.own = own; this.spread(); }
+    if (own !== this.own) { this.own = own; this.spread(); this.stir(); }
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 

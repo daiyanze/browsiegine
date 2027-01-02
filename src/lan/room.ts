@@ -677,7 +677,7 @@ export class Room {
     this.swap = swap;
     this.fresh = how?.fresh ?? null;
     const own = how?.round ?? null;
-    if (own !== this.own) { this.own = own; if (this.host) this.spread(); }
+    if (own !== this.own) { this.own = own; if (this.host) this.spread(); this.stir(); }
     if (fn) for (const [from, note] of this.early.splice(0)) fn(from, note);
   }
 

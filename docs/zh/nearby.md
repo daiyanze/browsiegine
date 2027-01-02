@@ -24,6 +24,7 @@ beacon.data = { map: 'sea' };      // 换了地图，别人的列表也跟着变
 |---|---|
 | `name` | 列表里显示的名字。不写就是房主的名字 |
 | `data` | 列表里还想显示的东西，比如地图。纯数据，写成 JSON 最多 500 字节，太大会抛出错误。要换就整个换掉，只改里面的不算 |
+| `hidden` | 写 `true` 就先不让别人看到，改回 `false` 又出现。适合做“公开 / 只凭房间码”的开关 |
 | `close()` | 不让别人看到了，房间照常开着。房间结束时会自己关 |
 
 - 人数、满了、关门、换房间码、换房主，都会自己更新。
@@ -56,9 +57,21 @@ async function choose(id: string) {
 | `code` | 交给 `Room.join` |
 | `name`、`people`、`seats` | 名字、现在几个人、最多几个人 |
 | `no` | 现在为什么进不去：`full` 满了，`closed` 已经开始，`version` 版本不同，`''` 是能进 |
+| `playing` | 是不是正在玩。`no` 是空的、`playing` 是真，就是能中途加入（规则里写了 `late`） |
+| `served` | 是不是[服务器](server.md)开的，人走光了房间还在 |
 | `data` | 房主的 `Beacon` 写的，没写是 `null` |
 
-`nearby.no` 说明为什么一个都看不到：`blocked` 是玩家或系统不允许访问本地网络，`offline` 是没有网络，`''` 是正常，或者外面的程序说不出来。变化时也触发 `change`。列表空着时先看它，再决定显示“附近没有房间”还是“请打开本地网络权限”。
+`nearby.no` 说明为什么一个都看不到：`blocked` 是玩家或系统不允许访问本地网络，`offline` 是没有网络，`''` 是正常，或者外面的程序说不出来。`nearby.searching` 在开头 3 秒是真，这时列表空着不代表没有房间。它们变化时也触发 `change`。
+
+列表空着时按这个顺序决定显示什么：
+
+<!-- given: import type { Nearby } from 'syndroo/lan'; declare const nearby: Nearby, show: (text: string) => void; -->
+```ts
+if (nearby.no === 'blocked') show('请允许访问本地网络');
+else if (nearby.no === 'offline') show('没有连上网络');
+else if (nearby.searching) show('正在找附近的房间');
+else show('附近没有房间，可以自己开一个，或者输入房间码');
+```
 
 - 满了、已经开始、版本不同的房间也在列表里，好告诉玩家为什么进不去。不想显示就按 `no` 去掉。别的游戏的房间不会出现。
 - 每个房间的位置不变，新来的排在最后，所以手柄选中的那一行不会乱跳。记住选中的是 `id`，不要记第几行。
@@ -110,19 +123,24 @@ interface Cast {
 
 电脑上的 Node 或 Electron 可以这样写：
 
-<!-- given: declare function createSocket(o: { type: 'udp4'; reuseAddr: boolean }): { on(e: 'message', fn: (d: { toString(): string }) => void): void; on(e: 'error', fn: () => void): void; bind(port: number, fn: () => void): void; addMembership(g: string): void; setMulticastTTL(n: number): void; send(t: string, port: number, to: string, fn: () => void): void }; -->
+<!-- given: declare const addresses: string[]; declare function createSocket(o: { type: 'udp4'; reuseAddr: boolean }): { on(e: 'message', fn: (d: { toString(): string }) => void): void; on(e: 'error', fn: () => void): void; bind(port: number, fn: () => void): void; addMembership(g: string, at: string): void; setMulticastInterface(at: string): void; setMulticastTTL(n: number): void; send(t: string, port: number, to: string, fn: () => void): void }; -->
 ```ts
 import { aroundCast } from 'syndroo/lan';         // 服务器上从 syndroo/server 引入
 
 const GROUP = '239.255.47.13', PORT = 47129;      // 换成你自己的
 const ears = new Set<(text: string) => void>();
-const socket = createSocket({ type: 'udp4', reuseAddr: true });   // 来自 node:dgram
-socket.on('message', (d) => { for (const fn of [...ears]) fn(d.toString()); });
-socket.on('error', () => {});
-socket.bind(PORT, () => { socket.addMembership(GROUP); socket.setMulticastTTL(1); });
+
+// 每块网卡一个。addresses 是自己在局域网里的地址，从 node:os 的 networkInterfaces() 里取
+const sockets = addresses.map((address) => {
+  const socket = createSocket({ type: 'udp4', reuseAddr: true });   // 来自 node:dgram
+  socket.on('message', (d) => { for (const fn of [...ears]) fn(d.toString()); });
+  socket.on('error', () => {});
+  socket.bind(PORT, () => { socket.addMembership(GROUP, address); socket.setMulticastInterface(address); socket.setMulticastTTL(1); });
+  return socket;
+});
 
 const around = aroundCast({
-  send: (text) => socket.send(text, PORT, GROUP, () => {}),
+  send: (text) => { for (const s of sockets) s.send(text, PORT, GROUP, () => {}); },
   on: (fn) => { ears.add(fn); return () => ears.delete(fn); },
 });
 ```
@@ -135,7 +153,12 @@ const around = aroundCast({
 | `off` | 我撤下来了 |
 | `who` | 我刚开始找，谁登着就说一声。收到的人在 0.2 秒内回答 |
 
-9 秒没听到一台设备的声音，就当它不在了。电脑有几块网卡时，上面的写法只用系统选的那一块。
+9 秒没听到一台设备的声音，就当它不在了。
+
+- 电脑常有几块网卡（网线、虚拟机、VPN），只用系统选的那一块，常常会选错，所以每块都要发。同一条收到几次没关系。
+- 换了网络以后地址会变，要关掉旧的重新建。
+- 安卓上收组播要拿 `MulticastLock`（权限 `CHANGE_WIFI_MULTICAST_STATE`），不找了就放掉，它费电。
+- Windows 防火墙第一次会问玩家，没允许就收不到。
 
 ### 手机上的权限
 
@@ -154,6 +177,7 @@ const around = aroundCast({
 | `c`、`n` | 房间码；名字 |
 | `p`、`m` | 现在几个人；最多几个人 |
 | `l` | 是 `1` 时关着门 |
+| `r`、`b` | 是 `1` 时正在玩；是 `1` 时由服务器开着 |
 | `d` | `data` |
 
 ## 试一试

@@ -111,6 +111,13 @@ async function lists() {
   two.be({ sign: { ...two.sign, door: false } });
   check('without a door it is not to be seen', await until(() => list.rooms.length === 1));
   two.be({ sign: { ...two.sign, door: true } }); await until(() => list.rooms.length === 2);
+  second.hidden = true;
+  check('hidden for a while', await until(() => list.rooms.length === 1) && !second.closed);
+  second.hidden = false; await until(() => list.rooms.length === 2);
+  check('and back in its place', list.rooms[1].id === 'room2' && !list.rooms[1].playing && !list.rooms[1].served);
+  two.be({ round: 0 });
+  check('one may come in though a match is on', await until(() => list.rooms[1]?.playing) && list.rooms[1].no === '');
+  two.be({ round: null }); await until(() => !list.rooms[1]?.playing);
   second.close();
   check('a room can hide', await until(() => list.rooms.length === 1) && second.closed);
   let much = 0;
@@ -154,7 +161,9 @@ async function systems() {
   told = 0; say('blocked'); say('blocked');
   check('the list says why it sees nothing', list.no === 'blocked' && told === 1);
   say(''); check('and that it works again', list.no === '' && told === 2);
-  list.close(); say('offline'); check('closed it says nothing', told === 2);
+  const began = list.searching; say('blocked'); const blind = list.searching; say(''); told = 0;
+  check('it says for how long an empty list means nothing', began && !blind && list.searching && await until(() => told === 1, 4000) && !list.searching);
+  list.close(); say('offline'); check('closed it says nothing', told === 1 && !list.searching);
 
   let state = null; const cast = aroundCast({ send() {}, on(fn, s) { state = s; return () => {}; } }), one = new Nearby(cast, about);
   state('offline'); const two = new Nearby(cast, about);
@@ -171,6 +180,9 @@ async function server() {
   const first = join('Ann'); join('Bo');
   check('who comes in is counted', await until(() => brief(list) === 'SERV Living room 2/2 full'), brief(list));
   first.lost(); await until(() => list.rooms[0]?.people === 1);
+  const match = room.play({ step() {}, save: () => 1, late: true }, { round: 1 });
+  check('a server is said to be one, and that it plays', await until(() => list.rooms[0]?.playing) && list.rooms[0].served && list.rooms[0].no === '', JSON.stringify(list.rooms));
+  match.end(); check('the match is over', await until(() => list.rooms[0]?.playing === false));
   await room.lock(); check('locked', await until(() => list.rooms[0]?.no === 'closed'));
   await room.lock(false); room.code = 'NEWC'; check('a new code', await until(() => brief(list) === 'NEWC Living room 1/2'), brief(list));
   room.close(); check('closed it is gone', await until(() => !list.rooms.length) && beacon.closed);
