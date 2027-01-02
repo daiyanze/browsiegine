@@ -49,12 +49,14 @@ export class Menu {
 
   /** At the edge of a page of a `Pager` that is the same height on the next one. */
   private next(root: HTMLElement, at: HTMLElement, way: [number, number]): HTMLElement | undefined {
-    const all = this.list(root), pager = way[0] ? pagerOf(at) : undefined;
+    const all = this.list(root), side = way[0] !== 0, pager = pagerOf(at, side ? 'x' : 'y');
     if (!pager || !root.contains(pager.box)) return ahead(all, at, way);
     const mine = (e: HTMLElement) => pager.box.contains(e), to = ahead(all.filter(mine), at, way);
-    if (to || !pager.turn(way[0], true)) return to ?? ahead(all.filter((e) => !mine(e)), at, way);
-    const y = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }, x = (e: HTMLElement) => e.getBoundingClientRect().left * way[0];
-    return this.list(root).filter(mine).sort((a, b) => Math.abs(y(a) - y(at)) - Math.abs(y(b) - y(at)) || x(a) - x(b))[0];
+    if (to || !pager.turn(way[0] || way[1], true)) return to ?? ahead(all.filter((e) => !mine(e)), at, way);
+    const mid = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return side ? r.top + r.height / 2 : r.left + r.width / 2; }, near = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return side ? r.left * way[0] : r.top * way[1]; };
+    const row = mid(at);
+    // To the side the same height comes first, up and down the row that is closest.
+    return this.list(root).filter(mine).sort((a, b) => (side ? Math.abs(mid(a) - row) - Math.abs(mid(b) - row) || near(a) - near(b) : near(a) - near(b) || Math.abs(mid(a) - row) - Math.abs(mid(b) - row)))[0];
   }
   private now(): HTMLElement | null {
     const root = this.open();
@@ -72,16 +74,19 @@ export class Menu {
     return el;
   }
   private start(root: HTMLElement): HTMLElement | undefined {
-    const { last } = this;
-    if (!last) return this.first(root);
+    // Of a list only what it shows, or it would jump back.
+    const { last } = this, all = this.list(root), there = all.filter((e) => { const p = pagerOf(e); return !p?.list || p.shows(e); }), some = there.length ? there : all;
+    if (!last) return some.find((e) => 'first' in e.dataset) ?? some[0];
     const far = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - last.x, r.top + r.height / 2 - last.y); };
-    return this.list(root).sort((a, b) => far(a) - far(b))[0];
+    return some.sort((a, b) => far(a) - far(b))[0];
   }
   private focus(el: HTMLElement | undefined): void {
     if (!el) return;
     el.focus({ preventScroll: true });
+    const pager = pagerOf(el);
+    if (pager?.list) return pager.see(el);
     // A page that is still coming must not be pulled in.
-    if (!pagerOf(el)?.moving) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!pager?.moving) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   private scroller(from: HTMLElement, root: HTMLElement): HTMLElement {
     for (let el: HTMLElement | null = from; el && el !== root; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;

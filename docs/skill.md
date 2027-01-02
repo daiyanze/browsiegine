@@ -25,7 +25,7 @@ The engine is young and its API changes between versions, so do not write it fro
 - **Taps that get lost or count twice.** With `Keys`, call `flush` at the end of every step, inside `loop.steps`.
 - **No sound.** Browsers allow it only after a press, so call `wake` where the game handles a click, a touch or a key.
 - **Marking the chosen button by hand.** For one of several, such as the hero, the level or the map, use a `Choice`. It marks, locks and remembers, and a value from an old save that is gone does no harm.
-- **Swipes that press what is under the finger, and pages that jump.** Put pages in a `Pager`. It follows the finger, slides, and turns with wheel, keys and gamepad as well. For a swipe as an action of the game, give it `swipe: 'left'` in `Controls`.
+- **Swipes that press what is under the finger, and pages that jump.** Put pages in a `Pager`. It follows the finger, slides, and turns with wheel, keys and gamepad as well. For a swipe as an action of the game, give it `swipe: 'left'` in `Controls`, and for a tap or a held finger `touch`. A map that one pinches is a `Zoom`, things that one drags a `Drag`, a long list a `Pager` with `list`; do not write these by hand, or keys and gamepads are left out.
 - **Keys that are only told once, or written out by hand.** Players choose their own and change devices. Give every game a `Guide`, with a button that has `data-guide-open` on the title and the pause page.
 - **A blurred or wrongly scaled picture.** Size the canvas with `fillWindow` and scale by what it returns.
 - **Stuttering on weak phones.** Call `autoSharp()` once in a 2D game, or call `stage.ease(ms)` for every picture in 3D. The canvas is then sized again on `resize`, so never keep its size or the result of `fillWindow` from before.

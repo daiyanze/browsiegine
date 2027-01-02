@@ -92,6 +92,7 @@ const controls = new Controls({
 - It counts as soon as its side is clear, before the finger is up. Each swipe counts once and is never held.
 - On a touch screen the hint of an action with `swipe` is an arrow, such as ↑.
 - Do not put `Thumbs` and `swipe` on the same place: a thumb that pushes the stick would also swipe.
+- For a tap, a double tap or a finger that is held, write `touch`, see [Everything that fingers do](touch.md#as-actions).
 - For menus and levels that turn page by page, use a [`Pager`](pager.md). Its pages follow the finger.
 
 ### Shaking

@@ -1,7 +1,7 @@
 // Goes through the engine on the device that opened it, one step after another, and says what does not work.
 // Without anything after the address it is for a person with a real phone, at syndroo.com/check.html. With `?auto`
 // a machine does the touching, see `run.mjs`, and what needs real sensors or somebody's ears is left out.
-import { Assets, Choice, Clips, Dark, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
+import { Assets, Choice, Clips, Dark, Gestures, Guide, Loop, Mic, Motion, Music, Notice, Pager, SenseError, Shell, Stereo, Synth, Thumbs, Typing, Webcam, atEdge, autoSharp, fillWindow, keepText, keptText, moveBody, newBody, picture, sight } from '../../src';
 import { Match, Room, Teams, Voice, meetTabs } from '../../src/lan';
 import { ServerRoom } from '../../src/lan/serve';
 import { ModFrame, SharedMods, modFile, shareRoom } from '../../src/mods';
@@ -340,6 +340,14 @@ async function all(): Promise<void> {
       await attempt(name, async () => { const ok = await until(() => pager.page <= n && !pager.moving, HAND); await wait(500); return [ok && pager.page === n && !pressed, [pager.page, pager.at, pressed]]; }, slid);
     }
     pager.close(); box.remove();
+    // A finger that is held, one that drags, and a list that a real finger has to scroll.
+    const spot = document.createElement('div'); spot.setAttribute('role', 'img'); spot.ariaLabel = 'Spot'; spot.style.cssText = box.style.cssText + ';background:#d6c7ff'; document.body.append(spot);
+    let taps = 0, far = 0; const felt = new Gestures(spot, { tap: () => { taps++; }, move: (g) => { far += g.dx; } });
+    say('Tap the violet box.', '点一下紫色方块。'); const poked = came('touchend'); ask('press Spot');
+    await attempt('a tap is a tap', async () => [await until(() => taps === 1, HAND) && Math.abs(far) < 1, [taps, far]], poked);
+    say('Swipe the violet box to the right.', '在紫色方块上往右滑。'); const pulled = came('touchmove'); ask('push Spot');
+    await attempt('and dragging is none', async () => { const ok = await until(() => far > 20, HAND); await wait(500); return [ok && taps === 1, [taps, far]]; }, pulled);
+    felt.close(); spot.remove();
     if (!auto) { seen.both = false; say('Hold the stick, and tap the yellow button with the other thumb.', '按住圆盘不放，用另一只手点黄色按钮。'); await attempt('both thumbs at once', async () => [await until(() => seen.both, HAND)]); }
     await attempt('the page neither scrolls nor zooms', async () => [!scrollY && Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01 && !String(getSelection()), [scrollY, visualViewport?.scale, String(getSelection())]]);
   }

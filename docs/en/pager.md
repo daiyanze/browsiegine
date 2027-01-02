@@ -57,9 +57,49 @@ pager.go(3);       // slides to the fourth page; pager.go(3, true) is there at o
 | `start` | The page to begin with |
 | `gap` | Pixels between two pages |
 | `keys`, `pad` | Other keys and gamepad buttons, two each, back first |
+| `way` | `'y'` for up and down, see below |
+| `list`, `more`, `fresh`, `pull` | A long list, see below |
 | `wheel` | The element over which the wheel counts too, such as the whole screen, or `false` for no wheel |
 
 For hints, write `<kbd data-act="pageBack"></kbd>` and `<kbd data-act="pageOn"></kbd>`. They follow the device like those of [any other action](controls.md#hints-for-the-buttons). Without a `Controls`, leave `controls` out: then only Page Up and Page Down work, and a gamepad has to call `turn`.
+
+### Up and down
+
+With `way: 'y'` the pages lie one below the other, and one swipes from screen to screen as in an app for short films. All the rest is as above; the arrows and the cross then go on at the upper and lower edge.
+
+<!-- given: import { Pager } from 'syndroo'; declare const box: HTMLElement; -->
+```ts
+new Pager(box, { way: 'y' });
+```
+
+Such a page must not scroll up and down itself, as the same finger cannot mean both. Pages to the side may hold pages up and down, and the other way round.
+
+### A long list
+
+With `list: true` the box is one long list that stops wherever one lets it, not at pages. The browser does the scrolling, so it is as smooth as any other list on the phone.
+
+<!-- given: import { Pager, type Controls } from 'syndroo'; declare const box: HTMLElement; declare const controls: Controls<any>; declare function load(from: number): Promise<HTMLElement[]>; -->
+```ts
+new Pager(box, {
+  list: true,
+  controls,
+  more: async () => {                          // the end comes near, so get some more
+    const rows = await load(box.children.length);
+    box.append(...rows);
+    return rows.length > 0;                    // false when that was all
+  },
+  fresh: async () => {                         // pulled down at the top and let go
+    box.replaceChildren(...await load(0));
+  },
+});
+```
+
+- Page Up, Page Down, L1 and R1 go on by a screen and keep a little of the one before. The arrows and the cross bring along the row they lead to.
+- `page` and `pages` count screens, and `turn` runs when another one is reached.
+- `more` is not asked again before it is done. If the list is still too short then, it is.
+- `pull(by)` tells how far it is pulled: 1 when letting go reloads it, and while it does. The whole box moves down, so a line behind it comes into sight. R on a keyboard and the left button of a gamepad reload too, as the action `pageFresh`.
+- For a list that goes to the side add `way: 'x'`. It cannot be pulled.
+- `more` and `fresh` can be left out. Call `show()` after you have changed the list yourself.
 
 ### Drawing the pages yourself
 
@@ -96,5 +136,7 @@ const swipe = new Swipe(card, {
 ```
 
 `swipe(side)` runs once for each swipe, as soon as its side is clear and before the finger is up. The click that browsers may make of the end of a swipe is kept back. A second finger breaks the swipe off, and `end` then gets 0 for everything.
+
+For other gestures, such as pinching and dragging, see [Everything that fingers do](touch.md).
 
 Tested in Chrome with simulated touches, real keys, a real wheel and a simulated gamepad. Real phones and gamepads have not been tried yet.
