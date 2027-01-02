@@ -107,7 +107,15 @@ const map = async () => {
   await p.go([[200, 200]], [[260, 240]]); await later(p, 120); await p.t('touchEnd'); await still(p); s = await z(p); check('one finger moves it', close(s.x, -140, 3) && close(s.y, -60, 3), JSON.stringify(s));
   await p.tap(260, 240); await p.until(() => window.said.length); is('a tap knows the place on the map', { at: (await p.take()).s.split(' ').slice(1).every((v, i) => close(+v, [200, 150][i], 3)) }, { at: true });
   await p.go([[100, 100]], [[390, 390]]); await p.t('touchEnd'); await still(p); s = await z(p); check('it never leaves its frame', s.x === 0 && s.y === 0, JSON.stringify(s));
-  await p.go([[300, 300]], [[240, 300]], 4); await p.t('touchEnd'); const early = (await z(p)).x; await still(p); s = await z(p); check('thrown, it goes on for a while', s.x < early - 10 || s.x < -75, `${early} ${s.x}`);
+  // A busy machine brings the events late, and a finger that rests before it leaves throws nothing. Then once more, from the same place.
+  await p.get(() => { window.came = []; for (const e of ['touchstart', 'touchmove', 'touchend']) document.addEventListener(e, () => window.came.push(performance.now()), true); });
+  let early = 0, late = true;
+  for (let i = 0; i < 8 && late; i++) {
+    await p.get(() => { window.came = []; window.zoom.pan(-window.zoom.x, -window.zoom.y); });
+    await p.go([[300, 300]], [[240, 300]], 4); await p.t('touchEnd'); early = (await z(p)).x; await still(p); s = await z(p);
+    late = await p.get(() => { const c = window.came; return c.at(-1) - c[0] > 250 || c.at(-1) - c.at(-2) > 60; });
+  }
+  check('thrown, it goes on for a while', s.x < early - 10 || s.x < -75, `${early} ${s.x}${late ? ' the machine was too slow for a throw' : ''}`);
   await p.tap(200, 200); await p.tap(200, 200); await p.frames(3); await still(p); is('two taps lead back to all of it', await z(p), { scale: 1, x: 0, y: 0 });
   await p.tap(100, 100); await p.tap(100, 100); await p.frames(3); await still(p); s = await z(p); check('and two more to what is under them', s.scale === 2.5 && close(s.x, -150) && close(s.y, -150), JSON.stringify(s));
 
