@@ -151,6 +151,66 @@ async function room(browser, at) {
   check('voice: no errors in one room', !errors.length, errors.join(' | '));
   await context.close();
 }
+/** A phone changes what its microphone hears so much that talking shows nothing. The tune has to do. */
+async function tunes(browser, at) {
+  const context = await browser.newContext({ locale: 'en-US' });
+  const errors = [];
+  await context.addInitScript(() => {
+    // The air: what one page plays itself comes to the microphones of the others, each as loud as they say.
+    const air = new BroadcastChannel('air'), connect = AudioNode.prototype.connect;
+    window.played = 0;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode && this instanceof AudioBufferSourceNode && window.duo?.().voice()?.c === this.context) { window.played++; const d = this.buffer.getChannelData(0), rate = this.context.sampleRate; setTimeout(() => air.postMessage({ from: duo().me, d, rate }), 300); }
+      return connect.call(this, to, ...rest);
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = new AudioContext(), out = c.createMediaStreamDestination();
+      await c.resume();
+      // Somebody else talks here the whole time.
+      const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), x = b.getChannelData(0), o = c.createBufferSource();
+      for (let i = 0; i < x.length; i++) x[i] = (Math.random() - 0.5) * 0.2;
+      o.buffer = b; o.loop = true; o.connect(out); o.start();
+      air.onmessage = ({ data: { from, d, rate } }) => {
+        const loud = window.hear[from];
+        if (!loud) return;
+        const b = c.createBuffer(1, d.length, rate), s = c.createBufferSource(), g = c.createGain();
+        b.copyToChannel(d, 0); s.buffer = b; g.gain.value = loud; s.connect(g).connect(out); s.start();
+      };
+      return out.stream;
+    };
+  });
+  const open = async (hear, hash = '') => { const p = await context.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${at}?meet=tabs${hash}`); await p.evaluate((h) => { window.hear = h; }, hear); return p; };
+  const host = await open({ 1: 0.3 });
+  await host.click('#open');
+  await host.waitForSelector('body[data-at=lobby]');
+  const code = await host.locator('#code').textContent(), all = [host];
+  for (const hear of [{ 0: 0.3 }, {}]) { const p = await open(hear, '#' + code); await p.click('#join button'); await p.waitForSelector('body[data-at=lobby]', { timeout: 15000 }); all.push(p); }
+  const [, near, far] = all;
+  const sees = (p, want) => p.waitForFunction((want) => duo().voice().speakers.filter((s) => s.beside).map((s) => s.id).join() === want, want, { timeout: 15000 }).then(() => true, () => false);
+  const rang = (p, n) => p.waitForFunction((n) => window.played >= n && !duo().voice().hark && performance.now() > duo().voice().ringing, n, { timeout: 15000 }).then(() => true, () => false);
+  for (const p of all) await p.click('#talk');
+  // Those who open it at nearly the same moment both play.
+  const alone = (p) => p.waitForFunction(() => duo().voice().live && performance.now() - duo().voice().opened > 2000);
+  await host.click('#mic'); await alone(host);
+  await near.click('#mic');
+  check('voice: a tune shows at once who is in the same room', (await Promise.all([sees(host, '1'), sees(near, '0')])).every(Boolean));
+  await alone(near);
+  await far.click('#mic');
+  await rang(far, 1);
+  await far.waitForTimeout(3000);
+  check('voice: and who is not', (await Promise.all([sees(host, '1'), sees(near, '0'), sees(far, '')])).every(Boolean));
+  const count = await Promise.all(all.map((p) => p.evaluate(() => window.played)));
+  check('voice: only who opens the microphone after another one plays it', count.join() === '0,1,1', count.join());
+  check('voice: and then everybody else is heard again', await far.evaluate(() => [...duo().voice().others.values()].every((o) => !o.call.sound.el.muted)));
+  // What a player says counts more, on both devices.
+  const say = (p, id) => p.click(`#voices [data-id="${id}"] button:last-child`);
+  await say(far, 0);
+  check('voice: a player can say who is in the same room, for both', (await Promise.all([sees(far, '0'), sees(host, '1,2')])).every(Boolean));
+  await say(host, 2); await say(near, 0);
+  check('voice: and who is not', (await Promise.all([sees(far, ''), sees(host, ''), sees(near, '')])).every(Boolean));
+  check('voice: no errors with tunes', !errors.length, errors.join(' | '));
+  await context.close();
+}
 /** Three who talk. The microphone is a made up one that beeps, and what counts is what comes out of the loudspeaker. */
 async function talk(browser, at) {
   const context = await browser.newContext({ locale: 'en-US' });
@@ -415,8 +475,9 @@ if (process.argv[2] !== 'parts') {
   else console.log('SKIP  services/meet is not installed');
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
-    if (process.argv[2] === 'voice') { await talk(browser, at); await room(browser, at); throw null; }
+    if (process.argv[2] === 'voice') { await talk(browser, at); await room(browser, at); await tunes(browser, at); throw null; }
     if (process.argv[2] === 'room') { await room(browser, at); throw null; }
+    if (process.argv[2] === 'tunes') { await tunes(browser, at); throw null; }
     if (process.argv[2] === 'chat') { await write(browser, at); throw null; }
     await served(browser);
     if (process.argv[2] === 'server') throw null;
@@ -514,6 +575,7 @@ if (process.argv[2] !== 'parts') {
     }
     await talk(browser, at);
     await room(browser, at);
+    await tunes(browser, at);
     await write(browser, at);
   } catch (e) { if (e) check('the sample runs through', false, e.message); }
   finally { await browser.close(); server.close(); if (service) process.kill(-service.pid); }

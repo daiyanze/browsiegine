@@ -44,7 +44,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}li::before{content:""
 #panel input{min-height:36px;padding:0;background:none;accent-color:#ffc531}
 #panel .tick{grid-template-columns:22px 1fr}#panel .tick input{width:22px}
 #panel select{font:inherit;min-width:0;width:100%;min-height:40px;border-radius:8px;border:0;padding:0 8px;background:#36415a;color:#f3f5fa}
-#voices{display:grid;gap:8px}#voices div{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:10px}
+#voices{display:grid;gap:8px}#voices div{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px 10px}#voices span{grid-column:1/-1}
 #voices span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px}
 #quick{position:fixed;z-index:2;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;display:grid;gap:8px;padding:10px;border-radius:14px;background:#10151f}
 #quick button{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:44px;padding:0 14px;font-size:16px}
