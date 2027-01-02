@@ -70,6 +70,8 @@ final class PageTest: XCTestCase {
         }
       case "push":
         if let at = find(name) { at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 90, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.8) }
+      case "fling":
+        if let at = find(name) { at.withOffset(CGVector(dx: 0, dy: 70)).press(forDuration: 0.02, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: XCUIGestureVelocity(rawValue: 1500), thenHoldForDuration: 0) }
       case "type":
         app.typeText(name)
         shot("typed")

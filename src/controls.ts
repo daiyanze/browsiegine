@@ -1,6 +1,8 @@
+import { Gestures } from './gestures';
 import { keep, kept } from './kept';
 import { ORDER, Pad, stick } from './pad';
 import type { PadButton } from './pad';
+import { Swipe } from './swipe';
 import type { Thumbs } from './thumbs';
 import { FIELD, typed, whenTyping } from './typing';
 
@@ -8,12 +10,15 @@ import { FIELD, typed, whenTyping } from './typing';
 export type Device = 'keys' | 'touch' | 'pad';
 /** The four actions that every game has unasked, for `move`. */
 export type Side = 'up' | 'down' | 'left' | 'right';
+/** What a single finger can do besides swiping: a tap, two quick ones, or lying still. */
+export type Touching = 'tap' | 'double' | 'hold';
 /**
  * What an action is bound to. `keys` are key codes, or `Mouse0`, `Mouse1` and `Mouse2` for the left, middle and
- * right mouse button. On a touch screen it is the button with the name of the action in `data-b`. With `run` it is
+ * right mouse button. On a touch screen it is the button with the name of the action in `data-b`, or with
+ * `swipe` a finger that goes that way, or with `touch` one that taps, taps twice or is held; a held one is down until it is let go. With `run` it is
  * a command such as pause: it runs with each press, also while the game does not listen, and is never down.
  */
-export interface Bound { keys?: string[]; pad?: PadButton[]; run?: () => void }
+export interface Bound { keys?: string[]; pad?: PadButton[]; swipe?: Side; touch?: Touching; run?: () => void }
 type Point = { x: number; y: number };
 
 const SIDES: Record<Side, { keys: string[]; pad: PadButton[] }> = {
@@ -23,6 +28,7 @@ const SIDES: Record<Side, { keys: string[]; pad: PadButton[] }> = {
   right: { keys: ['KeyD', 'ArrowRight'], pad: ['right'] },
 };
 const NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Backslash: '\\', Comma: ',', Period: '.', Slash: '/' };
+const ARROWS: Record<Side, string> = { up: '↑', down: '↓', left: '←', right: '→' };
 const MOUSE = /^Mouse\d$/;
 /** The remote control of a television may leave the code out. */
 const codeOf = (e: KeyboardEvent): string => e.code || e.key;
@@ -66,6 +72,11 @@ export class Controls<A extends string> {
   /** Touch buttons that are down, and those of them that count. */
   private under = new Set<string>();
   private touched = new Set<string>();
+  /** The action of each way that a finger can swipe. */
+  private swipes = new Map<Side, string>();
+  /** The same for what else a finger does, and that itself. */
+  private fingers = new Map<Touching, string>();
+  private hand: Gestures | null = null;
   /** Where a stick or thumb is pushed to, as if these were buttons. */
   private pushed = new Set<Side>();
   private nudged = new Set<string>();
@@ -84,20 +95,25 @@ export class Controls<A extends string> {
    *
    * Actions only count while `on` says so, and what is held is let go when it stops. `change` runs when the
    * hints on the screen may be out of date, with true if the gamepad in use has gone. `save` is the
-   * name under which the choices of the player are kept. `names` are your own words for keys in the hints, by their code. `more` are other sources for `move` and `aim`, such as
+   * name under which the choices of the player are kept. `names` are your own words for keys in the hints, by their code, and for `tap`, `double` and `hold`. `more` are other sources for `move` and `aim`, such as
    * the stick of an `Input` or how a phone is tilted, each with a length from 0 to 1, or null. Its `acts` gives the
    * actions that something else holds down or has pressed since the last time, such as the buttons of a `Remote`.
+   *
+   * `swipe` is the element over which a finger may swipe, tap or be held. A way that no action asks for is then `up`, `down`, `left` or `right`, for one step.
    */
-  constructor(acts: Record<A, Bound>, private how: { on: () => boolean; thumbs?: Thumbs<any>; change?: (lost: boolean) => void; save?: string; names?: Record<string, string>; more?: { move?: () => Point | null; aim?: () => Point | null; acts?: () => Iterable<string> } }) {
+  constructor(acts: Record<A, Bound>, private how: { on: () => boolean; swipe?: HTMLElement; thumbs?: Thumbs<any>; change?: (lost: boolean) => void; save?: string; names?: Record<string, string>; more?: { move?: () => Point | null; aim?: () => Point | null; acts?: () => Iterable<string> } }) {
     const given = Object.entries(acts) as [string, Bound][];
     const all = (kind: 'keys' | 'pad') => new Set<string>(given.flatMap(([, b]) => b[kind] ?? []));
     const keys = all('keys'), pad = all('pad');
     for (const [a, b] of given) this.acts.set(a, { keys: [...(b.keys ?? [])], pad: [...(b.pad ?? [])], run: b.run });
     for (const w of Object.keys(SIDES) as Side[]) if (!this.acts.has(w)) this.acts.set(w, { keys: SIDES[w].keys.filter((k) => !keys.has(k)), pad: SIDES[w].pad.filter((k) => !pad.has(k)) });
     for (const [a, b] of this.acts) for (const m of [this.usual, this.given]) m.set(a, { keys: [...b.keys], pad: [...b.pad] });
+    for (const w of Object.keys(SIDES) as Side[]) this.swipes.set(w, given.find(([, b]) => b.swipe === w)?.[0] ?? w);
+    for (const [a, b] of given) if (b.touch) this.fingers.set(b.touch, a);
     if (how.save) this.load(kept(how.save));
     this.index();
 
+    if (how.swipe) { const s = new Swipe(how.swipe, { swipe: (w) => this.swiped(w) }); this.offs.push(() => s.close()); this.feel(); }
     this.seen = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys';
     this.listen();
     // Made after listening, so that `seen` is right by the time the gamepad says it is not in use.
@@ -159,6 +175,23 @@ export class Controls<A extends string> {
     this.held.add(code);
     this.tapped.add(a);
   }
+  /** Listens for what the actions ask of a finger. A mouse has keys of its own. */
+  private feel(): void {
+    const { fingers } = this, el = this.how.swipe;
+    if (!el || !fingers.size) return;
+    if (this.hand) { this.hand.close(); this.offs.splice(this.offs.indexOf(this.unhand), 1); }
+    const fn = (w: Touching) => (fingers.has(w) ? () => this.fire(fingers.get(w)!) : undefined);
+    // That it is held is asked in `read`, so that it is down for as long.
+    this.hand = new Gestures(el, { on: () => this.seen === 'touch', tap: fn('tap'), double: fn('double'), hold: fingers.has('hold') ? () => {} : undefined });
+    this.offs.push(this.unhand);
+  }
+  private unhand = (): void => this.hand?.close();
+  private swiped(w: Side): void { this.fire(this.swipes.get(w)!); }
+  private fire(a: string): void {
+    const run = this.acts.get(a)?.run;
+    if (run) run();
+    else if (this.how.on()) this.tapped.add(a);
+  }
   private use(d: 'keys' | 'touch'): void {
     if (this.seen === d) return;
     this.seen = d;
@@ -184,6 +217,7 @@ export class Controls<A extends string> {
     for (const fn of [...this.listeners.read]) fn();
 
     const buttons = new Set<string>([...(thumbs?.take() ?? []), ...(more?.acts?.() ?? [])]);
+    if (this.hand?.holding) buttons.add(this.fingers.get('hold')!);
     for (const b of buttons) {
       if (this.under.has(b)) continue;
       const act = this.acts.get(b);
@@ -221,9 +255,9 @@ export class Controls<A extends string> {
     this.move = { x: 0, y: 0 }; this.aim = { x: 0, y: 0 };
   }
 
-  /** What to call the button of an action in a hint, on the device in use or on another one. '' on a touch screen, whose buttons say it themselves, and where there is none. */
+  /** What to call the button of an action in a hint, on the device in use or on another one. On a touch screen an arrow for a swipe, else '', as the buttons there say it themselves, and where there is none. */
   cap(a: A | Side | 'move', device: Device = this.device): string {
-    if (device === 'touch') return '';
+    if (device === 'touch') { for (const [w, act] of this.how.swipe ? this.swipes : []) if (act === a && w !== a) return ARROWS[w]; for (const [t, act] of this.fingers) if (act === a) return this.how.names?.[t] ?? ''; return ''; }
     if (a === 'move') return device === 'pad' ? this.pad.cap('lstick') : (['up', 'left', 'down', 'right'] as Side[]).map((w) => this.cap(w, device)).filter(Boolean).join(' ');
     const b = this.acts.get(a);
     if (device === 'pad') return b?.pad[0] ? this.pad.cap(b.pad[0]) : '';
@@ -280,6 +314,8 @@ export class Controls<A extends string> {
   }
   /** One more action for a part beside the game, such as a `Guide`. What another action has already it does not get. Players can choose another button for it like for the others. */
   add(act: string, b: Bound): void {
+    if (b.swipe && this.swipes.get(b.swipe) === b.swipe) this.swipes.set(b.swipe, act);
+    if (b.touch && !this.fingers.has(b.touch)) { this.fingers.set(b.touch, act); this.feel(); }
     if (this.acts.has(act)) this.acts.get(act)!.run = b.run;
     else {
       const free = (from: Map<string, { keys: string[]; pad: PadButton[] }>) => { const all = [...from.values()]; return { keys: (b.keys ?? []).filter((k) => !all.some((o) => o.keys.includes(k))), pad: (b.pad ?? []).filter((k) => !all.some((o) => o.pad.includes(k))) }; };

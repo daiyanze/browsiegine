@@ -77,6 +77,24 @@ button.onclick = async () => {
 - A page where players see and change all of their keys is there ready made: [`Guide`](guide.md). [`Settings`](settings.md) can take care of the whole page of settings.
 - With `save` they are remembered. Never change that name once your game is out.
 
+### Swipes
+
+In games without buttons on a phone, such as 2048 or a runner, a swipe is an action. `swipe` says over which element:
+
+<!-- given: import { Controls } from 'syndroo'; declare const board: HTMLElement; -->
+```ts
+const controls = new Controls({
+  jump: { keys: ['Space'], pad: ['south'], swipe: 'up' },   // swiping up jumps as well
+}, { on: () => true, swipe: board });
+```
+
+- A way that no other action asks for is `left`, `right`, `up` or `down`. Keys, gamepad and swipes are then read alike: `controls.hit('left')`.
+- It counts as soon as its side is clear, before the finger is up. Each swipe counts once and is never held.
+- On a touch screen the hint of an action with `swipe` is an arrow, such as ↑.
+- Do not put `Thumbs` and `swipe` on the same place: a thumb that pushes the stick would also swipe.
+- For a tap, a double tap or a finger that is held, write `touch`, see [Everything that fingers do](touch.md#as-actions).
+- For menus and levels that turn page by page, use a [`Pager`](pager.md). Its pages follow the finger.
+
 ### Shaking
 
 `controls.rumble(0.5, 0.1)` shakes the gamepad at half its strength for a tenth of a second, or the phone when it is played by touch. Not every gamepad and browser can, and pages on an iPhone cannot, so never let it be the only sign of something.

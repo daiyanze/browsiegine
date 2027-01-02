@@ -1,0 +1,23 @@
+<nav id="tabs"></nav>
+<section id="taps"><div id="pad"><b id="word">{{Tap, tap twice, hold, swipe|点、双击、长按、滑动}}</b></div></section>
+<section id="zoom" hidden><div id="map"></div></section>
+<section id="cards" hidden><div class="slot" id="hand"></div><div class="slot" id="table"></div></section>
+<section id="pages" hidden><div id="tall"></div></section>
+<section id="list" hidden><p id="load"></p><div id="rows"></div></section>
+<p id="said"></p>
+<style>
+  body { margin: 0; font: 600 16px system-ui; color: #fff; background: #131a33; display: grid; grid-template-rows: auto 1fr auto; position: fixed; inset: 0; overflow: hidden; }
+  #tabs { display: flex; gap: 6px; padding: 10px; justify-content: center; }
+  button { border: 0; border-radius: 10px; font: 700 15px system-ui; color: #131a33; background: #9fd0ff; }
+  #tabs button { padding: 8px 10px; background: #2b3563; color: #fff; } #tabs .on { background: #ffd23d; color: #131a33; }
+  button:focus-visible, [data-device=pad] button:focus { outline: 3px solid #fff; outline-offset: 2px; }
+  section { position: relative; min-height: 0; margin: 0 12px; } section[hidden] { display: none; }
+  #pad, #map, #tall, #rows { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
+  #pad { display: grid; place-items: center; background: #24305f; font-size: 26px; text-align: center; } #pad.down { background: #7ce0b8; color: #131a33; }
+  #map { background: #0b1024; } #map svg { display: block; width: 100%; height: 100%; }
+  #cards:not([hidden]) { display: grid; gap: 12px; } .slot { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; border-radius: 16px; background: #24305f; }
+  .slot[data-over] { background: #3a4a8c; box-shadow: inset 0 0 0 3px #ffd23d; } .card { width: 58px; height: 80px; font-size: 26px; background: #fff; touch-action: none; } .card[data-held] { background: #ffd23d; box-shadow: 0 8px 18px #0008; } .put { align-self: center; padding: 10px 14px; background: #ffffff26; color: #fff; }
+  #tall > div { display: grid; place-content: center; gap: 14px; text-align: center; font-size: 40px; color: #131a33; } #tall button { padding: 12px 22px; background: #131a33; color: #fff; }
+  #list { overflow: hidden; } #load { position: absolute; top: 18px; width: 100%; } #rows { display: grid; grid-auto-rows: 54px; gap: 8px; background: #131a33; } #rows button { background: #24305f; color: #fff; }
+  p { margin: 0; padding: 10px; text-align: center; min-height: 1.4em; } #list p { padding: 0; }
+</style>
