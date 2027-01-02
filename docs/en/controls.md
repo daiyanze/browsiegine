@@ -299,6 +299,8 @@ function frame(dt: number): void {
 
 - The second argument gives the panel that is open now, or `null`. Buttons outside of it are never touched.
 - The third is what the button that goes back does.
+- On a slider or a list to choose from, left and right change its value.
+- Arrow keys, shortcuts and Escape are for [`Shortcuts`](shortcuts.md#without-a-shell).
 - When a panel opens, the focus is where the game has put it, else on the element with `data-first`, else on the first one. In that case the first press only shows where it is.
 - How the focus looks is up to you, for example `.gamepad button:focus { outline: 3px solid #fff }`.
 

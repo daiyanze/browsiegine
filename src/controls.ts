@@ -2,6 +2,7 @@ import { Gestures } from './gestures';
 import { keep, kept } from './kept';
 import { ORDER, Pad, stick } from './pad';
 import type { PadButton } from './pad';
+import { writes } from './steps';
 import { Swipe } from './swipe';
 import type { Thumbs } from './thumbs';
 import { FIELD, typed, whenTyping } from './typing';
@@ -87,6 +88,7 @@ export class Controls<A extends string> {
   private muted = '';
   private layout: { get(code: string): string | undefined } | null = null;
   private listeners = { change: new Set<() => void>(), read: new Set<() => void>() };
+  private claims = new Set<(code: string, pad: boolean) => boolean>();
   private offs: (() => void)[] = [];
 
   /**
@@ -140,6 +142,11 @@ export class Controls<A extends string> {
         this.muted = code;
         if (code === 'Escape' || this.asked.kind !== 'pad') this.answer(code === 'Escape' ? null : code, 'keys');
         return;
+      }
+      const el = e.composedPath()[0] as Element | undefined;
+      if (this.claims.size && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !writes(el)) {
+        this.use('keys');
+        if (this.claimed(code, false)) return e.preventDefault();
       }
       if (field(e) && !this.how.on()) return;
       this.use('keys');
@@ -203,6 +210,10 @@ export class Controls<A extends string> {
   /** For parts beside the game: `change` is called whenever the hints may be out of date, `read` in each `read`, when the gamepad has been looked at. Returns what stops it again. */
   on(what: 'change' | 'read', fn: () => void): () => void { this.listeners[what].add(fn); return () => this.listeners[what].delete(fn); }
 
+  /** For panels in front of the game, such as `Shortcuts`: `fn` hears of each key and each button of the gamepad before all actions, and when it gives true nobody else does. Returns what stops it again. */
+  claim(fn: (code: string, pad: boolean) => boolean): () => void { this.claims.add(fn); return () => this.claims.delete(fn); }
+  private claimed(code: string, pad: boolean): boolean { for (const fn of [...this.claims]) if (fn(code, pad)) return true; return false; }
+
   /** Whether actions count now, as `on` says. */
   get listening(): boolean { return this.how.on(); }
   /** What the player used last, for which hints to show. */
@@ -213,7 +224,10 @@ export class Controls<A extends string> {
     const { pad } = this, { thumbs, more } = this.how;
     pad.read();
     if (this.asked) { const b = pad.take()[0]; if (b) this.asked.kind !== 'keys' ? this.answer(b, 'pad') : b === pad.no && this.cancel(); }
-    else for (const [b, run] of [...this.runs]) if (pad.pressed(b)) run();
+    else {
+      if (this.claims.size) for (const b of ORDER) if (pad.pressed(b) && this.claimed(b, true)) pad.take(b);
+      for (const [b, run] of [...this.runs]) if (pad.pressed(b)) run();
+    }
     for (const fn of [...this.listeners.read]) fn();
 
     const buttons = new Set<string>([...(thumbs?.take() ?? []), ...(more?.acts?.() ?? [])]);
@@ -265,6 +279,10 @@ export class Controls<A extends string> {
   }
   /** All keys an action has now, as codes such as `KeyA`, the one in the hints first. The others that the game gave are gone once the player has chosen a key. */
   keys(a: A | Side): readonly string[] { return [...(this.acts.get(a)?.keys ?? [])]; }
+  /** The same for the gamepad. */
+  buttons(a: A | Side): readonly PadButton[] { return [...(this.acts.get(a)?.pad ?? [])]; }
+  /** The actions with `run`, which also count while the game does not listen, and what they are on now. */
+  commands(): { act: string; keys: readonly string[]; pad: readonly PadButton[] }[] { return [...this.acts].filter(([, b]) => b.run).map(([act, { keys, pad }]) => ({ act, keys: [...keys], pad: [...pad] })); }
   /** Puts these names into a text such as "{jump} to jump". Other braces stay as they are. */
   fill(text: string): string { return text.replace(/\{(\w+)\}/g, (all, a) => (a === 'move' || this.acts.has(a) ? this.cap(a) : all)); }
   /** Writes the name into every element that asks for one with `data-act="jump"`, and those of the gamepad with `data-cap`. Call it in `change`. */
@@ -404,7 +422,7 @@ export class Controls<A extends string> {
   }
 
   /** Stops listening, for a game that ends while its page stays open. */
-  close(): void { this.cancel(); for (const off of this.offs) off(); this.offs = []; this.listeners.change.clear(); this.listeners.read.clear(); this.clear(); this.pad.close(); }
+  close(): void { this.cancel(); for (const off of this.offs) off(); this.offs = []; this.listeners.change.clear(); this.listeners.read.clear(); this.claims.clear(); this.clear(); this.pad.close(); }
 
   private holds(a: string): boolean {
     if (this.touched.has(a) || this.pad.down(a)) return true;

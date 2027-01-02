@@ -139,8 +139,8 @@ export class Pad<A extends string = never> {
   pressed(b: PadButton): boolean { return this.fresh.has(b); }
   /** How far a button is pulled, 0 to 1. Only the lower shoulder buttons know anything in between. */
   pull(b: PadButton): number { return this.eaten.has(b) ? 0 : this.values.get(b) ?? 0; }
-  /** The buttons that went down since the last `read`. Until they are let go nobody else hears of them, such as a `Menu`. */
-  take(): PadButton[] { const all = [...this.fresh]; this.fresh.clear(); for (const b of all) this.eaten.add(b); return all; }
+  /** The buttons that went down since the last `read`, or only this one of them. Until they are let go nobody else hears of them, such as a `Menu`. */
+  take(only?: PadButton): PadButton[] { const all = [...this.fresh].filter((b) => !only || b === only); for (const b of all) { this.fresh.delete(b); this.eaten.add(b); } return all; }
   /** Shakes the gamepad, 0 to 1 strong, for so many seconds. Not every gamepad and browser can. */
   rumble(strength: number, seconds: number): void {
     if (this.still) return;

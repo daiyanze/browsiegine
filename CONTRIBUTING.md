@@ -31,6 +31,7 @@ bun run test   # 类型检查、各部分的单独检查、样例能玩能复原
 - `test/typing.mjs` 检查打字时按键不会传给游戏。`bun test/lan.mjs chat` 只试样例里的文字聊天，包括输入法和手机。
 - `test/controls.mjs` 用真的按键、鼠标和触摸，加上一个假手柄，检查 `Controls`。
 - `test/shell.mjs` 同样检查 `Shell`：标题、暂停、结束的切换，切走自动暂停，按住的键不会误点新出现的按钮。
+- `test/shortcuts.mjs` 检查菜单的快捷键、键名提示、返回上一步和 `check`。`test/rows.mjs` 在没有 `Shell` 的面板上检查 `Tabs`、一行只停一次的选项、要按两次的按钮和键盘方向键。
 - `test/settings.mjs` 检查 `Settings`：设置页上的按钮、实际多响、改键、外面的网页统一控制，以及下次打开还记得。
 - `test/choice.mjs` 检查 `Choice`：选角色、难度、地图的一组按钮怎么标记、锁住、记住，鼠标、触屏、键盘和手柄都能选。
 - `test/pager.mjs` 检查 `Pager`、`Swipe` 和 `Controls` 里的滑动：页面跟手、甩动、回弹，滑动不会误点，滚轮、键盘和手柄也能翻。

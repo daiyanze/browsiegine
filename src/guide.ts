@@ -1,5 +1,6 @@
 import type { Controls, Device } from './controls';
 import { Menu } from './menu';
+import type { PadButton } from './pad';
 import type { Shell } from './shell';
 
 /** One line of the page. Where it has nothing to show for the device in use, it is left out. */
@@ -31,7 +32,7 @@ type AnyShell = Pick<Shell<any, any>, 'controls' | 'now' | 'front' | 'pause' | '
  * another language, and it is up to date.
  *
  * It opens with O on the keyboard, also in the middle of a round, with the upper button of a gamepad on the title and the pause page, and
- * with every button of the page that has `data-guide-open`. The same buttons, or going back, close it.
+ * with every button of the page that has `data-guide-open`. Its key stands behind the name there, or in the hint of a shortcut with `data-hot-act="guide"`. The same buttons, or going back, close it.
  *
  * It makes its own panel, `[data-guide]`, with styles that any style of the game wins over; `--guide-back`, `--guide-ink`, `--guide-key`,
  * `--guide-on` and `--guide-size` are its colours and the size of its letters.
@@ -59,8 +60,9 @@ export class Guide {
    *
    * `key` opens it instead of O, by its code. `when` says whether it may open now. `stop` runs before it opens and gives what goes on after
    * it was closed; with a `Shell` that is its pause, and nothing has to be written. `change` runs when the player has changed a button.
+   * `resetKey` and `resetPad` are shortcuts for the button that puts everything back, see `Shortcuts`.
    */
-  constructor(private how: { rows: (device: Device) => readonly GuideRow[]; words?: () => Partial<GuideWords>; key?: string; when?: () => boolean; stop?: () => (() => void) | void; change?: () => void }) {
+  constructor(private how: { rows: (device: Device) => readonly GuideRow[]; words?: () => Partial<GuideWords>; key?: string; resetKey?: string; resetPad?: PadButton; when?: () => boolean; stop?: () => (() => void) | void; change?: () => void }) {
     const { root, head, hint, list, again, end } = this, foot = document.createElement('div');
     root.dataset.guide = '';
     root.hidden = true;
@@ -71,6 +73,9 @@ export class Guide {
     foot.dataset.guideFoot = '';
     again.type = end.type = 'button';
     end.dataset.first = '';
+    end.dataset.back = 'own';
+    if (how.resetKey) again.dataset.hot = how.resetKey;
+    if (how.resetPad) again.dataset.hotPad = how.resetPad;
     again.onclick = () => { this.controls?.cancel(); this.controls?.reset(); this.how.change?.(); };
     end.onclick = () => this.close();
     list.onclick = (e) => { const act = (e.target as Element).closest<HTMLElement>('[data-ask]')?.dataset.ask; if (act) void this.ask(act); };
@@ -141,7 +146,12 @@ export class Guide {
     const { controls, root, list } = this;
     if (!controls) return;
     const { device } = controls, t = { ...WORDS, ...this.how.words?.() }, opens = this.names('guide', device);
-    for (const b of document.querySelectorAll<HTMLElement>('[data-guide-open]')) write(b, opens ? `${t.title} (${opens})` : t.title);
+    for (const b of document.querySelectorAll<HTMLElement>('[data-guide-open]')) {
+      // With the hint of a shortcut it is not said twice.
+      const hot = b.dataset.hotAct === 'guide';
+      if (hot) b.dataset.hotPad ??= 'north';
+      write(b, opens && !hot ? `${t.title} (${opens})` : t.title);
+    }
     if (root.hidden) return;
     root.setAttribute('aria-label', t.title);
     write(this.head, t.title);

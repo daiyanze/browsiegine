@@ -19,6 +19,7 @@ Syndroo 用 TypeScript 写，只在浏览器里跑。它管主循环、操作、
 | 按固定步长跑规则，画面照样顺滑 | [Loop](rules.md) |
 | 标题、暂停、结束画面，切走自动暂停，各种屏幕都放得下 | [Shell](shell.md) |
 | 选角色、难度、地图的按钮，能上锁，自动记住 | [Choice](choice.md) |
+| 菜单的快捷键和返回，分成几页，要按两次的按钮，自动检查 | [Shortcuts、Tabs](shortcuts.md) |
 | 翻页跟着手指走，滑动不会误点，键盘、滚轮和手柄也能翻 | [Pager、Swipe](pager.md) |
 | 点、双击、长按、双指缩放、拖放，每种都能用键鼠和手柄 | [Gestures、Zoom、Drag](touch.md) |
 | 音量、静音、震动、语言、省电和改键，自动记住 | [Settings](settings.md) |

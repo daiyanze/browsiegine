@@ -52,6 +52,8 @@ about.textContent = heroName[hero.value];          // 一开始的那个不会�
 - 一组的选择影响另一组时，在 `change` 里调用另一组的 `show()`。
 - 鼠标、手指和键盘不用多做什么。手柄交给 [`Shell`](shell.md) 或 [`Menu`](controls.md#menu)：移动只是移过去，按下才算选。
 
+一行短的选项想用左右直接改，写 `row: true`；想一按就换，给盒子写 `data-hot`，或者用 `key` 和 `pad` 给每个按钮一个键，见[菜单的快捷键](shortcuts.md)。
+
 ## 样子
 
 | CSS 里写 | 是什么 |

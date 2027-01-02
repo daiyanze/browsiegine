@@ -59,6 +59,7 @@ loop.start();
 - When a screen opens, the focus goes to the button with `data-first`, or else to the first one. Arrow keys, WASD and gamepad move it.
 - What is held is let go with every change of screen. Whoever still holds the jump when the game ends does not press the “Once more” that has just appeared.
 - The back button of a gamepad goes on from the pause, and from the end to the title. Escape does not close the result.
+- Shortcuts for the buttons and one way back on every screen are written in the page, see [shortcuts in menus](shortcuts.md). With a `data-back` button there, Escape leaves the end too.
 
 ## Looks for each screen and device
 
