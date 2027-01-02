@@ -107,6 +107,8 @@ const hands = {
     await page.goto(url);
     return {
       ...(await fingers(page)), type: async (t) => { adb('input', 'text', t); },
+      // What goes through the browser arrives too slowly here to be a throw. Android itself is quick; the list lies in the middle of the screen.
+      async fling() { const [w, h] = /(\d+)x(\d+)/.exec(adb('wm', 'size').split('\n').filter(Boolean).pop()).slice(1).map(Number); adb('input', 'swipe', ...[w / 2, h * 0.63, w / 2, h * 0.45, 120].map((v) => String(Math.round(v)))); },
       turn: (on) => sure(() => adb('wm', 'user-rotation', 'lock', on ? '1' : '0'), () => /mCurrentRotation=ROTATION_(\d+)/.exec(adb('dumpsys', 'window', 'displays'))?.[1] === (on ? '90' : '0')),
       async leave() {
         const front = () => /ResumedActivity.*com\.android\.chrome/.test(adb('dumpsys', 'activity', 'activities'));
