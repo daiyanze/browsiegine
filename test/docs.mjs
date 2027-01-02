@@ -104,7 +104,12 @@ await page.setViewportSize({ width: 390, height: 800 });
 {
   const wide = [];
   wrong = [];
-  for (const p of pages) { await page.goto(`${base}/${p}`); if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(p); }
+  for (const p of pages) {
+    await page.goto(`${base}/${p}`);
+    // The example of mods fetches its own script. Safari calls it an error when one leaves before that has come.
+    for (const f of page.frames()) if (f.url().includes('/demos/mods.')) { await f.waitForSelector('#game iframe', { state: 'attached' }); }
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(p);
+  }
   check('no page is wider than a phone', !wide.length && !wrong.length, [...wide, ...wrong].join(' | '));
 }
 await page.setViewportSize({ width: 1200, height: 800 });
